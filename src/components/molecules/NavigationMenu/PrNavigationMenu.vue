@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ChevronDown } from '@lucide/vue'
+import { computed, useId } from 'vue'
 import { PrLink, type PrLinkTo } from '../../atoms/Link'
+import { isCurrentAddress } from '../../atoms/Link/currentAddress'
+import { PrDropdownMenu } from '../DropdownMenu'
 import { usePrMessages } from '../../../i18n/context'
 import { usePrNavigationOrientation } from './context'
 
@@ -15,13 +18,18 @@ export interface PrNavigationMenuItem {
    * comparing `href` with the address (sub-pages too, never for `/`), as `PrSidebarItem` does.
    */
   active?: boolean
+  /**
+   * The links of a group (« Qui sommes-nous ? »), one level deep: the item is then a button that
+   * opens them in a menu when horizontal, and a titled group of links when vertical (the menu of a
+   * phone). Its own `href` and `to` are not used.
+   */
+  children?: PrNavigationMenuItem[]
 }
 
 /**
- * A flat list of navigation links with active-state detection — not the full
- * reka-ui `NavigationMenu` pattern (nested submenus opened by a trigger).
- * Use `PrDropdownMenu` for an actual flyout, or `PrSidebarItem`/`PrSidebarSubItem`
- * if a two-level nav structure is needed.
+ * The links of a navigation with active-state detection, on one level, or two with `children`:
+ * a group opens a menu on wide screens (a `PrDropdownMenu`) and becomes a titled list in the menu
+ * of a phone. Not reka-ui's `NavigationMenu` (mega menus).
  */
 export interface PrNavigationMenuProps {
   items?: PrNavigationMenuItem[]
@@ -51,6 +59,16 @@ const props = withDefaults(defineProps<PrNavigationMenuProps>(), {
 const messages = usePrMessages()
 const inherited = usePrNavigationOrientation()
 const orientation = computed(() => props.orientation ?? inherited ?? 'horizontal')
+const generatedId = useId()
+
+/** A group is current when one of its links is: shown on its button (not by color alone). */
+function isGroupCurrent(group: PrNavigationMenuItem): boolean {
+  return (group.children ?? []).some(child => child.active ?? (child.href !== undefined && isCurrentAddress(child.href)))
+}
+
+function itemKey(item: PrNavigationMenuItem): string {
+  return item.href ?? (item.to !== undefined ? JSON.stringify(item.to) : item.label)
+}
 
 const linkBaseClass = 'pr-navigation-menu__link pr:inline-flex pr:min-h-[2.375rem] pr:items-center pr:rounded-[var(--pr-radius-md)] pr:text-[length:var(--pr-font-size-sm)] pr:no-underline pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:[overflow-wrap:break-word]'
 
@@ -79,16 +97,65 @@ const orientationClass = {
     ]"
     :aria-label="ariaLabel ?? messages.navigationMenu.label"
   >
-    <PrLink
-      v-for="item in items"
-      :key="item.href ?? JSON.stringify(item.to)"
-      :class="[linkBaseClass, variantClass[variant], orientationClass[orientation]]"
-      :href="item.href"
-      :to="item.to"
-      :current="item.active"
-      current-detection
-    >
-      {{ item.label }}
-    </PrLink>
+    <template v-for="(item, index) in items" :key="itemKey(item)">
+      <!-- A group on a wide screen: a button opening its links, as on most public sites. -->
+      <PrDropdownMenu v-if="item.children?.length && orientation === 'horizontal'" align="start" :label="item.label">
+        <template #trigger>
+          <button
+            type="button"
+            class="pr-navigation-menu__trigger pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:border-0 pr:bg-transparent pr:font-[inherit]"
+            :class="[linkBaseClass, variantClass[variant]]"
+            :data-current="isGroupCurrent(item) ? 'true' : undefined"
+          >
+            {{ item.label }}
+            <ChevronDown class="pr-navigation-menu__chevron pr:shrink-0" :size="16" aria-hidden="true" />
+          </button>
+        </template>
+        <template #default="{ item: menuItem, itemClass }">
+          <component :is="menuItem" v-for="child in item.children" :key="itemKey(child)" as-child :class="itemClass">
+            <PrLink class="pr:no-underline pr:data-[current=true]:text-[color:var(--pr-color-primary)]" :href="child.href" :to="child.to" :current="child.active" current-detection>
+              {{ child.label }}
+            </PrLink>
+          </component>
+        </template>
+      </PrDropdownMenu>
+
+      <!-- A group in a vertical menu (a phone): its title, then its links, every one visible. -->
+      <div
+        v-else-if="item.children?.length"
+        role="group"
+        :aria-labelledby="`pr-navigation-menu-${generatedId}-${index}`"
+        class="pr-navigation-menu__group pr:mt-[var(--pr-space-3)] pr:grid pr:gap-[var(--pr-space-1)]"
+      >
+        <p
+          :id="`pr-navigation-menu-${generatedId}-${index}`"
+          class="pr-navigation-menu__group-title pr:m-0 pr:px-[var(--pr-space-4)] pr:text-[length:var(--pr-font-size-xs)] pr:font-bold pr:uppercase pr:tracking-[0.04em] pr:text-[color:var(--pr-color-text-muted)]"
+        >
+          {{ item.label }}
+        </p>
+        <PrLink
+          v-for="child in item.children"
+          :key="itemKey(child)"
+          :class="[linkBaseClass, variantClass[variant], orientationClass[orientation]]"
+          :href="child.href"
+          :to="child.to"
+          :current="child.active"
+          current-detection
+        >
+          {{ child.label }}
+        </PrLink>
+      </div>
+
+      <PrLink
+        v-else
+        :class="[linkBaseClass, variantClass[variant], orientationClass[orientation]]"
+        :href="item.href"
+        :to="item.to"
+        :current="item.active"
+        current-detection
+      >
+        {{ item.label }}
+      </PrLink>
+    </template>
   </nav>
 </template>

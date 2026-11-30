@@ -37,4 +37,34 @@ describe('PrNavigationMenu', () => {
     expect(mount(Host).find('nav').classes()).toContain('pr-navigation-menu--vertical')
     expect(mount(PrNavigationMenu, { props: { items } }).classes()).toContain('pr-navigation-menu--horizontal')
   })
+
+  it('opens the links of a group from a button on a wide screen, marked when one is current', async () => {
+    window.history.replaceState(null, '', '/qui-sommes-nous/equipe/')
+    const groups = [
+      { label: 'Accueil', href: '/' },
+      { label: 'Qui sommes-nous ?', children: [{ label: 'L’équipe', href: '/qui-sommes-nous/equipe/' }, { label: 'Nos valeurs', href: '/valeurs/' }] },
+    ]
+    const wrapper = mount(PrNavigationMenu, { props: { items: groups }, attachTo: document.body })
+    const trigger = wrapper.find('button.pr-navigation-menu__trigger')
+    expect(trigger.text()).toBe('Qui sommes-nous ?')
+    expect(trigger.attributes('aria-haspopup')).toBe('menu')
+    expect(trigger.attributes('data-current')).toBe('true')
+    expect(wrapper.findAll('a')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('shows a group as a titled list of links when vertical', () => {
+    window.history.replaceState(null, '', '/valeurs/')
+    const wrapper = mount(PrNavigationMenu, {
+      props: {
+        orientation: 'vertical',
+        items: [{ label: 'Qui sommes-nous ?', children: [{ label: 'L’équipe', href: '/equipe/' }, { label: 'Nos valeurs', href: '/valeurs/' }] }],
+      },
+    })
+    const group = wrapper.find('[role="group"]')
+    const title = group.find('.pr-navigation-menu__group-title')
+    expect(group.attributes('aria-labelledby')).toBe(title.attributes('id'))
+    expect(title.text()).toBe('Qui sommes-nous ?')
+    expect(group.findAll('a').map(link => link.attributes('aria-current'))).toEqual([undefined, 'page'])
+  })
 })

@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { Check, Minus } from '@lucide/vue'
 import { CheckboxIndicator, CheckboxRoot, type CheckboxCheckedState } from 'reka-ui'
 import { useErrorText, type PrFieldError } from '../../fieldError'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrCheckboxProps {
   // Written out rather than reka's CheckboxCheckedState: Vue's compiler cannot read an imported
@@ -26,6 +27,8 @@ export interface PrCheckboxProps {
    * control's own value wins when checked. Not for a shared array name (`options[]`).
    */
   uncheckedValue?: string
+  /** `lg`: a 16 px label with roomier lines, the checkbox of a public site's form (a consent). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrCheckboxProps>(), {
@@ -41,6 +44,7 @@ const props = withDefaults(defineProps<PrCheckboxProps>(), {
   name: undefined,
   value: undefined,
   uncheckedValue: undefined,
+  size: 'md',
 })
 
 // One message, or the first of Laravel's array of messages.
@@ -106,9 +110,10 @@ const checkboxClass = computed(() => [
     <span v-if="label || description || $slots.default" class="pr-checkbox__text pr:grid pr:min-w-0 pr:gap-[var(--pr-space-1)]">
       <!-- The label names the box and the description describes it: wrapped in the <label>, both
            made up its name. -->
-      <span :id="labelTextId" class="pr-checkbox__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]">
+      <span :id="labelTextId" class="pr-checkbox__label pr:font-[650]" :class="[fieldLabelSizeClass[size], size === 'lg' ? 'pr:leading-[1.5]' : 'pr:leading-[var(--pr-line-height-tight)]']">
+        <!-- Inline, not flex: a label on several lines keeps its asterisk right after its last word. -->
         <slot>{{ label }}</slot>
-        <span v-if="required" class="pr-label__required pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
+        <span v-if="required" class="pr-label__required pr:ms-[var(--pr-space-1)] pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
       </span>
       <span v-if="description" :id="descriptionId" class="pr-checkbox__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ description }}</span>
     </span>

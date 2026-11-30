@@ -15,7 +15,7 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component: 'Une liste plate de liens de navigation avec detection d\'etat actif — pas le pattern reka-ui `NavigationMenu` complet (sous-menus imbriques ouverts par un declencheur). Pour un vrai flyout, voir `PrDropdownMenu` ; pour une navigation a deux niveaux, voir `PrSidebarItem`/`PrSidebarSubItem`.',
+        component: 'Les liens d\'une navigation avec detection d\'etat actif, sur un niveau, ou deux avec `children` : un groupe ouvre un menu sur grand ecran et devient une liste titree dans le menu d\'un telephone.',
       },
     },
   },
@@ -43,4 +43,21 @@ export const Vertical: Story = {
     setup: () => ({ args }),
     template: '<div style="max-width: 20rem;"><PrNavigationMenu v-bind="args" /></div>',
   }),
+}
+
+const groups = [
+  { label: 'Accueil', href: '#accueil' },
+  { label: 'Qui sommes-nous ?', children: [{ label: 'L\'association', href: '#association' }, { label: 'L\'equipe', href: '#equipe' }] },
+  { label: 'S\'informer', children: [{ label: 'Le harcelement scolaire', href: '#harcelement' }, { label: 'Les handicaps', href: '#handicaps' }] },
+  { label: 'Contact', href: '#contact' },
+]
+
+// Groups (children): a button opens their links on a wide screen, the menu of a public site.
+export const WithGroups: Story = {
+  args: { items: groups, variant: 'subtle' },
+}
+
+// The same groups in the menu of a phone: each one titled, every link visible.
+export const WithGroupsVertical: Story = {
+  args: { items: groups, variant: 'subtle', orientation: 'vertical' },
 }

@@ -2,6 +2,25 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.19 (2026-11-30)
+
+Dix-neuvieme version candidate, sous le tag npm `next`. Ce qui manquait au site public d'OREMIS (oremis.fr) pour n'utiliser que Prisme : un hero avec un visuel, des champs plus grands, des sous-menus, des cartes d'actualite, la lecture publique d'un contenu riche. Aucun changement cassant : sans les nouvelles props, rien ne change a l'ecran.
+
+### Sites publics
+
+- **`PrHero`** : prop `width` (`narrow` par defaut, `wide`) sur une image, pour aligner le texte sur le reste de la page au lieu d'une colonne etroite centree. Slot `media` facultatif, a droite du texte a partir de 1024 px et dessous en dessous (un logo, une illustration) ; avec lui, pas de carres decoratifs.
+- **Champs `size="lg"`** : `PrInput`, `PrTextarea`, `PrSelect`, `PrRadioGroup`, `PrCheckbox` et `PrLabel`. Les formulaires d'un site public, remplis sur un telephone, sous le coup de l'emotion ou avec une deficience visuelle : champs de 50 px, texte en 17 px, libelles en 16 px. Type `PrFieldSize`.
+- **`PrNavigationMenu` : sous-menus** : un element avec `children` (un niveau) ouvre ses liens dans un `PrDropdownMenu` sur grand ecran, avec une fleche ; le bouton est marque (`data-current`) quand l'une des pages du groupe est la page courante. A la verticale (le menu d'un telephone, `PrNavbarMenu`), le groupe devient une liste titree (`role="group"` nomme par son titre), tous les liens visibles.
+- **`PrCarousel variant="cards"`** : une rangee de cartes (image, etiquette, titre-lien, date, texte), trois sur grand ecran, deux sur tablette, une et un bout sur telephone. Defilement par cartes (scroll snapping) au doigt, aux fleches du clavier et avec les boutons, qui n'apparaissent que si tout ne tient pas et restent focalisables aux extremites (`aria-disabled`). Toute la carte est cliquable, seul le lien est lu ; l'image est decorative. Nouveaux champs de `PrCarouselItem` : `href`, `image`, `tag`, `date`, `datetime` ; prop `headingLevel` (3 par defaut).
+- **`PrNavbar`** : `title=""` affiche le logo seul, sans le separateur. Le logo garde son alternative (`logoAlt`, sinon `brandLabel`).
+- **Contenu riche, variante de lecture** : `pr-editor-content pr-editor-content--reading`, le texte d'une page ou d'un article publics. Texte en 18 px sur des lignes aerees, paragraphes d'environ 70 caracteres (`--pr-reading-measure`, 44 rem ; les tableaux, le code, les videos et les blocs `.pr-editor-wide` prennent toute la largeur), intertitres dans la police et la couleur des titres, puces dans la couleur primaire, citations, sections repliables et tableaux defilants. La largeur des lignes passe par `:where()` : un bloc large de l'app n'a besoin que de `max-width: none`.
+- **`PrFileUpload`** : les types acceptes sont ecrits comme on les connait (« JPG, PNG, WebP ») et non plus comme la valeur de `accept` (« image/jpeg,image/png,image/webp ») ; `image/*` devient « Images ». Nouveaux messages `fileUpload.anyImage`, `anyVideo`, `anyAudio`.
+- **`PrSection`** : prop `spacingTop` (`none`, `md`, `lg`, `spacing` par defaut), l'espace au-dessus du contenu seul. `none` pour la section qui suit un `PrHero`, qui finit deja par son propre espace : les utilitaires de Prisme, hors couche et charges apres la feuille de l'app, ne pouvaient pas etre surcharges.
+
+### Corrections
+
+- **`PrCheckbox`** : sur un libelle de plusieurs lignes (un consentement), l'asterisque d'un champ obligatoire partait au bout de la premiere ligne, loin du texte. Il suit maintenant le dernier mot.
+
 ## 1.0.0-rc.18 (2026-11-26)
 
 Dix-huitieme version candidate, sous le tag npm `next`. Un `PrDialog` plus haut que l'ecran defile. Aucun changement cassant.

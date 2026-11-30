@@ -3,6 +3,7 @@ import { computed, useAttrs, useId, type Component } from 'vue'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useFieldValue } from '../../fieldValue'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldControlPaddingClass, fieldControlSizeClass, fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrInputProps {
   modelValue?: string | number
@@ -21,6 +22,8 @@ export interface PrInputProps {
   name?: string
   /** Icon (a Lucide component) inside the field, at its start: a magnifying glass for a search. Decorative. */
   icon?: Component
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrInputProps>(), {
@@ -37,6 +40,7 @@ const props = withDefaults(defineProps<PrInputProps>(), {
   id: undefined,
   name: undefined,
   icon: undefined,
+  size: 'md',
 })
 
 warnWithoutName('PrInput', props.label)
@@ -68,9 +72,12 @@ const inputClass = computed(() => [
 ])
 
 const inputControlClass = computed(() => [
-  'pr-input__control pr:min-h-[2.375rem] pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[length:var(--pr-font-size-md)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
+  'pr-input__control pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
   // Logical sides (start/end), so the icon and its room follow a right-to-left page.
-  props.icon ? 'pr:ps-[2.25rem] pr:pe-[var(--pr-space-3)]' : 'pr:px-[var(--pr-space-3)]',
+  fieldControlSizeClass[props.size],
+  props.icon
+    ? (props.size === 'lg' ? 'pr:ps-[2.5rem] pr:pe-[var(--pr-space-4)]' : 'pr:ps-[2.25rem] pr:pe-[var(--pr-space-3)]')
+    : fieldControlPaddingClass[props.size],
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
 ])
 
@@ -94,7 +101,7 @@ defineOptions({ inheritAttrs: false })
     <label
       v-if="label"
       class="pr-input__label"
-      :class="hideLabel ? 'pr:sr-only' : 'pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]'"
+      :class="hideLabel ? 'pr:sr-only' : ['pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]', fieldLabelSizeClass[size]]"
       :for="inputId"
     >
       <span>{{ label }}</span>

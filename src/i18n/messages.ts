@@ -124,6 +124,10 @@ export interface PrMessages {
     remove: (fileName: string) => string
     /** Shown under the drop zone, before the maximum size. */
     maxSize: (size: string) => string
+    /** The accepted types under the drop zone, for an `accept` of a whole family (`image/*`). */
+    anyImage: string
+    anyVideo: string
+    anyAudio: string
     /** Shown next to a file once it has been sent. */
     uploaded: string
     /** Read to screen readers once a file has been sent, removed or refused. */
@@ -474,6 +478,9 @@ export const prMessagesFr: PrMessages = {
     retry: (fileName) => `Réessayer l'envoi de ${fileName}`,
     remove: (fileName) => `Supprimer ${fileName}`,
     maxSize: (size) => `${size} maximum`,
+    anyImage: 'Images',
+    anyVideo: 'Vidéos',
+    anyAudio: 'Sons',
     uploaded: 'Envoyé',
     uploadedFile: (fileName) => `${fileName} envoyé`,
     removed: (fileName) => `${fileName} supprimé`,

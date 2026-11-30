@@ -5,6 +5,8 @@ import { ref } from 'vue'
 import { PrInput } from '../../../../components/atoms/Input'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import { PrSelect } from '../../../../components/molecules/Select'
+import { PrCheckbox } from '../../../../components/atoms/Checkbox'
+import { PrRadioGroup } from '../../../../components/molecules/RadioGroup'
 import '../../../stories.css'
 
 const meta = {
@@ -148,5 +150,31 @@ export const WithIcon: Story = {
     await expect(icon.getAttribute('aria-hidden')).toBe('true')
     // The text starts after the icon.
     await expect(parseFloat(getComputedStyle(field).paddingInlineStart)).toBeGreaterThan(30)
+  },
+}
+
+// The larger fields of a public site's form (size="lg"): 50 px high, 17 px text, 16 px labels, for
+// people who may write on a phone, upset, or with a visual impairment.
+export const LargeForPublicSites: Story = {
+  render: () => ({
+    components: { PrCheckbox, PrInput, PrRadioGroup, PrSelect, PrTextarea },
+    setup: () => ({ choices: [{ label: 'Oui', value: 'oui' }, { label: 'Non', value: 'non' }] }),
+    template: `
+      <div style="display: grid; gap: 1.5rem; max-width: 36rem">
+        <PrInput size="lg" label="Nom" required />
+        <PrSelect size="lg" label="Objet" :options="[{ label: 'Une question', value: 'question' }]" />
+        <PrRadioGroup size="lg" label="Souhaitez-vous être contacté ?" :options="choices" orientation="horizontal" />
+        <PrTextarea size="lg" label="Message" :rows="5" />
+        <PrCheckbox size="lg" label="J'accepte qu'OREMIS utilise ces informations pour répondre à ma demande." />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const input = canvasElement.querySelector('input')!
+    const select = canvasElement.querySelector('.pr-select [role="combobox"]')!
+    await expect(input.getBoundingClientRect().height).toBe(50)
+    await expect(select.getBoundingClientRect().height).toBe(50)
+    await expect(getComputedStyle(input).fontSize).toBe('17px')
+    await expect(getComputedStyle(canvasElement.querySelector('.pr-input__label')!).fontSize).toBe('16px')
   },
 }

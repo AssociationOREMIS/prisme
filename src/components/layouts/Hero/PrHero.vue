@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useSlots } from 'vue'
 import { PrSection } from '../Section'
 
 export interface PrHeroProps {
@@ -24,6 +24,12 @@ export interface PrHeroProps {
   underNavbar?: boolean
   /** `start` (default): text on the left. `center`: title, text and actions centered. */
   align?: 'start' | 'center'
+  /**
+   * With `background`: width of the content, as `PrContainer`. `narrow` (48rem, default) keeps a
+   * centered column; `wide` (80rem) lines the text up with the rest of the page, the home page of a
+   * public site with something on the right (`media` slot).
+   */
+  width?: 'narrow' | 'wide'
 }
 
 const props = withDefaults(defineProps<PrHeroProps>(), {
@@ -36,14 +42,19 @@ const props = withDefaults(defineProps<PrHeroProps>(), {
   overlay: 70,
   underNavbar: false,
   align: 'start',
+  width: 'narrow',
 })
 
-const showPattern = computed(() => props.pattern && !props.background)
+const slots = useSlots()
+
+// The `media` slot takes the right of the hero: the decorative squares would sit under it.
+const hasMedia = computed(() => Boolean(slots.media))
+const showPattern = computed(() => props.pattern && !props.background && !hasMedia.value)
 
 const sectionProps = computed(() => props.background
   ? {
       as: 'div',
-      width: 'narrow',
+      width: props.width,
       spacing: 'lg',
       background: props.background,
       parallax: props.parallax,
@@ -87,7 +98,7 @@ const contentClass = computed(() => [
     :class="background ? 'pr-hero--image' : 'pr:py-[var(--pr-space-12)] pr:max-[780px]:py-[var(--pr-space-8)]'"
   >
     <!-- With an image the root is a PrSection: full width, veil, dark theme, parallax, the content in
-         a narrow column. Without, a block of the page, in the page's container. -->
+         a column (`width`). Without, a block of the page, in the page's container. -->
     <!-- A div, not a <header>: outside <main> that would be a second banner landmark. -->
     <div
       v-if="showPattern"
@@ -104,27 +115,36 @@ const contentClass = computed(() => [
         :style="squareStyle(square)"
       />
     </div>
-    <div class="pr-hero__content pr:grid pr:gap-[var(--pr-space-4)]" :class="contentClass">
-      <component
-        :is="`h${headingLevel}`"
-        class="pr-hero__title pr:m-0 pr:font-[family-name:var(--pr-font-heading)] pr:text-[clamp(2rem,1.5rem+2vw,3rem)] pr:font-bold pr:leading-[1.15] pr:text-[color:var(--pr-color-heading)] pr:[overflow-wrap:break-word]"
-      >
-        <slot name="title">{{ title }}</slot>
-      </component>
-      <div
-        v-if="description || $slots.description"
-        class="pr-hero__description pr:text-[length:var(--pr-font-size-xl)] pr:font-semibold pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]"
-      >
-        <slot name="description">{{ description }}</slot>
+    <div
+      class="pr-hero__layout"
+      :class="hasMedia && 'pr:grid pr:items-center pr:gap-[var(--pr-space-8)] pr:min-[1024px]:grid-cols-[minmax(0,11fr)_minmax(0,6fr)]'"
+    >
+      <div class="pr-hero__content pr:grid pr:gap-[var(--pr-space-4)]" :class="contentClass">
+        <component
+          :is="`h${headingLevel}`"
+          class="pr-hero__title pr:m-0 pr:font-[family-name:var(--pr-font-heading)] pr:text-[clamp(2rem,1.5rem+2vw,3rem)] pr:font-bold pr:leading-[1.15] pr:text-[color:var(--pr-color-heading)] pr:[overflow-wrap:break-word]"
+        >
+          <slot name="title">{{ title }}</slot>
+        </component>
+        <div
+          v-if="description || $slots.description"
+          class="pr-hero__description pr:text-[length:var(--pr-font-size-xl)] pr:font-semibold pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]"
+        >
+          <slot name="description">{{ description }}</slot>
+        </div>
+        <div
+          v-if="$slots.actions"
+          class="pr-hero__actions pr:mt-[var(--pr-space-2)] pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-3)]"
+          :class="{ 'pr:justify-center': align === 'center' }"
+        >
+          <slot name="actions" />
+        </div>
+        <slot />
       </div>
-      <div
-        v-if="$slots.actions"
-        class="pr-hero__actions pr:mt-[var(--pr-space-2)] pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-3)]"
-        :class="{ 'pr:justify-center': align === 'center' }"
-      >
-        <slot name="actions" />
+      <!-- Something beside the text on wide screens (an illustration, a logo), under it on phones. -->
+      <div v-if="hasMedia" class="pr-hero__media pr:grid pr:justify-items-center">
+        <slot name="media" />
       </div>
-      <slot />
     </div>
   </component>
 </template>

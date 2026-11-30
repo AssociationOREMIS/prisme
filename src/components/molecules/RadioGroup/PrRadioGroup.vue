@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { Circle } from '@lucide/vue'
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { PrLabel } from '../../atoms/Label'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useFieldValue } from '../../fieldValue'
 
@@ -24,6 +25,8 @@ export interface PrRadioGroupProps {
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
   required?: boolean
+  /** `lg`: 16 px labels, the radio buttons of a public site's form. */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrRadioGroupProps>(), {
@@ -37,6 +40,7 @@ const props = withDefaults(defineProps<PrRadioGroupProps>(), {
   orientation: 'vertical',
   disabled: false,
   required: false,
+  size: 'md',
 })
 
 // One message, or the first of Laravel's array of messages.
@@ -80,7 +84,7 @@ function updateValue(value: unknown) {
 <template>
   <div class="pr-radio-group pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <!-- A group has no single input for the label to point at: it names the radiogroup through aria-labelledby. -->
-    <PrLabel v-if="label" :id="labelId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <RadioGroupRoot
       :class="radioRootClass"
       :model-value="rootValue"
@@ -114,7 +118,7 @@ function updateValue(value: unknown) {
         </RadioGroupItem>
         <span class="pr-radio-group__text pr:grid pr:min-w-0 pr:gap-[var(--pr-space-1)]">
           <!-- The label names the radio, the description describes it (both made up its name). -->
-          <span :id="`${generatedId}-${option.value}-label`" class="pr-radio-group__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]">{{ option.label }}</span>
+          <span :id="`${generatedId}-${option.value}-label`" class="pr-radio-group__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]" :class="fieldLabelSizeClass[size]">{{ option.label }}</span>
           <span v-if="option.description" :id="`${generatedId}-${option.value}-description`" class="pr-radio-group__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
             {{ option.description }}
           </span>
