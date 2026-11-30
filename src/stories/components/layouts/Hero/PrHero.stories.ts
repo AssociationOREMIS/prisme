@@ -3,6 +3,7 @@ import { PrButton } from '../../../../components/atoms/Button'
 import { PrContainer } from '../../../../components/layouts/Container'
 import { PrHero } from '../../../../components/layouts/Hero'
 import fond from '../../../assets/site-public/fond-vagues.svg'
+import illustration from '../../../assets/site-public/inclusivity.svg'
 import '../../../stories.css'
 
 const meta = {
@@ -77,3 +78,30 @@ export const WithBackground: Story = {
     `,
   }),
 }
+
+// The home page of a public site: on an image, lined up with the rest of the page (width wide), the
+// text on the left and an illustration on the right (media slot, under the text on a phone).
+export const WithMedia: Story = {
+  args: {
+    title: 'Ensemble contre le harcèlement scolaire',
+    description: 'OREMIS accompagne les élèves et leurs familles, partout en France.',
+    background: fond,
+    width: 'wide',
+    align: 'start',
+  },
+  render: args => ({
+    components: { PrButton, PrHero },
+    setup: () => ({ args, illustration }),
+    template: `
+      <PrHero v-bind="args">
+        <template #actions>
+          <PrButton variant="cta" size="lg" href="#aide">Demander de l'aide</PrButton>
+        </template>
+        <template #media>
+          <img :src="illustration" alt="" width="320" height="240">
+        </template>
+      </PrHero>
+    `,
+  }),
+}
+

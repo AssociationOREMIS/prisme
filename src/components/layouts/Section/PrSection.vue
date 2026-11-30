@@ -26,6 +26,11 @@ export interface PrSectionProps {
   /** Space above and below the content: `none`, `md` (default) or `lg` (a hero). */
   spacing?: 'none' | 'md' | 'lg'
   /**
+   * Space above the content only, `spacing` by default. `none` for the section right under a
+   * `PrHero`, which already ends with its own space. Ignored with `underNavbar`.
+   */
+  spacingTop?: 'none' | 'md' | 'lg'
+  /**
    * Starts under the floating navbar (`PrNavbar variant="floating"`): the image or color shows
    * behind the bar, as on the first section of a public page. The content stays below the bar.
    */
@@ -41,6 +46,7 @@ const props = withDefaults(defineProps<PrSectionProps>(), {
   overlay: 70,
   width: 'wide',
   spacing: 'md',
+  spacingTop: undefined,
   underNavbar: false,
 })
 
@@ -50,10 +56,10 @@ const toneClass = {
   primary: 'pr:bg-[var(--pr-color-primary-soft)]',
 } as const
 
-const spacingClass = {
+const topSpacingClass = {
   none: '',
-  md: 'pr:py-[var(--pr-space-12)] pr:max-[780px]:py-[var(--pr-space-8)]',
-  lg: 'pr:py-[var(--pr-space-16)] pr:max-[780px]:py-[var(--pr-space-12)]',
+  md: 'pr:pt-[var(--pr-space-12)] pr:max-[780px]:pt-[var(--pr-space-8)]',
+  lg: 'pr:pt-[var(--pr-space-16)] pr:max-[780px]:pt-[var(--pr-space-12)]',
 } as const
 
 // The floating navbar's height (--pr-navbar-floating-height, layout.css): the section moves up by as
@@ -75,7 +81,8 @@ const parallaxClass = 'pr-section--parallax pr:bg-fixed pr:[@media(hover:none)]:
 const sectionClass = computed(() => [
   props.background ? imageClass : toneClass[props.tone],
   props.background && props.parallax && parallaxClass,
-  props.underNavbar ? [underNavbarClass, bottomSpacingClass[props.spacing]] : spacingClass[props.spacing],
+  props.underNavbar ? underNavbarClass : topSpacingClass[props.spacingTop ?? props.spacing],
+  bottomSpacingClass[props.spacing],
 ])
 
 // The dark theme inside the image section, with the page's brand theme if it has one (the brand

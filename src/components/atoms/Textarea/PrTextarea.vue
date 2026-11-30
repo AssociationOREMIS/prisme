@@ -4,6 +4,7 @@ import { PrLabel } from '../Label'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useFieldValue } from '../../fieldValue'
 import { warnWithoutName } from '../../accessibleName'
+import type { PrFieldSize } from '../../fieldSize'
 
 export interface PrTextareaProps {
   modelValue?: string
@@ -19,6 +20,8 @@ export interface PrTextareaProps {
   name?: string
   rows?: number
   resize?: 'none' | 'vertical' | 'horizontal' | 'both'
+  /** `lg`: the larger field of a public site's form (17 px text, roomier lines, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrTextareaProps>(), {
@@ -34,6 +37,7 @@ const props = withDefaults(defineProps<PrTextareaProps>(), {
   name: undefined,
   rows: 4,
   resize: 'vertical',
+  size: 'md',
 })
 
 warnWithoutName('PrTextarea', props.label)
@@ -72,8 +76,11 @@ const textareaResizeClass: Record<NonNullable<PrTextareaProps['resize']>, string
 }
 
 const textareaControlClass = computed(() => [
-  'pr-textarea__control pr:min-h-24 pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-3)] pr:font-[inherit] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
+  'pr-textarea__control pr:min-h-24 pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:font-[inherit] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
+  props.size === 'lg'
+    ? 'pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[1.0625rem] pr:leading-[1.6]'
+    : 'pr:p-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-normal)]',
   textareaResizeClass[props.resize],
 ])
 
@@ -99,6 +106,7 @@ defineOptions({ inheritAttrs: false })
       :for="textareaId"
       :required="required"
       :disabled="disabled"
+      :size="size"
     >
       {{ label }}
     </PrLabel>

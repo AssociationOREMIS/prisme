@@ -36,4 +36,20 @@ describe('PrHero', () => {
     expect(wrapper.find('h1').text()).toBe('Ensemble')
     expect(wrapper.find('.pr-hero__actions').classes()).toContain('pr:justify-center')
   })
+  it('lines up with the page and shows the media beside the text, without the pattern', () => {
+    const wrapper = mount(PrHero, {
+      props: { title: 'Ensemble', background: '/bg.svg', width: 'wide' },
+      slots: { media: '<img src="/logo.svg" alt="">' },
+    })
+    expect(wrapper.find('.pr-container').classes()).toContain('pr:max-w-[80rem]')
+    expect(wrapper.find('.pr-hero__layout').classes()).toContain('pr:grid')
+    expect(wrapper.find('.pr-hero__media img').exists()).toBe(true)
+    expect(mount(PrHero, { props: { title: 'Ensemble' }, slots: { media: '<img src="/a.svg" alt="">' } }).find('.pr-hero__pattern').exists()).toBe(false)
+  })
+
+  it('keeps a narrow column on an image by default', () => {
+    const wrapper = mount(PrHero, { props: { title: 'Ensemble', background: '/bg.svg' } })
+    expect(wrapper.find('.pr-container').classes()).toContain('pr:max-w-[48rem]')
+    expect(wrapper.find('.pr-hero__media').exists()).toBe(false)
+  })
 })

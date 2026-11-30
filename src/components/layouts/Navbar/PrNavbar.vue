@@ -6,6 +6,7 @@ import { usePrMessages } from '../../../i18n/context'
 import { usePrTheme } from '../../../composables/usePrTheme'
 
 export interface PrNavbarProps {
+  /** Name shown next to the logo, `brandLabel` by default. Empty (`title=""`): the logo alone, named by `logoAlt` or `brandLabel`. */
   title?: string
   brandLabel?: string
   logoVariant?: 'icon-only'
@@ -136,6 +137,8 @@ const innerClass = computed(() => floating.value
   : 'pr-navbar__inner pr:contents')
 
 const navbarTitle = computed(() => props.title ?? props.brandLabel)
+// `title=""`: the logo alone, without the divider (a public site whose logo already holds its name).
+const hasTitle = computed(() => navbarTitle.value.trim() !== '')
 const resolvedLogoSrc = computed(() => {
   if (props.logoVariant === 'icon-only') {
     return props.iconSrc ?? '/oremis-icon.svg'
@@ -188,6 +191,7 @@ const resolvedLogoAlt = computed(() => {
               :alt="resolvedLogoAlt"
             >
             <span
+              v-if="hasTitle"
               class="pr-navbar__divider"
               :class="[
                 floating ? 'pr:h-8 pr:w-px pr:shrink-0 pr:bg-[var(--pr-color-primary-border)]' : 'pr:h-8 pr:w-0.5 pr:shrink-0 pr:bg-[var(--pr-color-navbar-muted)]',
@@ -199,6 +203,7 @@ const resolvedLogoAlt = computed(() => {
                  Below 400 px, next to the theme and menu buttons, it has no room left: only screen
                  readers get it, the logo still leads home. -->
             <p
+              v-if="hasTitle"
               :class="[{ 'pr:max-[780px]:hidden': hideTitleOnMobile, 'pr:max-[400px]:sr-only': hasMenu }, floating ? 'pr:text-[length:var(--pr-font-size-xl)] pr:text-[color:var(--pr-color-primary)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]' : 'pr:text-[length:var(--pr-font-size-lg)] pr:text-[color:var(--pr-color-navbar-text)]']"
               class="pr-navbar__title pr:font-[family-name:var(--pr-font-heading)] pr:m-0 pr:min-w-0 pr:line-clamp-2 pr:break-words pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
             >

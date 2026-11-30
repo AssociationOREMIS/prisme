@@ -211,6 +211,7 @@ export type {
 
 export { fromLaravelPaginator } from './components/registry'
 export type { PrFieldError } from './components/fieldError'
+export type { PrFieldSize } from './components/fieldSize'
 export type {
   LaravelFlatPaginatorResponse,
   LaravelPaginatorMeta,

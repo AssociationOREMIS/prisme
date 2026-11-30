@@ -37,3 +37,24 @@ export const Default: Story = {
     await expect(canvas.getByText('Etape 2')).toBeVisible()
   },
 }
+
+// The news of a public site: three cards on a wide screen, the buttons move one card.
+export const Cards: Story = {
+  args: {
+    variant: 'cards',
+    ariaLabel: 'Actualités',
+    items: [
+      { title: 'Rentrée 2026 : nos permanences reprennent', href: '#rentree', tag: 'Vie de l\'association', date: '1 septembre 2026', datetime: '2026-09-01', description: 'Les bénévoles vous accueillent à nouveau chaque mercredi.' },
+      { title: 'Journée nationale contre le harcèlement', href: '#journee', tag: 'Événement', date: '6 novembre 2026', datetime: '2026-11-06' },
+      { title: 'Assemblée générale', href: '#ag', tag: 'Gouvernance', date: '12 décembre 2026', datetime: '2026-12-12' },
+      { title: 'Nouveau guide pour les familles', href: '#guide', tag: 'Ressources', date: '20 décembre 2026', datetime: '2026-12-20' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('region', { name: 'Actualités' })).toBeVisible()
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
+    await expect(canvas.getByRole('link', { name: 'Assemblée générale' })).toHaveAttribute('href', '#ag')
+  },
+}
+

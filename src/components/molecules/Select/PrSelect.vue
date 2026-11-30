@@ -21,6 +21,7 @@ import { usePrMessages } from '../../../i18n/context'
 import { useFieldValue } from '../../fieldValue'
 import { useControlAttrs } from '../../controlAttrs'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldControlPaddingClass, fieldControlSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrSelectOption {
   label: string
@@ -42,6 +43,8 @@ export interface PrSelectProps {
   required?: boolean
   name?: string
   id?: string
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrSelectProps>(), {
@@ -57,6 +60,7 @@ const props = withDefaults(defineProps<PrSelectProps>(), {
   required: false,
   name: undefined,
   id: undefined,
+  size: 'md',
 })
 
 warnWithoutName('PrSelect', props.label)
@@ -110,7 +114,7 @@ function triggerAttrs() {
 
 <template>
   <div v-bind="rootAttrs()" class="pr-select pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :for="triggerId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :for="triggerId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <SelectRoot
       :model-value="toInternal(modelValue)"
       :default-value="toInternal(defaultValue)"
@@ -124,8 +128,8 @@ function triggerAttrs() {
         v-bind="triggerAttrs()"
         :id="triggerId"
         :aria-label="label ? undefined : ariaLabel"
-        class="pr-select__trigger pr:inline-flex pr:min-h-[2.375rem] pr:w-full pr:cursor-pointer pr:items-center pr:justify-between pr:text-start pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:data-[placeholder]:text-[color:var(--pr-color-text-subtle)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
-        :class="{ 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) }"
+        class="pr-select__trigger pr:inline-flex pr:w-full pr:cursor-pointer pr:items-center pr:justify-between pr:text-start pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:data-[placeholder]:text-[color:var(--pr-color-text-subtle)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
+        :class="[fieldControlSizeClass[size], fieldControlPaddingClass[size], { 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) }]"
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
       >

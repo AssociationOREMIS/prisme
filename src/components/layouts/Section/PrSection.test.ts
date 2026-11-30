@@ -32,4 +32,9 @@ describe('PrSection', () => {
     const wrapper = mount(PrSection, { props: { underNavbar: true } })
     expect(wrapper.classes()).toContain('pr-section--under-navbar')
   })
+  it('drops the space above the content only, after a hero', () => {
+    const wrapper = mount(PrSection, { props: { spacing: 'lg', spacingTop: 'none' } })
+    expect(wrapper.classes().some(name => name.includes(':pt-'))).toBe(false)
+    expect(wrapper.classes()).toContain('pr:pb-[var(--pr-space-16)]')
+  })
 })
