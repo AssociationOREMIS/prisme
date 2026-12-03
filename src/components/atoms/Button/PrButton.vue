@@ -40,6 +40,11 @@ export interface PrButtonProps {
   tone?: 'default' | 'danger'
   /** A usual action (view, edit, delete...): its icon, label and tone, see `prButtonActions`. */
   action?: PrButtonAction
+  /**
+   * `round`: fully rounded ends, a circle for an icon-only button (the arrows of a carousel), a pill
+   * with a label. `default`: the corners of the other buttons. The `cta` variant is always a pill.
+   */
+  shape?: 'default' | 'round'
 }
 
 // The attributes given to the button (@click, class, data-*, form...) go to the actual <button>/<a>:
@@ -60,6 +65,7 @@ const props = withDefaults(defineProps<PrButtonProps>(), {
   label: undefined,
   tone: undefined,
   action: undefined,
+  shape: 'default',
 })
 
 const messages = usePrMessages()
@@ -106,7 +112,9 @@ const buttonBaseClass = [
   // Fits its label on one line when there is room, wraps between words instead of overflowing on a
   // narrow screen. `break-word`, not `anywhere`: a word only breaks when it cannot fit at all, so a
   // table column never shrinks the button down to « Gé / rer ».
-  'pr:relative pr:inline-flex pr:max-w-full pr:items-center pr:justify-center pr:text-center',
+  // No `relative` here: layout.css sets it through :where(), so an app's class can still place the
+  // button (an arrow over a carousel); Prisme's utilities, loaded after the app's styles, would win.
+  'pr:inline-flex pr:max-w-full pr:items-center pr:justify-center pr:text-center',
   'pr:border pr:border-transparent',
   'pr:font-bold pr:leading-[var(--pr-line-height-tight)] pr:no-underline pr:[overflow-wrap:break-word]',
   'pr:cursor-pointer pr:transition-[background-color,border-color,color,box-shadow]',
@@ -185,7 +193,7 @@ const buttonClass = computed(() => [
   isIconOnly.value && iconOnlySizeClass[props.size],
   variant.value === 'link' && !isIconOnly.value && linkClass,
   // One radius class only: two on the same element leave the winner to the order of the CSS.
-  variant.value === 'cta' ? ctaSizeClass[props.size] : 'pr:rounded-[var(--pr-radius-md)]',
+  variant.value === 'cta' ? ctaSizeClass[props.size] : props.shape === 'round' ? 'pr:rounded-[var(--pr-radius-full)]' : 'pr:rounded-[var(--pr-radius-md)]',
   props.pulse && pulseClass,
   (tone.value === 'danger' && dangerToneClass[variant.value]) || buttonVariantClass[variant.value],
 ])

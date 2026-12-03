@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { ArrowRight, Eye, HandHeart, Pencil, Save, Trash2 } from '@lucide/vue'
+import { ArrowRight, ChevronLeft, ChevronRight, Eye, HandHeart, Pencil, Save, Trash2 } from '@lucide/vue'
 import { PrButton, prButtonActions } from '../../../../components/atoms/Button'
 import '../../../stories.css'
 
@@ -311,5 +311,28 @@ export const CallToAction: Story = {
   play: async ({ canvasElement }) => {
     const cta = within(canvasElement).getByRole('link', { name: 'Adhérer à OREMIS' })
     await expect(cta.classList.contains('pr-button--pulse')).toBe(true)
+  },
+}
+
+// `shape="round"`: a circle for an icon-only button, the arrows of a carousel, and a pill with a
+// label. Its position stays with the app: a class placing it over a row of cards is not overridden.
+export const Round: Story = {
+  render: () => ({
+    components: { PrButton },
+    setup: () => ({ ChevronLeft, ChevronRight }),
+    template: `
+      <div style="position: relative; height: 6rem; border: 1px dashed var(--pr-color-border); border-radius: var(--pr-radius-lg);">
+        <PrButton variant="secondary" shape="round" :icon="ChevronLeft" label="Témoignage précédent" style="position: absolute; top: 50%; left: var(--pr-space-2); translate: 0 -50%;" />
+        <PrButton variant="secondary" shape="round" :icon="ChevronRight" label="Témoignage suivant" style="position: absolute; top: 50%; right: var(--pr-space-2); translate: 0 -50%;" />
+      </div>
+      <div class="story-stack" style="margin-top: var(--pr-space-4);">
+        <PrButton shape="round">Adhérer</PrButton>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const next = within(canvasElement).getByRole('button', { name: 'Témoignage suivant' })
+    await expect(getComputedStyle(next).position).toBe('absolute')
+    await expect(getComputedStyle(next).width).toBe(getComputedStyle(next).height)
   },
 }
