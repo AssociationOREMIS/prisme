@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isCurrentAddress } from '../../atoms/Link/currentAddress'
 import { ChevronRight } from '@lucide/vue'
 import { computed, inject, ref, useSlots, watch } from 'vue'
 import PrSidebarIcon from './PrSidebarIcon.vue'
@@ -37,9 +38,7 @@ const hasSubItems = computed(() => Boolean(slots.default))
 const componentTag = computed(() => props.as ?? (props.href ? 'a' : 'button'))
 const resolvedActive = computed(() => {
   if (props.active !== undefined) return props.active
-  if (typeof window === 'undefined' || !props.href) return false
-  const path = window.location.pathname
-  return path === props.href || path.startsWith(`${props.href}/`)
+  return isCurrentAddress(props.href)
 })
 const internalExpanded = ref(props.defaultExpanded || resolvedActive.value)
 const isExpanded = computed({

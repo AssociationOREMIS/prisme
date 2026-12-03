@@ -2,6 +2,7 @@
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from 'vitest'
 import { registerPrisme } from './blade'
+import PrLink from './components/atoms/Link/PrLink.vue'
 import { documentLoader } from './bladeNavigation'
 
 // navigation: 'swap' (the default) replaces the page's #app without reloading: the shell keeps its components
@@ -277,6 +278,50 @@ describe("registerPrisme navigation: 'swap'", () => {
 
     expect(mountedFields).toBe(2)
     expect(mountedShells).toBe(1)
+  })
+
+  it('keeps the header of a public site and rebuilds its <main>, even with an admin bar before it', async () => {
+    let mountedHeaders = 0
+    let mountedFields = 0
+    const SiteHeader = defineComponent({
+      setup() {
+        mountedHeaders++
+        return () => h('nav', [
+          h(PrLink, { href: '/', currentDetection: true, id: 'home' }, () => 'Accueil'),
+          h(PrLink, { href: '/contact/', currentDetection: true, id: 'contact' }, () => 'Contact'),
+        ])
+      },
+    })
+    const layout = (title: string, content: string) => `<!doctype html><html><head><title>${title}</title></head><body>
+      <div id="app"><div class="admin-bar">Back-office</div><site-header></site-header>
+      <main>${content}</main></div></body></html>`
+    stubServer({
+      '/': { html: layout('Accueil', '<page-field></page-field><a id="next" href="/contact/">Contact</a>') },
+      '/contact/': { html: layout('Contact', '<page-field></page-field>') },
+    })
+    document.body.innerHTML = new DOMParser().parseFromString(layout('Accueil', '<page-field></page-field><a id="next" href="/contact/">Contact</a>'), 'text/html').body.innerHTML
+    const app = createApp({})
+    app.component('SiteHeader', SiteHeader)
+    app.component('PageField', defineComponent({ setup: () => { mountedFields++; return () => h('input') } }))
+    registerPrisme(app, { navigation: 'swap', prefetch: false, preload: false, transitions: false, measure: false })
+    app.mount('#app')
+    mountedApp = app
+    expect(document.querySelector('#home')?.getAttribute('aria-current')).toBe('page')
+
+    click('#next')
+    await settle()
+
+    expect(mountedFields).toBe(2)
+    expect(mountedHeaders).toBe(1)
+    expect(document.querySelector('#home')?.getAttribute('aria-current')).toBeNull()
+    expect(document.querySelector('#contact')?.getAttribute('aria-current')).toBe('page')
+    expect(document.activeElement).toBe(document.querySelector('main'))
+
+    history.back()
+    await settle()
+
+    expect(location.pathname).toBe('/')
+    expect(document.querySelector('#home')?.getAttribute('aria-current')).toBe('page')
   })
 
   it('announces the new page and moves focus to its content', async () => {

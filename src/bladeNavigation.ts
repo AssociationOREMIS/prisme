@@ -1,12 +1,14 @@
 import { compile, nextTick, shallowRef, type App, type RenderFunction, type VNode } from 'vue'
+import { refreshCurrentAddress } from './components/atoms/Link/currentAddress'
 
 /**
  * Navigation without page reloads for Vue apps mounted over Blade pages (`navigation: 'swap'` of
  * `registerPrisme`). The server still answers every link and every form with a full HTML page: a click
  * or a submission fetches it, and the app's root template is replaced by the new page's `#app`. Vue patches the difference, so
  * the navbar and sidebar keep their DOM and state (only their props change, the active item for
- * instance) while the content (`.pr-shell-grid__content`), keyed per page, is rebuilt from scratch.
- * A layout without that element is rebuilt whole: nothing kept, but nothing carried over either.
+ * instance) while the content (`.pr-shell-grid__content`, else the page's `<main>`), keyed per page, is
+ * rebuilt from scratch. A layout with neither has its first element rebuilt. The links that mark the
+ * current page (`PrLink`, `PrNavigationMenu`, `PrSidebarItem`) follow the new address.
  *
  * Anything a swap could not reproduce falls back to a normal page load: another layout or other
  * scripts and stylesheets (a page with its own `@push('scripts')`), a non-HTML answer (a download),
@@ -21,6 +23,14 @@ import { compile, nextTick, shallowRef, type App, type RenderFunction, type VNod
 
 /** The part of the layout that changes from one page to the next. */
 const CONTENT = '.pr-shell-grid__content'
+
+/**
+ * The content of a page: the shell grid's, else its `<main>` (a public site's header, footer and
+ * admin bar around it), else the first element of the app.
+ */
+function pageContent(appElement: Element): Element | null {
+  return appElement.querySelector(CONTENT) ?? appElement.querySelector('main') ?? appElement.firstElementChild
+}
 
 /** Marker on the elements Prisme adds, shared with blade.ts. */
 export const MARKER = 'data-prisme'
@@ -229,8 +239,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
   let pageKey = 0
   const keyMain = (appElement: Element): void => {
-    const content = appElement.querySelector(CONTENT) ?? appElement.firstElementChild
-    content?.setAttribute('key', `prisme-page-${pageKey++}`)
+    pageContent(appElement)?.setAttribute('key', `prisme-page-${pageKey++}`)
   }
 
   // Without hoisting: static content compiled to a single HTML string is never patched in production.
@@ -415,13 +424,14 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     // Back on the same page (failed validation), the scroll stays and the first field in error gets the focus.
     const scrollY = window.scrollY
     await showPage({ ...page, url }, () => restoreScroll(samePage ? scrollY : 0, samePage ? '' : new URL(url).hash))
-    if (samePage) container.querySelector<HTMLElement>(`${CONTENT} [aria-invalid="true"]`)?.focus()
+    if (samePage) pageContent(container)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 
     measure(startedAt, url)
   }
 
   const showPage = async (page: FetchedPage, afterRender: () => void): Promise<void> => {
     const swap = async (): Promise<void> => {
+      refreshCurrentAddress()
       current.value = compileTemplate(page.template)
       document.title = page.title
       if (page.lang && page.lang !== document.documentElement.lang) document.documentElement.lang = page.lang
@@ -576,8 +586,8 @@ function replaceMetadata(metadata: string[]): void {
 
 /** Screen readers hear the new page's title, and keyboard focus restarts at the content. */
 function announce(container: Element, title: string): void {
-  const main = container.querySelector<HTMLElement>(CONTENT)
-  if (main) {
+  const main = pageContent(container)
+  if (main instanceof HTMLElement) {
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
     main.focus({ preventScroll: true })
   }
