@@ -33,4 +33,26 @@ describe('PrCarousel', () => {
     expect(wrapper.find('.pr-carousel__item').text()).toBe('Témoignage')
     expect(wrapper.find('ul').exists()).toBe(false)
   })
+
+  it('shows testimonials as quote cards, the copy that closes the loop hidden from screen readers', () => {
+    const testimonials = [
+      { title: 'Camille', role: '17 ans', quote: 'Leur écoute a tout changé.' },
+      { title: 'M. Lefèvre', role: 'Proviseur', description: 'Réactifs et fiables.' },
+    ]
+    const wrapper = mount(PrCarousel, { props: { variant: 'testimonials', items: testimonials, ariaLabel: 'Témoignages' } })
+    expect(wrapper.attributes('aria-label')).toBe('Témoignages')
+    const [list, copy] = wrapper.findAll('ul')
+    expect(list.attributes('aria-hidden')).toBeUndefined()
+    expect(copy.attributes('aria-hidden')).toBe('true')
+    expect(copy.attributes('inert')).toBeDefined()
+    const cards = list.findAll('figure')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].find('blockquote').text()).toBe('Leur écoute a tout changé.')
+    expect(cards[0].find('figcaption').text()).toContain('Camille')
+    expect(cards[0].find('figcaption').text()).toContain('17 ans')
+    // The quote falls back on `description`; the initial is the last word's.
+    expect(cards[1].find('blockquote').text()).toBe('Réactifs et fiables.')
+    expect(cards[1].find('[aria-hidden="true"]').text()).toBe('L')
+    expect(wrapper.findAll('button').map(button => button.attributes('aria-label'))).toEqual(['Élément précédent', 'Élément suivant'])
+  })
 })
