@@ -86,7 +86,9 @@ const itemValue = (value: string) => (value === '' ? EMPTY : value)
 const toExternal = (value: string) => (value === EMPTY ? '' : value)
 const hasEmptyOption = computed(() => props.options.some((option) => option.value === ''))
 
-// With an empty option, reka's own hidden <select> would post the internal value: the field
+// The value shown: with v-model, the parent's; without (a Blade form, `model-value` or
+// `default-value` as a starting point), the field's own, so a choice sticks instead of snapping back
+// to the attribute. With an empty option, reka's own hidden <select> would post the internal value: the field
 // then posts through its own hidden input, so it needs the current value even without v-model.
 const { value: currentValue, set: setCurrentValue } = useFieldValue(props, () => undefined)
 
@@ -116,7 +118,7 @@ function triggerAttrs() {
   <div v-bind="rootAttrs()" class="pr-select pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <PrLabel v-if="label" :for="triggerId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <SelectRoot
-      :model-value="toInternal(modelValue)"
+      :model-value="toInternal(currentValue)"
       :default-value="toInternal(defaultValue)"
       :disabled="disabled"
       :required="required"

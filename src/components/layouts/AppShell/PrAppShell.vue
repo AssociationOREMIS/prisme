@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref } from 'vue'
 import { prAppShellContextKey } from './appShellContext'
-import { usePrMessages } from '../../../i18n/context'
+import { PrSkipLink } from '../../atoms/SkipLink'
 
 export interface PrAppShellProps {
   collapsed?: boolean
@@ -24,18 +24,6 @@ const props = withDefaults(defineProps<PrAppShellProps>(), {
   skipLinkLabel: undefined,
   hideSkipLink: false,
 })
-
-const messages = usePrMessages()
-
-// The link moves the focus itself: a page with a <base> element, or a script that takes over
-// links, would otherwise load another address instead of reaching the content.
-function skipToContent(event: MouseEvent) {
-  const main = document.getElementById(props.mainId)
-  if (!main) return
-  event.preventDefault()
-  main.focus({ preventScroll: true })
-  main.scrollIntoView({ block: 'start' })
-}
 
 const emit = defineEmits<{
   'update:collapsed': [value: boolean]
@@ -71,9 +59,7 @@ provide(prAppShellContextKey, {
     class="pr-app-shell pr-shell-grid pr:bg-[var(--pr-color-surface-subtle)] pr:text-[color:var(--pr-color-text)]"
     :data-sidebar-collapsed="collapsed ? 'true' : 'false'"
   >
-    <!-- First stop of the keyboard on every page (RGAA 12.7, WCAG 2.4.1): hidden until it has the
-         focus, then shown above the navbar. -->
-    <a v-if="!hideSkipLink" class="pr-skip-link" :href="`#${mainId}`" @click="skipToContent">{{ skipLinkLabel ?? messages.appShell.skipLink }}</a>
+    <PrSkipLink v-if="!hideSkipLink" :target="mainId" :label="skipLinkLabel" />
 
     <slot name="navbar" />
 

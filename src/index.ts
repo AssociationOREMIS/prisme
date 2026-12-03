@@ -59,6 +59,7 @@ export { PrPageHeader } from './components/layouts/PageHeader'
 export { PrDescriptionItem, PrDescriptionList } from './components/molecules/DescriptionList'
 
 export { PrVisuallyHidden } from './components/atoms/VisuallyHidden'
+export { PrSkipLink } from './components/atoms/SkipLink'
 export { PrStatusDot } from './components/atoms/StatusDot'
 export { PrFab } from './components/molecules/Fab'
 export { PrQuickExit } from './components/molecules/QuickExit'
@@ -174,6 +175,7 @@ export type {
   PrDescriptionListItem,
   PrDescriptionListProps,
   PrVisuallyHiddenProps,
+  PrSkipLinkProps,
   PrStatusDotProps,
   PrFabProps,
   PrQuickExitProps,

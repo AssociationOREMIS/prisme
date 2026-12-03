@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, getCurrentInstance, type Component } from 'vue'
+import { computed, getCurrentInstance, useAttrs, type Component } from 'vue'
 import { isCurrentAddress } from './currentAddress'
+import { opensNewTab, withNewTab } from './newTab'
+import PrNewTabHint from './PrNewTabHint.vue'
+import { usePrMessages } from '../../../i18n/context'
 
 /** A route for Vue Router: a path (`/adherer`) or a route location (`{ name: 'membership' }`). */
 export type PrLinkTo = string | Record<string, unknown>
@@ -22,6 +25,11 @@ export interface PrLinkProps {
   currentDetection?: boolean
   /** With `current-detection`, the current page only when the address is the same, not a sub-page. */
   exact?: boolean
+  /**
+   * With `target="_blank"`, a small icon and « (nouvel onglet) » for screen readers follow the text
+   * (RGAA 13.2). `false` when the text already says it.
+   */
+  newTabHint?: boolean
 }
 
 // The attributes (class, target, @click...) go to the <a>, not to the RouterLink around it.
@@ -33,6 +41,16 @@ const props = withDefaults(defineProps<PrLinkProps>(), {
   current: undefined,
   currentDetection: false,
   exact: false,
+  newTabHint: true,
+})
+
+const messages = usePrMessages()
+const attrs = useAttrs()
+const showsNewTab = computed(() => props.newTabHint && opensNewTab(attrs.target))
+// An `aria-label` replaces the text, hint included: it says the new tab itself then.
+const ariaLabel = computed(() => {
+  const label = typeof attrs['aria-label'] === 'string' ? attrs['aria-label'] : undefined
+  return showsNewTab.value ? withNewTab(label, messages.common.newTab) : label
 })
 
 // vue-router registers RouterLink on the app itself: Prisme needs no setting and no dependency.
@@ -64,20 +82,22 @@ function isCurrent(routerActive = false, routerExactActive = false) {
     <a
       v-bind="$attrs"
       :href="routeHref"
+      :aria-label="ariaLabel"
       :aria-current="isCurrent(isActive, isExactActive) ? 'page' : undefined"
       :data-current="isCurrent(isActive, isExactActive) ? 'true' : undefined"
       @click="navigate"
     >
-      <slot :current="isCurrent(isActive, isExactActive)" />
+      <slot :current="isCurrent(isActive, isExactActive)" /><PrNewTabHint v-if="showsNewTab" />
     </a>
   </component>
   <a
     v-else
     v-bind="$attrs"
     :href="plainHref"
+    :aria-label="ariaLabel"
     :aria-current="isCurrent() ? 'page' : undefined"
     :data-current="isCurrent() ? 'true' : undefined"
   >
-    <slot :current="isCurrent()" />
+    <slot :current="isCurrent()" /><PrNewTabHint v-if="showsNewTab" />
   </a>
 </template>

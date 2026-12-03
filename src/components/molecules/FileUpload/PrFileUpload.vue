@@ -146,10 +146,13 @@ const constraintsText = computed(() => [acceptText.value, props.maxSize ? messag
   .filter(Boolean)
   .join(' · '))
 
-const labelledBy = computed(() => [labelId.value, instructionsId.value, ...(props.accept || props.maxSize ? [constraintsId.value] : [])].join(' '))
-// The error, then the hint: the hint stays shown with the error, the format it gives is what
-// fixing the error needs (RGAA 11.10).
+// The name of the drop zone is its visible text, in order (« Déposez vos fichiers ici ou
+// parcourez », then the types and size): a voice user says what they see (WCAG 2.5.3). The field's
+// label comes first in the description, then the error, then the hint: the hint stays shown with
+// the error, the format it gives is what fixing the error needs (RGAA 11.10).
+const labelledBy = computed(() => [instructionsId.value, ...(props.accept || props.maxSize ? [constraintsId.value] : [])].join(' '))
 const describedBy = computed(() => [
+  props.label ? labelId.value : undefined,
   errorText.value ? errorId.value : undefined,
   props.hint ? hintId.value : undefined,
 ].filter(Boolean).join(' ') || undefined)
@@ -328,7 +331,7 @@ const hasFiles = computed(() => currentFiles.value.length > 0)
       }"
       :aria-disabled="disabled"
       :aria-invalid="errorText ? 'true' : undefined"
-      :aria-labelledby="label ? labelledBy : undefined"
+      :aria-labelledby="labelledBy"
       :aria-describedby="describedBy"
       tabindex="0"
       role="button"

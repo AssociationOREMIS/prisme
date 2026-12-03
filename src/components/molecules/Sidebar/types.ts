@@ -6,6 +6,13 @@ export interface PrSidebarItemProps {
   icon: Component
   label: string
   description?: string
+  /**
+   * `_blank` opens the link in a new tab (a public site beside the back-office): the item then
+   * says it with a small icon and « (nouvel onglet) » for screen readers (RGAA 13.2).
+   */
+  target?: string
+  /** `rel` of the link (`noopener` by default with `target="_blank"`). */
+  rel?: string
   active?: boolean
   disabled?: boolean
   expanded?: boolean
