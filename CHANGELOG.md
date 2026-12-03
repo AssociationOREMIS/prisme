@@ -2,6 +2,21 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.21 (2026-12-03)
+
+Vingt-et-unieme version candidate, sous le tag npm `next`. Ce que l'audit d'accessibilite du site public d'OREMIS (RGAA 4.1.2) a releve dans Prisme. Aucun changement d'API cassant ; un lien `target="_blank"` de `PrLink`, `PrButton` ou `PrSidebarItem` gagne une icone et « (nouvel onglet) » : retirez la mention que l'app ecrivait elle-meme, sinon elle est lue deux fois.
+
+### Accessibilite
+
+- **`PrSkipLink`** : le lien « Aller au contenu » seul (props `target`, `main-content` par defaut, et `label`, sinon `messages.appShell.skipLink`), pour une page sans `PrAppShell` comme un site public. Il deplace lui-meme le focus sur sa cible. `PrAppShell` l'utilise.
+- **Liens ouverts dans un nouvel onglet (RGAA 13.2)** : avec `target="_blank"`, `PrLink`, `PrButton` et `PrSidebarItem` affichent une petite icone apres le texte et disent « (nouvel onglet) » aux lecteurs d'ecran (nouveau message `common.newTab`). Un `aria-label` le recoit a sa fin, un bouton a icone seule dans son nom et son infobulle. `PrLink` prend `newTabHint` (`false` quand le texte le dit deja).
+- **`PrFileUpload`** : le nom de la zone de depot est son texte visible, dans l'ordre (la consigne, puis les types et la taille), ce que dit une commande vocale (WCAG 2.5.3). Le libelle du champ passe dans sa description, avant l'erreur et l'aide.
+
+### Corrections
+
+- **`PrSelect` sans `v-model`** : une liste recevant sa valeur par `model-value` (un formulaire Blade) revenait a cette valeur a chaque choix, et `model-value=""` ne laissait rien choisir. La liste suit maintenant sa propre valeur, comme `PrRadioGroup`.
+- **`PrSidebarItem`** : props `target` et `rel` (`noopener` par defaut avec `_blank`). Donnes en attributs, ils arrivaient sur l'element qui entoure le lien, pas sur le lien.
+
 ## 1.0.0-rc.20 (2026-12-03)
 
 Vingtieme version candidate, sous le tag npm `next`. Ce que le site public d'OREMIS rattrapait encore de son cote : le lien de la page courante apres une navigation par echange, des temoignages qui defilent, des boutons ronds que l'app peut placer. Aucun changement cassant : sans les nouvelles props, rien ne change a l'ecran.

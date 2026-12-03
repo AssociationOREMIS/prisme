@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { isCurrentAddress } from '../../atoms/Link/currentAddress'
+import { opensNewTab } from '../../atoms/Link/newTab'
+import PrNewTabHint from '../../atoms/Link/PrNewTabHint.vue'
 import { ChevronRight } from '@lucide/vue'
 import { computed, inject, ref, useSlots, watch } from 'vue'
 import PrSidebarIcon from './PrSidebarIcon.vue'
@@ -18,6 +20,8 @@ const props = withDefaults(defineProps<PrSidebarItemProps>(), {
   as: undefined,
   href: undefined,
   description: undefined,
+  target: undefined,
+  rel: undefined,
   active: undefined,
   disabled: false,
   expanded: undefined,
@@ -59,6 +63,8 @@ const componentAttrs = computed(() => {
 
   return {
     href: props.href,
+    target: props.target,
+    rel: props.rel ?? (opensNewTab(props.target) ? 'noopener' : undefined),
     'aria-disabled': props.disabled ? 'true' : undefined,
     tabindex: props.disabled ? -1 : undefined,
   }
@@ -72,8 +78,12 @@ const badgeText = computed(() => {
   if ((props.badgeCount ?? 0) > 0) return messages.sidebar.notifications(props.badgeCount)
   return props.badgeDot ? messages.sidebar.notifications(undefined) : ''
 })
+// A link opened in a new tab says so after its label: with the icon and its hidden text when the
+// label shows, in the hidden text of a narrow sidebar otherwise.
+const showsNewTab = computed(() => componentTag.value !== 'button' && opensNewTab(props.target))
 const screenReaderText = computed(() => {
-  const parts = [isNarrow.value ? itemLabel.value : '', badgeText.value].filter(Boolean)
+  const narrowLabel = showsNewTab.value ? `${itemLabel.value} ${messages.common.newTab}` : itemLabel.value
+  const parts = [isNarrow.value ? narrowLabel : '', badgeText.value].filter(Boolean)
   if (!parts.length) return ''
   return isNarrow.value ? parts.join(', ') : `, ${parts.join(', ')}`
 })
@@ -140,6 +150,7 @@ function handleClick(event: MouseEvent) {
         :badge-dot="badgeDot"
       />
       <PrSidebarItemBody :label="label" :description="description" :active="resolvedActive" />
+      <span v-if="showsNewTab && !isNarrow" class="pr-sidebar-item__new-tab pr:inline-flex pr:items-center pr:text-[color:var(--pr-color-text-subtle)]"><PrNewTabHint /></span>
       <span v-if="screenReaderText" class="pr:sr-only">{{ screenReaderText }}</span>
       <ChevronRight
         v-if="hasSubItems"

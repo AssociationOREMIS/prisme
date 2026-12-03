@@ -9,6 +9,7 @@ export const prMessagesEn: PrMessages = {
     select: 'Select',
     noResults: 'No results',
     back: 'Back',
+    newTab: '(new tab)',
   },
   actions: {
     view: 'View',

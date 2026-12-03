@@ -104,3 +104,34 @@ export const EmptyOption: Story = {
     await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
   },
 }
+
+// A Blade form gives the server's value as an attribute, without v-model: `model-value` is only a
+// starting point, a choice must stick (it snapped back to the attribute up to rc.20).
+// noinspection JSUnusedGlobalSymbols
+export const WithoutVModel: Story = {
+  render: () => ({
+    components: { PrSelect },
+    setup() {
+      return { options }
+    },
+    template: `
+      <form data-testid="form" style="max-width: 20rem;" @submit.prevent>
+        <PrSelect name="status" label="Statut" model-value="draft" :options="options" />
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const form = canvas.getByTestId('form') as HTMLFormElement
+    await expect(canvas.getByLabelText('Statut')).toHaveTextContent('Brouillon')
+
+    await userEvent.click(canvas.getByLabelText('Statut'))
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'Publie' }))
+
+    await waitFor(() => expect(canvas.getByLabelText('Statut')).toHaveTextContent('Publie'))
+    await expect(new FormData(form).get('status')).toBe('published')
+
+    await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+    await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
+  },
+}

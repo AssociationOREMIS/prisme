@@ -9,6 +9,8 @@ import { h } from 'vue'
 import { PrButton } from './atoms/Button'
 import { PrCheckbox } from './atoms/Checkbox'
 import { PrInput } from './atoms/Input'
+import { PrLink } from './atoms/Link'
+import { PrSkipLink } from './atoms/SkipLink'
 import { PrSpinner } from './atoms/Spinner'
 import { PrTable } from './atoms/Table'
 import { PrTagInput } from './atoms/TagInput'
@@ -57,6 +59,22 @@ describe('PrAppShell', () => {
 
     expect(wrapper.find('.pr-skip-link').exists()).toBe(false)
     expect(wrapper.find('main').attributes('id')).toBe('contenu')
+  })
+})
+
+describe('PrSkipLink', () => {
+  it('stands alone for a page without PrAppShell, and moves the focus to its target', async () => {
+    document.body.innerHTML = '<div id="lien"></div><main id="contenu" tabindex="-1">Contenu</main>'
+    const scrollIntoView = vi.fn()
+    document.getElementById('contenu')!.scrollIntoView = scrollIntoView
+    const wrapper = mount(PrSkipLink, { props: { target: 'contenu' }, attachTo: '#lien' })
+
+    expect(wrapper.attributes()).toMatchObject({ class: 'pr-skip-link', href: '#contenu' })
+    expect(wrapper.text()).toBe('Aller au contenu')
+
+    await wrapper.trigger('click')
+    expect(document.activeElement).toBe(document.getElementById('contenu'))
+    expect(scrollIntoView).toHaveBeenCalledOnce()
   })
 })
 
@@ -227,6 +245,15 @@ describe('chips and files removed with their button', () => {
     expect(document.activeElement).toBe(wrapper.find('.pr-file-upload__dropzone').element)
   })
 
+  it('PrFileUpload names its drop zone by its visible text, in order, and describes it by the label', () => {
+    const wrapper = mount(PrFileUpload, { props: { label: 'Photo', hint: 'Une photo nette', accept: 'image/png' } })
+    const dropzone = wrapper.find('.pr-file-upload__dropzone')
+    const textOf = (ids: string) => ids.split(' ').map(id => wrapper.find(`[id="${id}"]`).text()).join(' ')
+
+    expect(textOf(dropzone.attributes('aria-labelledby')!)).toBe(dropzone.text())
+    expect(textOf(dropzone.attributes('aria-describedby')!)).toBe('Photo Une photo nette')
+  })
+
   it('PrFileUpload shows and announces the refused files', async () => {
     vi.useFakeTimers()
     const wrapper = mount(PrFileUpload, { props: { label: 'Photo', accept: 'image/*' } })
@@ -335,6 +362,46 @@ describe('PrSidebar', () => {
     })
 
     expect(wrapper.find('a .pr\\:sr-only').text()).toBe('Membres')
+  })
+})
+
+describe('links opened in a new tab (RGAA 13.2)', () => {
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  })
+
+  it('PrLink says it after its text, with an icon, or at the end of its aria-label', () => {
+    const link = mount(PrLink, { props: { href: 'https://example.org' }, attrs: { target: '_blank' }, slots: { default: () => 'Le site' } })
+    const named = mount(PrLink, { props: { href: 'https://example.org' }, attrs: { target: '_blank', 'aria-label': 'Le site de la mairie' }, slots: { default: () => 'Mairie' } })
+    const plain = mount(PrLink, { props: { href: '/contact' }, slots: { default: () => 'Contact' } })
+    const told = mount(PrLink, { props: { href: 'https://example.org', newTabHint: false }, attrs: { target: '_blank' }, slots: { default: () => 'Le site (nouvel onglet)' } })
+
+    expect(link.text()).toBe('Le site (nouvel onglet)')
+    expect(link.find('.pr-new-tab-icon').attributes('aria-hidden')).toBe('true')
+    expect(named.attributes('aria-label')).toBe('Le site de la mairie (nouvel onglet)')
+    expect(plain.text()).toBe('Contact')
+    expect(told.text()).toBe('Le site (nouvel onglet)')
+  })
+
+  it('PrButton says it once, in its content or in the name and tooltip of an icon-only button', () => {
+    const button = mount(PrButton, { props: { href: 'https://example.org' }, attrs: { target: '_blank' }, slots: { default: () => 'Faire un don' } })
+    const iconOnly = mount(PrButton, { props: { href: '/actualites/atelier', action: 'view' }, attrs: { target: '_blank' } })
+
+    expect(button.text()).toBe('Faire un don (nouvel onglet)')
+    expect(button.findAll('.pr-new-tab-icon')).toHaveLength(1)
+    expect(button.find('a').attributes('target')).toBe('_blank')
+    expect(iconOnly.find('a').attributes('aria-label')).toBe('Voir (nouvel onglet)')
+  })
+
+  it('PrSidebarItem puts the target on its link and says it, wide or narrow', () => {
+    const item = { label: 'Voir le site', href: '/', icon: Users, target: '_blank' }
+    const wide = mount(PrSidebar, { props: { collapsed: false }, slots: { default: () => h(PrSidebarItem, item) } })
+    const narrow = mount(PrSidebar, { props: { collapsed: true }, slots: { default: () => h(PrSidebarItem, item) } })
+
+    expect(wide.find('a').attributes()).toMatchObject({ target: '_blank', rel: 'noopener' })
+    expect(wide.find('a').text()).toBe('Voir le site (nouvel onglet)')
+    expect(narrow.find('a .pr\\:sr-only').text()).toBe('Voir le site (nouvel onglet)')
+    expect(narrow.find('.pr-new-tab-icon').exists()).toBe(false)
   })
 })
 

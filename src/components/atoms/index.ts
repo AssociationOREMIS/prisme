@@ -58,6 +58,8 @@ export type { PrNumberInputProps } from './NumberInput'
 export { PrTagInput } from './TagInput'
 export type { PrTagInputProps } from './TagInput'
 
+export { PrSkipLink } from './SkipLink'
+export type { PrSkipLinkProps } from './SkipLink'
 export { PrVisuallyHidden } from './VisuallyHidden'
 export type { PrVisuallyHiddenProps } from './VisuallyHidden'
 

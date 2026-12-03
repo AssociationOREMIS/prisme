@@ -21,6 +21,8 @@ export interface PrMessages {
     select: string
     noResults: string
     back: string
+    /** Said after the name of a link with `target="_blank"` (RGAA 13.2), beside a small icon. */
+    newTab: string
   }
   /** Labels of `PrButton`'s `action` presets. */
   actions: Record<PrButtonAction, string>
@@ -366,6 +368,7 @@ export const prMessagesFr: PrMessages = {
     select: 'Sélectionner',
     noResults: 'Aucun résultat',
     back: 'Retour',
+    newTab: '(nouvel onglet)',
   },
   actions: {
     view: 'Voir',

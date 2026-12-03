@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, useAttrs, useSlots, type Component } from 'vue'
 import { PrLink, type PrLinkTo } from '../Link'
+import { opensNewTab, withNewTab } from '../Link/newTab'
+import PrNewTabHint from '../Link/PrNewTabHint.vue'
 import { PrSpinner } from '../Spinner'
 import { PrTooltip } from '../../molecules/Tooltip'
 import { prButtonActions, type PrButtonAction } from './actions'
@@ -88,7 +90,8 @@ const isLink = computed(() => props.href !== undefined || props.to !== undefined
 // A link that works goes through PrLink (plain <a>, or the router's link with `to`). A disabled
 // one is an <a> without address: not focusable, not followed, announced as a disabled link.
 const tag = computed(() => (isLink.value ? (isUnavailable.value ? 'a' : PrLink) : 'button'))
-const linkProps = computed(() => (isLink.value && !isUnavailable.value ? { href: props.href, to: props.to } : {}))
+// The button says the new tab itself, inside its content: PrLink leaves it out.
+const linkProps = computed(() => (isLink.value && !isUnavailable.value ? { href: props.href, to: props.to, newTabHint: false } : {}))
 
 // A loading button keeps the focus: `disabled` would drop it on <body> (a keyboard or screen reader
 // user pressing « Confirmer » lost their place while the request ran). It is announced as
@@ -100,6 +103,15 @@ const isAriaDisabled = computed(() => {
   return props.loading || (isLink.value && props.disabled) || value === true || value === 'true'
 })
 const isNativeDisabled = computed(() => !isLink.value && props.disabled)
+
+// A link with `target="_blank"` says so (RGAA 13.2): a small icon after the label and
+// « (nouvel onglet) » for screen readers; an icon-only button has it in its name and tooltip.
+const showsNewTab = computed(() => isLink.value && opensNewTab(attrs.target))
+const iconOnlyName = computed(() => (showsNewTab.value ? withNewTab(label.value, messages.common.newTab) : label.value))
+const ariaLabel = computed(() => {
+  const given = typeof attrs['aria-label'] === 'string' ? attrs['aria-label'] : undefined
+  return showsNewTab.value ? withNewTab(given, messages.common.newTab) : given
+})
 
 function blockWhenAriaDisabled(event: Event) {
   if (!isAriaDisabled.value) return
@@ -202,7 +214,7 @@ const buttonClass = computed(() => [
 <template>
   <!-- A link when `href` or `to` is given. A disabled link drops its href (not focusable, not
        followed) and is announced as a disabled link. An icon-only button shows its label as a tooltip. -->
-  <PrTooltip v-if="isIconOnly" :content="label" :disabled="isUnavailable">
+  <PrTooltip v-if="isIconOnly" :content="iconOnlyName" :disabled="isUnavailable">
     <component
       :is="tag"
       v-bind="{ ...$attrs, ...linkProps }"
@@ -212,7 +224,7 @@ const buttonClass = computed(() => [
       :role="isLink && isUnavailable ? 'link' : undefined"
       :aria-disabled="isAriaDisabled ? 'true' : undefined"
       :aria-busy="loading ? 'true' : undefined"
-      :aria-label="label"
+      :aria-label="iconOnlyName"
       :data-loading="loading ? 'true' : 'false'"
       @click.capture="blockWhenAriaDisabled"
     >
@@ -232,6 +244,7 @@ const buttonClass = computed(() => [
     :role="isLink && isUnavailable ? 'link' : undefined"
     :aria-disabled="isAriaDisabled ? 'true' : undefined"
     :aria-busy="loading ? 'true' : undefined"
+    :aria-label="ariaLabel"
     :data-loading="loading ? 'true' : 'false'"
     @click.capture="blockWhenAriaDisabled"
   >
@@ -250,6 +263,7 @@ const buttonClass = computed(() => [
       <component :is="icon" v-if="icon && iconPosition === 'start'" class="pr-button__icon" :size="iconSize[size]" aria-hidden="true" />
       <slot />
       <component :is="icon" v-if="icon && iconPosition === 'end'" class="pr-button__icon pr-button__icon--end" :size="iconSize[size]" aria-hidden="true" />
+      <span v-if="showsNewTab" class="pr-button__new-tab pr:inline-flex pr:items-center"><PrNewTabHint /></span>
     </span>
   </component>
 </template>
