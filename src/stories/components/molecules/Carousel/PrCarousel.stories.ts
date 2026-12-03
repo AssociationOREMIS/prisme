@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { PrCarousel } from '../../../../components/molecules/Carousel'
 import '../../../stories.css'
 
@@ -58,3 +58,41 @@ export const Cards: Story = {
   },
 }
 
+const testimonials = [
+  { title: 'Camille', role: '17 ans', quote: 'OREMIS nous a aidés à reprendre confiance et à retrouver un cadre clair. Leur écoute a tout changé.' },
+  { title: 'Marc', role: 'Parent', quote: 'Intervention rapide, conseils concrets, et suivi sérieux. On se sent vraiment accompagnés.' },
+  { title: 'M. Lefèvre', role: 'Proviseur', quote: 'En tant que proviseur, j’ai apprécié la réactivité et la fiabilité de l’association.' },
+  { title: 'Claire', role: 'CPE', quote: 'Leur accompagnement a été rassurant pour l’équipe éducative et pour les familles.' },
+  { title: 'Imane', role: '16 ans', quote: 'Je me suis senti écouté et accompagné, sans pression. Ça m’a vraiment aidé.' },
+]
+
+/** How far the row has gone, from its transform. */
+function trackOffset(canvasElement: HTMLElement): number {
+  const track = canvasElement.querySelector<HTMLElement>('.pr-carousel__track')!
+  return new DOMMatrix(getComputedStyle(track).transform).m41
+}
+
+// The testimonials of a public site: quote cards going by slowly on their own, a round arrow on each
+// side. An arrow stops the row for good (WCAG 2.2.2), the pointer and the keyboard pause it, and it
+// never moves on its own when the system asks for less motion.
+export const Testimonials: Story = {
+  args: { variant: 'testimonials', items: testimonials, ariaLabel: 'Témoignages', secondsPerCard: 4 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('region', { name: 'Témoignages' })).toBeVisible()
+    await expect(canvas.getAllByRole('figure')).toHaveLength(testimonials.length)
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const start = trackOffset(canvasElement)
+    if (!reduced) {
+      await waitFor(() => expect(trackOffset(canvasElement)).toBeLessThan(start - 10), { timeout: 3000 })
+    }
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Élément suivant' }))
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const stoppedAt = trackOffset(canvasElement)
+    await userEvent.unhover(canvas.getByRole('button', { name: 'Élément suivant' }))
+    await new Promise(resolve => setTimeout(resolve, 400))
+    await expect(trackOffset(canvasElement)).toBe(stoppedAt)
+  },
+}

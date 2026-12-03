@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { PrLink } from '.'
+import { refreshCurrentAddress } from './currentAddress'
 
 // A stand-in for vue-router's RouterLink in `custom` mode: it hands its slot the href, navigate
 // and the active states, as the real one does.
@@ -42,6 +43,17 @@ describe('PrLink', () => {
     window.history.replaceState(null, '', '/adherer/paiement')
     expect(mount(PrLink, { props: { href: '/adherer', currentDetection: true } }).attributes('aria-current')).toBe('page')
     expect(mount(PrLink, { props: { href: '/adherer', currentDetection: true, exact: true } }).attributes('aria-current')).toBeUndefined()
+  })
+
+  it('follows the address when a navigation without reload refreshes it', async () => {
+    const wrapper = mount(PrLink, { props: { href: '/contact', currentDetection: true } })
+    expect(wrapper.attributes('aria-current')).toBeUndefined()
+
+    window.history.pushState(null, '', '/contact')
+    refreshCurrentAddress()
+    await nextTick()
+
+    expect(wrapper.attributes('aria-current')).toBe('page')
   })
 
   it('takes `current` as given', () => {

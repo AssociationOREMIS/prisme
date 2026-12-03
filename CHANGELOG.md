@@ -2,6 +2,21 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.20 (2026-12-03)
+
+Vingtieme version candidate, sous le tag npm `next`. Ce que le site public d'OREMIS rattrapait encore de son cote : le lien de la page courante apres une navigation par echange, des temoignages qui defilent, des boutons ronds que l'app peut placer. Aucun changement cassant : sans les nouvelles props, rien ne change a l'ecran.
+
+### Sites publics
+
+- **`PrCarousel variant="testimonials"`** : une rangee de cartes de citation (citation, initiale, nom, role) qui defile seule et lentement, en boucle, en fondu sur les bords, avec une fleche ronde de chaque cote. Une fleche arrete le defilement pour de bon, le moyen de l'arreter que demande le WCAG 2.2.2 ; le pointeur et le clavier le mettent en pause ; rien ne bouge seul quand l'utilisateur demande moins d'animations. Le guillemet ouvrant suit la langue de la page (« en francais). La copie qui ferme la boucle est `aria-hidden` et `inert`. Nouveaux champs de `PrCarouselItem` : `quote` (sinon `description`) et `role` ; props `autoplay` (`true`) et `secondsPerCard` (14).
+- **`PrButton shape="round"`** : un cercle pour un bouton a icone seule (les fleches d'un carrousel), une pilule avec un libelle.
+
+### Corrections
+
+- **Navigation par echange : le lien de la page courante suit la navigation.** Sans `PrShellGrid`, la cle qui reconstruit chaque page etait posee sur le premier element de `#app`. Sur un site public dont la barre d'administration precede l'en-tete, l'en-tete n'etait que patche et ses liens, qui lisaient `window.location` sans reactivite, gardaient la page precedente comme courante (« Accueil » restait actif sur « Nous contacter »). L'adresse affichee est maintenant une valeur reactive, rafraichie par la navigation : `PrLink`, `PrNavigationMenu` et `PrSidebarItem` se mettent a jour. Le contenu d'une page est celui de `.pr-shell-grid__content`, sinon son `<main>`, sinon le premier element : la cle, le focus apres la navigation et le premier champ en erreur l'utilisent.
+- **`PrSidebarItem`** : la meme detection de la page courante que `PrLink` (barre oblique finale, autres sites).
+- **`PrButton`** : la position `relative` qui tient le chargement et la pulsation passe dans `:where(.pr-button)`. En utilitaire, chargee apres les styles de l'app, elle passait devant la position donnee par une classe de l'app (une fleche placee sur une rangee de cartes).
+
 ## 1.0.0-rc.19 (2026-11-30)
 
 Dix-neuvieme version candidate, sous le tag npm `next`. Ce qui manquait au site public d'OREMIS (oremis.fr) pour n'utiliser que Prisme : un hero avec un visuel, des champs plus grands, des sous-menus, des cartes d'actualite, la lecture publique d'un contenu riche. Aucun changement cassant : sans les nouvelles props, rien ne change a l'ecran.

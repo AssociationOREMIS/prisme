@@ -134,6 +134,15 @@ html:has(.pr-navbar--floating) {
 }
 
 /*
+ * A button holds its loader and its pulse, both absolute: it is `relative`, with no specificity, so a
+ * class of the app can still position it (an arrow placed over a carousel). As a Tailwind utility it
+ * would win over the app, whose styles load first.
+ */
+:where(.pr-button) {
+  position: relative;
+}
+
+/*
  * The button of a form Prisme is sending (navigation: 'swap' of registerPrisme), set by
  * bladeNavigation.ts: after 150 ms, like the progress bar, a spinner replaces its content, as with
  * PrButton's `loading`. A quick answer never shows it. Any other button only gets the waiting cursor.
