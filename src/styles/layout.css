@@ -95,6 +95,15 @@ html:has(.pr-navbar--floating) {
   scroll-padding-top: var(--pr-navbar-floating-height);
 }
 
+/* On a short screen (zoom of 200 % or more, a phone held sideways), the navbar no longer follows the
+   scroll (PrNavbar): nothing hides the top of the page, focus and anchors stop at the very top. */
+@media (max-height: 500px) {
+  html:has(.pr-navbar),
+  html:has(.pr-navbar--floating) {
+    scroll-padding-top: var(--pr-space-2);
+  }
+}
+
 /* Skip link (PrAppShell): out of sight until it has the keyboard focus, then above the navbar. */
 .pr-skip-link {
   position: fixed;
