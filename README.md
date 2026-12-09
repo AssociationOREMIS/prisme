@@ -585,7 +585,7 @@ registerPrisme(app, {
 app.mount('#app')
 ```
 
-Montez Vue sur un noeud qui porte `v-cloak` et cachez-le avec `[v-cloak] { display: none }` pour eviter de voir les balises brutes avant le montage. Tout texte saisi par quelqu'un doit etre place dans un element `v-pre` : Vue compile toute la page, et `{{ ... }}` dans une note serait sinon evalue. En filet de securite pour un texte oublie hors de `v-pre`, `registerPrisme(app, { delimiters: ['[[%', '%]]'] })` change les delimiteurs de Vue : un `{{ ... }}` saisi reste du texte, et les interpolations Vue de vos vues s'ecrivent `[[% x %]]` au lieu de `@{{ x }}`.
+Montez Vue sur un noeud qui porte `v-cloak` et cachez-le avec `[v-cloak] { display: none }` pour eviter de voir les balises brutes avant le montage (pour les visiteurs sans JavaScript et les robots, voir « HTML lisible sans JavaScript » plus bas). Tout texte saisi par quelqu'un doit etre place dans un element `v-pre` : Vue compile toute la page, et `{{ ... }}` dans une note serait sinon evalue. En filet de securite pour un texte oublie hors de `v-pre`, `registerPrisme(app, { delimiters: ['[[%', '%]]'] })` change les delimiteurs de Vue : un `{{ ... }}` saisi reste du texte, et les interpolations Vue de vos vues s'ecrivent `[[% x %]]` au lieu de `@{{ x }}`.
 
 #### Squelettes de chargement
 
@@ -620,6 +620,148 @@ writeFileSync('resources/views/partials/prisme-skeleton-styles.blade.php', `<sty
 ```
 
 Formes disponibles : `pr-sk--text`, `title`, `label`, `field`, `textarea`, `button`, `switch`, `icon`, `block`, `circle`, alignees par `pr-sk-stack` (en colonne) et `pr-sk-row` (en ligne). `.pr-sk-page` ne s'affiche que juste apres un `#app[v-cloak]`, et disparait au montage de Vue. Sans sidebar, `pr-sk-page__content--centered` centre le contenu. L'animation s'arrete pour les personnes qui reduisent les animations. `prSkeletonFor` reprend les memes classes pour les composants charges a la demande.
+
+#### HTML lisible sans JavaScript (`pr-crawlable`)
+
+Vue compile la page dans le navigateur : ce qu'un composant dessine a partir de ses props n'existe pas dans le HTML envoye par le serveur. Le titre `h1` de `<pr-hero title="...">`, le lien d'un `<pr-button href="...">`, le menu d'un `PrNavigationMenu`, les liens d'un `PrFooter` et les cartes d'un `PrCarousel` (`:items='@json(...)'`) n'y sont pas. Les robots qui n'executent pas JavaScript (ceux des assistants IA : GPTBot, ClaudeBot, PerplexityBot ; les extracteurs de liens) ne trouvent alors ni titre ni lien, et un visiteur sans JavaScript ne les voit pas non plus.
+
+`<pr-crawlable>` porte la copie HTML de ce contenu, ecrite par le serveur a cote du composant. Elle est dans le HTML recu ; une fois Vue monte, `PrCrawlable` ne rend rien : la page du navigateur n'a qu'un `h1`, chaque lien une seule fois. `registerPrisme` l'enregistre toujours tel quel (jamais charge a la demande, jamais de squelette) ; avec `app.use(Prisme)`, il est enregistre comme les autres.
+
+Trois regles :
+
+- **`v-pre` sur tout le contenu** : Vue ne rend jamais la copie, mais la compile avec la page. Un `{{ ... }}` dans un titre saisi serait du code Vue, et s'il n'est pas du JavaScript valide (`{{ a b }}`), la compilation echoue et toute la page reste vide. Le plus simple : un seul element `v-pre` qui contient toute la copie. Jamais `v-pre` sur une balise `pr-*` : elle ne serait plus un composant.
+- **Jamais dans un `<template>`** (`<template #actions>`, `#nav`...) : le contenu d'un `<template>` n'est ni affiche sans JavaScript ni lu par la plupart des robots. La copie se place avant ou apres le composant, hors de ses slots.
+- **La meme structure que le composant** : le meme niveau de titre (`heading-level`), les memes adresses, les memes textes.
+
+Sans JavaScript, la page doit aussi s'afficher : `v-cloak` la cache jusqu'au montage de Vue, qui n'arrive jamais. Un style dans `<noscript>` la montre ; le squelette de `getPrSkeletonStyles()` s'efface alors de lui-meme (`@media (scripting: none)`). Avec JavaScript, la copie reste cachee par `v-cloak` puis disparait au montage : rien ne s'affiche en double et rien ne bouge.
+
+```blade
+<head>
+    <style>[v-cloak] { display: none; }</style>
+    <noscript><style>[v-cloak] { display: block; }</style></noscript>
+    @include('partials.prisme-skeleton-styles')
+</head>
+```
+
+Sans JavaScript, les balises `pr-*` restent des elements inconnus qui montrent leur texte brut : le libelle d'un `pr-button` apparait aussi a cote du lien de sa copie. C'est le prix d'une page lisible sans JavaScript.
+
+La navigation sans rechargement (`navigation: 'swap'`) compile chaque nouvelle page de la meme facon : sa copie ne s'affiche pas non plus. Sans `<main>` ni `PrShellGrid`, le contenu de la page est le premier element de `#app` qui n'est pas un `<pr-crawlable>`.
+
+Le balisage de chaque composant, `$hero`, `$menu`, `$footer`, `$cards` et `$testimonials` etant les tableaux que la page passe deja a Prisme :
+
+```blade
+{{-- PrHero : le titre au niveau de heading-level, le texte, les liens des boutons du slot actions --}}
+<pr-crawlable>
+    <div v-pre>
+        <h1>{{ $hero['title'] }}</h1>
+        <p>{{ $hero['description'] }}</p>
+        <a href="{{ $hero['href'] }}">{{ $hero['button'] }}</a>
+    </div>
+</pr-crawlable>
+<pr-hero title="{{ $hero['title'] }}" description="{{ $hero['description'] }}" :heading-level="1">
+    <template #actions>
+        <pr-button href="{{ $hero['href'] }}"><span v-pre>{{ $hero['button'] }}</span></pr-button>
+    </template>
+</pr-hero>
+
+{{-- PrButton ou PrLink avec href, hors d'un slot : un simple <a> --}}
+<pr-button href="{{ $url }}"><span v-pre>{{ $label }}</span></pr-button>
+<pr-crawlable><a href="{{ $url }}" v-pre>{{ $label }}</a></pr-crawlable>
+
+{{-- PrNavbar et PrNavigationMenu : une nav, une liste de liens, un groupe (children) en liste imbriquee --}}
+<pr-crawlable>
+    <header v-pre>
+        <a href="{{ url('/') }}">{{ config('app.name') }}</a>
+        <nav aria-label="Navigation principale">
+            <ul>
+                @foreach ($menu as $item)
+                    <li>
+                        @if (! empty($item['children']))
+                            {{ $item['label'] }}
+                            <ul>
+                                @foreach ($item['children'] as $child)
+                                    <li><a href="{{ $child['href'] }}">{{ $child['label'] }}</a></li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <a href="{{ $item['href'] }}">{{ $item['label'] }}</a>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </nav>
+    </header>
+</pr-crawlable>
+<pr-navbar variant="floating" title="{{ config('app.name') }}" home-href="{{ url('/') }}">
+    <template #nav>
+        <pr-navigation-menu :items='@json($menu)' variant="subtle" aria-label="Navigation principale"></pr-navigation-menu>
+    </template>
+</pr-navbar>
+
+{{-- PrFooter : le texte, une nav par colonne, les reseaux, les liens legaux, le copyright --}}
+<pr-crawlable>
+    <footer v-pre>
+        <p>{{ $footer['description'] }}</p>
+        @foreach ($footer['columns'] as $column)
+            <nav aria-label="{{ $column['title'] }}">
+                <p>{{ $column['title'] }}</p>
+                <ul>
+                    @foreach ($column['links'] as $link)
+                        <li><a href="{{ $link['href'] }}">{{ $link['label'] }}</a></li>
+                    @endforeach
+                </ul>
+            </nav>
+        @endforeach
+        <ul aria-label="Réseaux sociaux">
+            @foreach ($footer['socials'] as $social)
+                <li><a href="{{ $social['href'] }}" rel="me">{{ $social['label'] }}</a></li>
+            @endforeach
+        </ul>
+        <nav aria-label="Informations légales">
+            <ul>
+                @foreach ($footer['legalLinks'] as $link)
+                    <li><a href="{{ $link['href'] }}">{{ $link['label'] }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
+        <p>© {{ date('Y') }} Association OREMIS</p>
+    </footer>
+</pr-crawlable>
+<pr-footer description="{{ $footer['description'] }}" :columns='@json($footer['columns'])' :legal-links='@json($footer['legalLinks'])'></pr-footer>
+
+{{-- PrCarousel variant="cards" : une liste de cartes, le titre lien au niveau de heading-level (3 par defaut) --}}
+<pr-crawlable>
+    <ul v-pre>
+        @foreach ($cards as $card)
+            <li>
+                <h3><a href="{{ $card['href'] }}">{{ $card['title'] }}</a></h3>
+                @if (! empty($card['date']))
+                    <time datetime="{{ $card['datetime'] ?? '' }}">{{ $card['date'] }}</time>
+                @endif
+                @if (! empty($card['description']))
+                    <p>{{ $card['description'] }}</p>
+                @endif
+            </li>
+        @endforeach
+    </ul>
+</pr-crawlable>
+<pr-carousel variant="cards" :items='@json($cards)' aria-label="Actualités"></pr-carousel>
+
+{{-- PrCarousel variant="testimonials" : une citation par figure --}}
+<pr-crawlable>
+    <div v-pre>
+        @foreach ($testimonials as $testimonial)
+            <figure>
+                <blockquote><p>{{ $testimonial['quote'] }}</p></blockquote>
+                <figcaption>{{ implode(', ', array_filter([$testimonial['title'], $testimonial['role'] ?? null])) }}</figcaption>
+            </figure>
+        @endforeach
+    </div>
+</pr-crawlable>
+<pr-carousel variant="testimonials" :items='@json($testimonials)' aria-label="Témoignages"></pr-carousel>
+```
+
+Ce que Blade ecrit lui-meme en HTML (un titre de section `<h2 v-pre>`, un paragraphe) est deja lisible : seule la copie de ce que Prisme dessine a partir de ses props a besoin de `pr-crawlable`. Un lien qui ne marche qu'avec JavaScript (« Gerer les cookies », `href="#..."`) n'a rien a faire dans la copie.
 
 #### Navigation plus rapide entre les pages
 

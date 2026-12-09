@@ -52,6 +52,10 @@ describe('getPrSkeletonStyles', () => {
   it('stops the animation for people who reduce motion', () => {
     expect(getPrSkeletonStyles()).toContain('@media (prefers-reduced-motion: reduce) { .pr-sk { animation: none; } }')
   })
+
+  it('hides the page skeleton without JavaScript, where Vue never mounts to remove it', () => {
+    expect(getPrSkeletonStyles()).toContain('@media (scripting: none) { #app[v-cloak] + .pr-sk-page { display: none; } }')
+  })
 })
 
 describe('prSkeletonFor', () => {

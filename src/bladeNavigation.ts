@@ -26,10 +26,11 @@ const CONTENT = '.pr-shell-grid__content'
 
 /**
  * The content of a page: the shell grid's, else its `<main>` (a public site's header, footer and
- * admin bar around it), else the first element of the app.
+ * admin bar around it), else the first element of the app that Vue renders (`<pr-crawlable>`, the
+ * copy of a header for robots, renders nothing).
  */
 function pageContent(appElement: Element): Element | null {
-  return appElement.querySelector(CONTENT) ?? appElement.querySelector('main') ?? appElement.firstElementChild
+  return appElement.querySelector(CONTENT) ?? appElement.querySelector('main') ?? appElement.querySelector(':scope > :not(pr-crawlable)')
 }
 
 /** Marker on the elements Prisme adds, shared with blade.ts. */

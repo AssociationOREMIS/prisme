@@ -97,3 +97,12 @@ Corrigé dans la version qui suit la rc.7 (voir `CHANGELOG.md`). Reste ouvert, v
 - **Filtre de `PrDataTable`** : étiqueté par son placeholder (`aria-label`), sans étiquette visible persistante (RGAA 11.2, à trancher).
 - **`PrCheckboxGroup`** : pas de composant groupe de cases à cocher ; l'app pose `fieldset`/`legend` (RGAA 11.5).
 
+
+## HTML lisible sans JavaScript en Blade (`PrCrawlable`, 2026-12-09)
+
+`<pr-crawlable>` porte la copie HTML de ce que les composants dessinent à partir de leurs props, pour les robots sans JavaScript (assistants IA) et les visiteurs sans JavaScript ; le balisage de chaque composant est dans le README. Reste ouvert, volontairement :
+
+- **Pas de vues Blade fournies par Prisme.** Les partiels générés existants (`getPrSkeletonStyles()`, `getPrThemeInitScript()`) sont du CSS et du JS sans logique ; une vue de copie serait du Blade (boucles, échappement, `v-pre`) que Prisme ne peut ni exécuter ni tester (pas de PHP dans le dépôt), et ses tableaux ont les champs de chaque site. Le README donne le balisage à recopier. À revoir si un deuxième site le recopie à l'identique.
+- **La copie peut diverger du composant** (un lien ajouté au menu mais pas à la copie) : rien ne le vérifie. Un test côté site (le HTML d'une page contient un `h1` et les liens du menu) est la seule garde.
+- **Sans JavaScript, les balises `pr-*` montrent leur texte brut** : le libellé d'un `pr-button` apparaît aussi à côté du lien de sa copie. Les cacher (`pr-button:not(:defined)` dans un style `<noscript>`) supposerait que chaque bouton à lien a sa copie : non retenu.
+- **Pas d'avertissement pour une copie sans `v-pre`** : Vue compile la copie avec la page, un `{{ }}` saisi y serait évalué au rendu s'il était rendu (il ne l'est jamais, mais une erreur de syntaxe dans l'expression casse la compilation de toute la page). `delimiters` reste le filet de sécurité.

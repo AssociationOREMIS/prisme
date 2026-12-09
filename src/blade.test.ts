@@ -22,6 +22,14 @@ describe('registerPrisme', () => {
     expect((app.component('PrToast') as { __asyncLoader?: unknown }).__asyncLoader).toBeTypeOf('function')
   })
 
+  it('always registers PrCrawlable as it is: it renders nothing, never worth loading on demand', () => {
+    const app = createApp({})
+
+    registerPrisme(app)
+
+    expect(app.component('PrCrawlable')).toBe(componentRegistry.PrCrawlable)
+  })
+
   it('loads a lazy component as the real one', async () => {
     const component = await componentLoaders.PrBadge()
     expect(component).toBe(componentRegistry.PrBadge)

@@ -83,6 +83,11 @@ Vérifié automatiquement : axe (WCAG 2.2 AA et bonnes pratiques, `target-size` 
 - [x] Vérifier qu'un `href` qui est un préfixe accidentel d'un autre (ex: `/settings` vs `/settings-other`) ne déclenche pas un faux positif. Testé le 2026-09-09 via `/dev/settings-test-other` : le lien parent (`/dev/settings-test`) ne s'active pas faussement sur cette route sœur au préfixe proche.
 - [x] Piège d'intégration (pas un bug Prisme) : `PrSidebarItem` compare `href` à `window.location.pathname`, qui est toujours un **chemin relatif**. Si `href` est généré via `route('...')` côté Laravel (URL absolue par défaut), l'item n'est jamais actif. Trouvé et corrigé dans `forge` en passant `route('users.index', absolute: false)`.
 
+## HTML lisible sans JavaScript (`PrCrawlable`, 2026-12-09)
+
+- [x] Page Blade simulée (en-tête, hero, bouton, cartes, témoignages, pied de page, chacun avec sa copie `pr-crawlable`), servie par Vite avec le build complet de Vue, Chromium/Playwright : avant le montage, `#app` est caché (`v-cloak`) et le squelette affiché ; après, un seul `h1`, aucun élément de la copie dans le DOM, chaque lien une fois, pas d'erreur console, et le même décalage de mise en page (CLS) avec ou sans copie. Navigation par échange vers une deuxième page puis retour : même document, un seul `h1`, aucune copie. JavaScript désactivé : titre, liens du menu (groupe compris), du hero, des cartes, citation et liens du pied de page visibles, squelette caché.
+- [ ] À refaire sur le site public une fois `site-crawlable` remplacé : `curl` d'une page (le `h1` et les liens du menu y sont), Firefox et Safari sans JavaScript.
+
 ## Pagination
 
 - [x] `PrPagination` avec un `pageCount` élevé (ex: 500) : vérifier que la troncature `1 … 49 50 51 … 500` s'affiche et se met à jour correctement en naviguant vers les extrémités. Testé le 2026-09-09 via une page de démo dédiée dans `forge` (`/dev/pagination-test`, `pageCount=500`), navigateur Playwright réel : à la page 50, affiche exactement `1 … 49 50 51 … 500` ; à la dernière page (500), affiche `1 … 499 500` (pas de fenêtre après la dernière page, correct). Aucun bug — déjà couvert par `buildPaginationItems` et ses tests unitaires existants (`utils.test.ts`).
