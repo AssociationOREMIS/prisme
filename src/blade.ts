@@ -1,5 +1,6 @@
 import { defineAsyncComponent, type App, type Component } from 'vue'
 import { componentLoaders } from './components/loaders.generated'
+import { PrCrawlable } from './components/atoms/Crawlable'
 import { enableSwapNavigation, MARKER } from './bladeNavigation'
 import { providePrMessages, type PrMessagesOverride } from './i18n/context'
 
@@ -59,7 +60,8 @@ type PrerenderingDocument = Document & { prerendering?: boolean }
 /**
  * Registers every Prisme component on a Vue app mounted over Blade pages, where components
  * are written as tags (`<pr-button>`): the `eager` ones as given, every other one loaded on
- * demand. Replaces the per-app generated loader list and its hand-kept "eager" list.
+ * demand, except `PrCrawlable` (the HTML copy for robots, rendering nothing), always registered as
+ * is. Replaces the per-app generated loader list and its hand-kept "eager" list.
  *
  * Every Blade navigation is a full page load, so once the app is mounted it also prepares the
  * next one: see `prefetch`, `preload`, `transitions` and `measure`.
@@ -78,12 +80,15 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
   providePrMessages(app, options.messages)
   if (options.delimiters) app.config.compilerOptions.delimiters = options.delimiters
 
-  for (const [name, component] of Object.entries(eager)) {
+  // `<pr-crawlable>` (the HTML copy for robots) renders nothing: never worth a request of its own.
+  const components = { PrCrawlable, ...eager }
+
+  for (const [name, component] of Object.entries(components)) {
     app.component(name, component)
   }
 
   for (const [name, loader] of Object.entries(componentLoaders)) {
-    if (name in eager) continue
+    if (name in components) continue
     lazyLoaders.push(loader)
     app.component(name, defineAsyncComponent({
       loader,

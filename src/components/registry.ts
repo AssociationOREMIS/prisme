@@ -191,6 +191,8 @@ export type { PrTagInputProps } from './atoms/TagInput'
 import { PrVisuallyHidden } from './atoms/VisuallyHidden'
 export type { PrVisuallyHiddenProps } from './atoms/VisuallyHidden'
 
+import { PrCrawlable } from './atoms/Crawlable'
+
 import { PrSkipLink } from './atoms/SkipLink'
 export type { PrSkipLinkProps } from './atoms/SkipLink'
 
@@ -329,6 +331,7 @@ export const componentRegistry = {
   PrDescriptionItem,
   PrVisuallyHidden,
   PrSkipLink,
+  PrCrawlable,
   PrStatusDot,
   PrFab,
   PrQuickExit,

@@ -132,7 +132,7 @@ describe('registerPrisme after mount', () => {
     performance.clearMeasures('prisme:mount')
   })
 
-  it('preloads the lazy components one by one once the page is idle, skipping the eager ones', async () => {
+  it('preloads the lazy components one by one once the page is idle, skipping the eager ones and PrCrawlable', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] })
     const PrButton = { render: () => null }
     const loaded: string[] = []
@@ -147,7 +147,7 @@ describe('registerPrisme after mount', () => {
     expect(loaded).toEqual([])
 
     await vi.runAllTimersAsync()
-    expect(loaded).toEqual(Object.keys(componentLoaders).filter(name => name !== 'PrButton'))
+    expect(loaded).toEqual(Object.keys(componentLoaders).filter(name => name !== 'PrButton' && name !== 'PrCrawlable'))
   })
 
   it('preloads nothing with preload: false or Save-Data', async () => {

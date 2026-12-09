@@ -259,6 +259,41 @@ describe("registerPrisme navigation: 'swap'", () => {
     event.preventDefault()
   })
 
+  it('leaves out the crawlable copy of the next page, as on the first one', async () => {
+    const copy = (title: string) => `<pr-crawlable><div v-pre><h1>${title}</h1><a href="/don">Faire un don</a></div></pr-crawlable>`
+    stubServer({ '/association': { html: pageHtml('Association', `${copy('Association')}<h1 class="drawn">Association</h1>`) } })
+    mountFirstPage(`${copy('Accueil')}<h1 class="drawn">Accueil</h1><a id="association" href="/association">Association</a>`)
+    expect(document.querySelectorAll('h1')).toHaveLength(1)
+
+    click('#association')
+    await settle()
+
+    expect(loads).not.toHaveBeenCalled()
+    expect([...document.querySelectorAll('h1')].map(heading => heading.outerHTML)).toEqual(['<h1 class="drawn">Association</h1>'])
+    expect(document.querySelector('a[href="/don"]')).toBeNull()
+    expect(document.querySelector('pr-crawlable')).toBeNull()
+  })
+
+  it('rebuilds the first element Vue renders when a layout without <main> opens on a crawlable copy', async () => {
+    let mountedFields = 0
+    const layout = (content: string) => `<!doctype html><html><head><title>Forge</title></head><body>
+      <div id="app"><pr-crawlable><nav v-pre><a href="/">Accueil</a></nav></pr-crawlable>
+      <div class="page">${content}</div></div></body></html>`
+    stubServer({ '/next': { html: layout('<page-field></page-field>') } })
+    document.body.innerHTML = new DOMParser().parseFromString(layout('<page-field></page-field><a id="next" href="/next">Suite</a>'), 'text/html').body.innerHTML
+    const app = createApp({})
+    app.component('PageField', defineComponent({ setup: () => { mountedFields++; return () => h('input') } }))
+    registerPrisme(app, { navigation: 'swap', prefetch: false, preload: false, transitions: false, measure: false })
+    app.mount('#app')
+    mountedApp = app
+
+    click('#next')
+    await settle()
+
+    expect(mountedFields).toBe(2)
+    expect(document.activeElement).toBe(document.querySelector('.page'))
+  })
+
   it('rebuilds the content of a layout whose content is not a <main>', async () => {
     let mountedFields = 0
     const layout = (content: string) => `<!doctype html><html><head><title>Forge</title></head><body>

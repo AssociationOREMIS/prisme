@@ -60,6 +60,7 @@ export { PrDescriptionItem, PrDescriptionList } from './components/molecules/Des
 
 export { PrVisuallyHidden } from './components/atoms/VisuallyHidden'
 export { PrSkipLink } from './components/atoms/SkipLink'
+export { PrCrawlable } from './components/atoms/Crawlable'
 export { PrStatusDot } from './components/atoms/StatusDot'
 export { PrFab } from './components/molecules/Fab'
 export { PrQuickExit } from './components/molecules/QuickExit'

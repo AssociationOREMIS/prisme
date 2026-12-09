@@ -30,7 +30,9 @@ const variables = (colors: SkeletonColors) => [
  *   `pr-sk-row` line them up.
  * - Whole page: `.pr-sk-page` right after `<div id="app" v-cloak>`, shown until Vue mounts, with
  *   `__navbar`, `__sidebar`, `__content` (`--centered` without sidebar) and `__card`, sized like
- *   `PrAppShell`. `pr-sk-sr-only` holds its "loading" status for screen readers.
+ *   `PrAppShell`. `pr-sk-sr-only` holds its "loading" status for screen readers. Without
+ *   JavaScript, Vue never mounts and the skeleton would stay: it is left out (`scripting: none`),
+ *   while the app shows its page (a `<noscript>` style lifting `v-cloak`).
  */
 export function getPrSkeletonStyles(): string {
   return `
@@ -55,6 +57,7 @@ body { margin: 0; background: var(--pr-sk-background); }
 .pr-sk-row { display: flex; align-items: center; gap: 0.75rem; }
 .pr-sk-page { display: none; }
 #app[v-cloak] + .pr-sk-page { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 3.75rem minmax(0, 1fr); min-height: 100svh; }
+@media (scripting: none) { #app[v-cloak] + .pr-sk-page { display: none; } }
 .pr-sk-page__navbar { grid-column: 1 / -1; background: var(--pr-sk-navbar); }
 .pr-sk-page__sidebar { display: flex; flex-direction: column; gap: 1.25rem; width: 17.5rem; box-sizing: border-box; padding: 1.25rem 1rem; border-right: 1px solid var(--pr-sk-border); }
 .pr-sk-page__content { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; padding: 2rem; }

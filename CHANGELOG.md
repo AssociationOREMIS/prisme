@@ -2,6 +2,16 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.22 (2026-12-09)
+
+Vingt-deuxieme version candidate, sous le tag npm `next`. Ce qu'un site en Blade montre aux robots des assistants IA, qui n'executent pas JavaScript : `PrCrawlable` porte la copie HTML de ce que les composants dessinent a partir de leurs props. Aucun changement cassant ; regenerez la vue Blade des styles du squelette.
+
+### Blade
+
+- **`PrCrawlable` (`<pr-crawlable>`)** : la copie HTML de ce qu'un composant dessine a partir de ses props (le `h1` de `PrHero`, le lien de `PrButton` et `PrLink`, le menu de `PrNavbar` et `PrNavigationMenu`, les liens de `PrFooter`, les cartes et citations de `PrCarousel`). Ecrite par le serveur a cote du composant, elle est dans le HTML que lisent les robots qui n'executent pas JavaScript (GPTBot, ClaudeBot, PerplexityBot) et s'affiche sans JavaScript ; une fois Vue monte, elle ne rend rien : chaque titre et chaque lien n'est qu'une fois dans la page. `registerPrisme` l'enregistre toujours tel quel, jamais a la demande. Le balisage conseille pour chaque composant est dans le README (« HTML lisible sans JavaScript »). Remplace le composant que le site public d'OREMIS avait ecrit pour cela (`site-crawlable`).
+- **Sans JavaScript, le squelette de page s'efface** : `getPrSkeletonStyles()` cache `.pr-sk-page` avec `@media (scripting: none)`. Il restait affiche sous la page, que Vue ne monte jamais. Regenerez la vue Blade des styles (`npm run generate:prisme` ou votre script).
+- **Navigation par echange** : sans `<main>` ni `PrShellGrid`, le contenu reconstruit a chaque page est le premier element de `#app` qui n'est pas un `<pr-crawlable>` (la copie d'un en-tete, qui ne rend rien).
+
 ## 1.0.0-rc.21 (2026-12-03)
 
 Vingt-et-unieme version candidate, sous le tag npm `next`. Ce que l'audit d'accessibilite du site public d'OREMIS (RGAA 4.1.2) a releve dans Prisme. Aucun changement d'API cassant ; un lien `target="_blank"` de `PrLink`, `PrButton` ou `PrSidebarItem` gagne une icone et « (nouvel onglet) » : retirez la mention que l'app ecrivait elle-meme, sinon elle est lue deux fois.
