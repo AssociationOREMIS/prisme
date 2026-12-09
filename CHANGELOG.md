@@ -2,6 +2,14 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.23 (2026-12-09)
+
+Vingt-troisieme version candidate, sous le tag npm `next`. Sur un ecran peu haut, la barre de navigation ne suit plus le defilement. Aucun changement cassant : au-dessus de 500 px de haut, rien ne change.
+
+### Accessibilite
+
+- **Ecran peu haut : la barre ne suit plus le defilement** (WCAG 1.4.10 et 1.4.4). Sous 500 px de haut (une page zoomee a 200 % ou plus, un telephone tenu a l'horizontale), `PrNavbar`, flottante ou non, reste en haut de la page au lieu d'en occuper un tiers ou la moitie. `PrSidebar` colle alors au haut de la fenetre, sur toute sa hauteur. Le decalage du defilement (`scroll-padding-top`) et l'arret des titres de `pr-editor-content--reading` suivent : le focus et les ancres s'arretent en haut. Une barre ou un element collant propre a l'app doit faire de meme (`@media (max-height: 500px)`).
+
 ## 1.0.0-rc.22 (2026-12-09)
 
 Vingt-deuxieme version candidate, sous le tag npm `next`. Ce qu'un site en Blade montre aux robots des assistants IA, qui n'executent pas JavaScript : `PrCrawlable` porte la copie HTML de ce que les composants dessinent a partir de leurs props. Aucun changement cassant ; regenerez la vue Blade des styles du squelette.
