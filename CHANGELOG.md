@@ -2,9 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.24 (2026-12-09)
 
-Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.
+Vingt-quatrieme version candidate, sous le tag npm `next`. Placer ce qu'on veut ou on veut dans `PrNavbar`, des menus de navigation qui s'ouvrent au survol, des sections repliables qui glissent. Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.
 
 ### Nouveautes
 
