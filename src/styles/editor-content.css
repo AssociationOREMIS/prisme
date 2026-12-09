@@ -408,6 +408,13 @@
   color: var(--pr-color-heading);
 }
 
+/* On a short screen the navbar does not follow the scroll (PrNavbar): a heading stops at the top. */
+@media (max-height: 500px) {
+  .pr-editor-content.pr-editor-content--reading :is(h1, h2, h3, h4) {
+    scroll-margin-top: var(--pr-space-4);
+  }
+}
+
 .pr-editor-content.pr-editor-content--reading > :is(h1, h2, h3, h4) {
   margin-top: var(--pr-space-10);
 }

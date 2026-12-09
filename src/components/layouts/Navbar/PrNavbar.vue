@@ -123,11 +123,16 @@ const widthClass = {
   narrow: 'pr:mx-auto pr:max-w-[48rem]',
 } as const
 
+// On a short screen (a page zoomed to 200 % or more, a phone held sideways), the bar no longer follows the
+// scroll: sticky, it would take a third of the height or more (WCAG 1.4.10, 1.4.4). It stays where it is at
+// the top of the page; `relative` keeps it above the content, its menus included.
+const shortScreenClass = 'pr:[@media(max-height:500px)]:relative'
+
 // Focus rings on the dark bar: a light blue (8:1) instead of the default blue-500 (2.35:1).
 // The floating bar is light: the theme's own focus color.
-const headerClass = computed(() => floating.value
+const headerClass = computed(() => `${shortScreenClass} ` + (floating.value
   ? 'pr-navbar pr-navbar--floating pr:sticky pr:top-0 pr:z-[50] pr:w-full pr:px-[2.5rem] pr:py-[var(--pr-space-6)] pr:max-[780px]:px-[var(--pr-space-3)] pr:max-[780px]:py-[var(--pr-space-3)]'
-  : 'pr-navbar pr:[--pr-color-focus:var(--pr-blue-200)] pr:sticky pr:top-0 pr:col-[1/-1] pr:row-[1] pr:z-[50] pr:flex pr:h-[var(--pr-navbar-height)] pr:w-full pr:items-center pr:justify-between pr:bg-[var(--pr-color-navbar)] pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[color:var(--pr-color-navbar-text)] pr:max-[780px]:px-[var(--pr-space-3)]')
+  : 'pr-navbar pr:[--pr-color-focus:var(--pr-blue-200)] pr:sticky pr:top-0 pr:col-[1/-1] pr:row-[1] pr:z-[50] pr:flex pr:h-[var(--pr-navbar-height)] pr:w-full pr:items-center pr:justify-between pr:bg-[var(--pr-color-navbar)] pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[color:var(--pr-color-navbar-text)] pr:max-[780px]:px-[var(--pr-space-3)]'))
 
 // The default bar lays its children out itself: the inner box is transparent to the layout.
 const innerClass = computed(() => floating.value

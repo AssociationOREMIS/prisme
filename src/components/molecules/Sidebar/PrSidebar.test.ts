@@ -89,3 +89,13 @@ describe('PrSidebarSection', () => {
     expect(wrapper.find('.pr-sidebar-section__label').classes()).not.toContain('pr:sr-only')
   })
 })
+
+describe('PrSidebar on a short screen', () => {
+  it('sticks to the top of the window once the navbar no longer follows the scroll', () => {
+    const { wrapper } = mountPage()
+    const classes = wrapper.find('.pr-sidebar').classes()
+    expect(classes).toContain('pr:top-[var(--pr-navbar-height)]')
+    expect(classes).toContain('pr:[@media(max-height:500px)]:top-0')
+    expect(classes).toContain('pr:[@media(max-height:500px)]:h-[100svh]')
+  })
+})
