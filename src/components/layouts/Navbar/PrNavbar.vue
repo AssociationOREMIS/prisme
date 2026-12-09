@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { PrLink, type PrLinkTo } from '../../atoms/Link'
 import PrNavbarMenu from './PrNavbarMenu.vue'
 import { usePrMessages } from '../../../i18n/context'
 import { usePrTheme } from '../../../composables/usePrTheme'
+
+/**
+ * A zone of the bar: `brand` (logo and title), `nav`, `actions` (the default slot and `#actions`),
+ * `user`, `spacer` (the free room, which pushes what follows to the end), or the name of a slot of
+ * the app's own (`<template #report>`).
+ */
+export type PrNavbarZone = 'brand' | 'nav' | 'actions' | 'user' | 'spacer' | (string & {})
 
 export interface PrNavbarProps {
   /** Name shown next to the logo, `brandLabel` by default. Empty (`title=""`): the logo alone, named by `logoAlt` or `brandLabel`. */
@@ -52,6 +59,14 @@ export interface PrNavbarProps {
   mobileMenu?: boolean
   /** Name of the mobile menu's button and title of its panel, « Menu » by default. */
   menuLabel?: string
+  /**
+   * The zones of the bar, in order, both variants: `['brand', 'nav', 'spacer', 'actions', 'user']`
+   * by default. `spacer` takes the free room and pushes what follows to the end; two of them center
+   * what sits between. Any other name is a slot of the app's own, laid out like the actions (into the
+   * mobile menu of the floating bar). A zone left out is not shown, even if its slot is filled. The
+   * order is the one of the page too: keyboard and screen readers follow it.
+   */
+  layout?: PrNavbarZone[]
 }
 
 const props = withDefaults(defineProps<PrNavbarProps>(), {
@@ -72,7 +87,10 @@ const props = withDefaults(defineProps<PrNavbarProps>(), {
   width: 'full',
   mobileMenu: true,
   menuLabel: undefined,
+  layout: () => ['brand', 'nav', 'spacer', 'actions', 'user'],
 })
+
+const slots = useSlots()
 
 const messages = usePrMessages()
 // Only a bar that changes its logo with the theme follows it: usePrTheme() starts managing the
@@ -141,6 +159,46 @@ const innerClass = computed(() => floating.value
   ? ['pr-navbar__inner pr:flex pr:flex-wrap pr:items-center pr:justify-between pr:gap-y-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-xl)] pr:bg-[color-mix(in_srgb,var(--pr-color-surface)_90%,transparent)] pr:px-[2.5rem] pr:py-[var(--pr-space-4)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:backdrop-blur-md pr:transition-shadow pr:duration-[var(--pr-duration-fast)] pr:data-[scrolled=true]:shadow-[0_0.75rem_2rem_rgb(15_23_42/0.18)] pr:[@media(prefers-reduced-transparency:reduce)]:bg-[var(--pr-color-surface)] pr:[@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none pr:max-[780px]:px-[var(--pr-space-4)] pr:max-[780px]:py-[var(--pr-space-3)]', widthClass[props.width], hasMenu.value && 'pr:max-[780px]:flex-nowrap']
   : 'pr-navbar__inner pr:contents')
 
+// The zones to draw, in the order of `layout`: a zone whose slot is empty is left out, and `pushed`
+// says that a spacer comes before it (the free room is then its start margin).
+interface PlacedZone {
+  name: string
+  pushed: boolean
+  first: boolean
+}
+function hasContent(name: string): boolean {
+  if (name === 'brand') return true
+  if (name === 'actions') return !!(slots.default || slots.actions)
+  return !!slots[name]
+}
+const zones = computed<PlacedZone[]>(() => {
+  const placed: PlacedZone[] = []
+  let pushed = false
+  for (const name of props.layout) {
+    if (name === 'spacer') {
+      pushed = true
+      continue
+    }
+    if (!hasContent(name)) continue
+    placed.push({ name, pushed, first: placed.length === 0 })
+    pushed = false
+  }
+  return placed
+})
+// The zones that move into the mobile menu of the floating bar: all but the brand and `user`.
+const menuZones = computed(() => zones.value.filter((zone) => zone.name !== 'brand' && zone.name !== 'user'))
+
+// The room before a zone: the free room after a spacer, else a fixed gap (wider before the
+// navigation, which follows the brand). Below 780 px, `user` also goes to the end, next to the menu
+// button (see the template).
+function zoneMargin(zone: PlacedZone): string {
+  if (zone.first) return ''
+  if (zone.pushed) return 'pr:ms-auto'
+  if (zone.name === 'nav') return 'pr:ms-[var(--pr-space-8)] pr:max-[780px]:ms-0'
+  if (zone.name === 'user') return 'pr:ms-[var(--pr-space-3)] pr:max-[780px]:ms-[var(--pr-space-2)]'
+  return 'pr:ms-[var(--pr-space-4)]'
+}
+
 const navbarTitle = computed(() => props.title ?? props.brandLabel)
 // `title=""`: the logo alone, without the divider (a public site whose logo already holds its name).
 const hasTitle = computed(() => navbarTitle.value.trim() !== '')
@@ -173,92 +231,104 @@ const resolvedLogoAlt = computed(() => {
        box carries the look, the <header> only the sticky position and the margin around it. -->
   <header ref="header" :class="headerClass">
     <div :class="innerClass" :data-scrolled="floating ? String(scrolled) : undefined">
-      <div class="pr-navbar__brand pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)]">
-        <slot name="brand">
-          <component
-            :is="homeHref || homeTo ? PrLink : 'div'"
-            class="pr-navbar__home pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:text-inherit pr:no-underline pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
-            v-bind="homeHref || homeTo ? { href: homeHref, to: homeTo } : {}"
-          >
-            <img
-              class="pr-navbar__logo pr:block pr:h-9 pr:w-auto pr:shrink-0 pr:object-contain pr:object-center"
-              :class="[
-                { 'pr-navbar__logo--icon pr:w-9': logoVariant === 'icon-only' },
-                { 'pr:max-[780px]:hidden': hasMobileLogo },
-              ]"
-              :src="resolvedLogoSrc"
-              :alt="resolvedLogoAlt"
+      <!-- The zones in the order of `layout`: the brand, the site's main navigation (a
+           PrNavigationMenu, below 780 px on a row of its own, or in the mobile menu), the actions,
+           the app's own slots and the user's zone. -->
+      <template v-for="(zone, index) in zones" :key="index">
+        <div v-if="zone.name === 'brand'" class="pr-navbar__brand pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)]" :class="zoneMargin(zone)">
+          <slot name="brand">
+            <component
+              :is="homeHref || homeTo ? PrLink : 'div'"
+              class="pr-navbar__home pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:text-inherit pr:no-underline pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+              v-bind="homeHref || homeTo ? { href: homeHref, to: homeTo } : {}"
             >
-            <img
-              v-if="hasMobileLogo"
-              class="pr-navbar__logo pr-navbar__logo--mobile pr:hidden pr:h-9 pr:w-9 pr:shrink-0 pr:object-contain pr:object-center pr:max-[780px]:block"
-              :src="mobileLogoSrc"
-              :alt="resolvedLogoAlt"
-            >
-            <span
-              v-if="hasTitle"
-              class="pr-navbar__divider"
-              :class="[
-                floating ? 'pr:h-8 pr:w-px pr:shrink-0 pr:bg-[var(--pr-color-primary-border)]' : 'pr:h-8 pr:w-0.5 pr:shrink-0 pr:bg-[var(--pr-color-navbar-muted)]',
-                { 'pr-navbar__divider--diagonal pr:rotate-12': diagonalDivider, 'pr:max-[780px]:hidden': hideTitleOnMobile, 'pr:max-[400px]:hidden': hasMenu },
-              ]"
-              aria-hidden="true"
-            />
-            <!-- Two lines at most, rather than cut: a long title stays readable with larger text spacing (WCAG 1.4.12).
-                 Below 400 px, next to the theme and menu buttons, it has no room left: only screen
-                 readers get it, the logo still leads home. -->
-            <p
-              v-if="hasTitle"
-              :class="[{ 'pr:max-[780px]:hidden': hideTitleOnMobile, 'pr:max-[400px]:sr-only': hasMenu }, floating ? 'pr:text-[length:var(--pr-font-size-xl)] pr:text-[color:var(--pr-color-primary)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]' : 'pr:text-[length:var(--pr-font-size-lg)] pr:text-[color:var(--pr-color-navbar-text)]']"
-              class="pr-navbar__title pr:font-[family-name:var(--pr-font-heading)] pr:m-0 pr:min-w-0 pr:line-clamp-2 pr:break-words pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
-            >
-              {{ navbarTitle }}
-            </p>
-            <span v-if="homeHref || homeTo" class="pr:sr-only">({{ messages.navbar.home }})</span>
-          </component>
-        </slot>
-      </div>
+              <img
+                class="pr-navbar__logo pr:block pr:h-9 pr:w-auto pr:shrink-0 pr:object-contain pr:object-center"
+                :class="[
+                  { 'pr-navbar__logo--icon pr:w-9': logoVariant === 'icon-only' },
+                  { 'pr:max-[780px]:hidden': hasMobileLogo },
+                ]"
+                :src="resolvedLogoSrc"
+                :alt="resolvedLogoAlt"
+              >
+              <img
+                v-if="hasMobileLogo"
+                class="pr-navbar__logo pr-navbar__logo--mobile pr:hidden pr:h-9 pr:w-9 pr:shrink-0 pr:object-contain pr:object-center pr:max-[780px]:block"
+                :src="mobileLogoSrc"
+                :alt="resolvedLogoAlt"
+              >
+              <span
+                v-if="hasTitle"
+                class="pr-navbar__divider"
+                :class="[
+                  floating ? 'pr:h-8 pr:w-px pr:shrink-0 pr:bg-[var(--pr-color-primary-border)]' : 'pr:h-8 pr:w-0.5 pr:shrink-0 pr:bg-[var(--pr-color-navbar-muted)]',
+                  { 'pr-navbar__divider--diagonal pr:rotate-12': diagonalDivider, 'pr:max-[780px]:hidden': hideTitleOnMobile, 'pr:max-[400px]:hidden': hasMenu },
+                ]"
+                aria-hidden="true"
+              />
+              <!-- Two lines at most, rather than cut: a long title stays readable with larger text spacing (WCAG 1.4.12).
+                   Below 400 px, next to the theme and menu buttons, it has no room left: only screen
+                   readers get it, the logo still leads home. -->
+              <p
+                v-if="hasTitle"
+                :class="[{ 'pr:max-[780px]:hidden': hideTitleOnMobile, 'pr:max-[400px]:sr-only': hasMenu }, floating ? 'pr:text-[length:var(--pr-font-size-xl)] pr:text-[color:var(--pr-color-primary)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]' : 'pr:text-[length:var(--pr-font-size-lg)] pr:text-[color:var(--pr-color-navbar-text)]']"
+                class="pr-navbar__title pr:font-[family-name:var(--pr-font-heading)] pr:m-0 pr:min-w-0 pr:line-clamp-2 pr:break-words pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+              >
+                {{ navbarTitle }}
+              </p>
+              <span v-if="homeHref || homeTo" class="pr:sr-only">({{ messages.navbar.home }})</span>
+            </component>
+          </slot>
+        </div>
 
-      <!-- The site's main navigation (a PrNavigationMenu), right after the brand; below 780 px it
-         takes a row of its own under the brand. -->
-      <div
-        v-if="$slots.nav"
-        class="pr-navbar__nav pr:ms-[var(--pr-space-8)] pr:me-auto pr:min-w-0 pr:max-[780px]:order-last pr:max-[780px]:ms-0 pr:max-[780px]:w-full"
-        :class="{ 'pr:max-[780px]:hidden': hasMenu }"
-      >
-        <slot name="nav" />
-      </div>
-
-      <div
-        v-if="$slots.default || $slots.actions"
-        class="pr-navbar__actions pr:ml-auto pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-1)]"
-        :class="{ 'pr:max-[780px]:hidden': hideActionsOnMobile || hasMenu }"
-      >
-        <slot />
-        <slot name="actions" />
-      </div>
-
-      <div
-        v-if="$slots.user"
-        class="pr-navbar__user pr:ml-[var(--pr-space-3)] pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-2)] pr:max-[780px]:ml-[var(--pr-space-2)]"
-        :class="[floating ? '' : 'pr:border-l pr:border-[var(--pr-color-navbar-border)] pr:pl-[var(--pr-space-3)] pr:max-[780px]:pl-[var(--pr-space-2)]', { 'pr:max-[780px]:ml-auto': hasMenu }]"
-      >
-        <slot name="user" />
-      </div>
-
-      <!-- Below 780 px, the navigation and the actions go into the mobile menu, opened by a button
-           at the end of the bar. Its panel only renders them once opened. -->
-      <div
-        v-if="hasMenu && ($slots.nav || $slots.default || $slots.actions)"
-        class="pr-navbar__menu pr:inline-flex pr:shrink-0 pr:min-[781px]:hidden"
-        :class="$slots.user ? 'pr:ml-[var(--pr-space-2)]' : 'pr:ml-auto'"
-      >
-        <PrNavbarMenu :label="menuLabel">
+        <div
+          v-else-if="zone.name === 'nav'"
+          class="pr-navbar__nav pr:min-w-0 pr:max-[780px]:order-last pr:max-[780px]:w-full"
+          :class="[zoneMargin(zone), { 'pr:max-[780px]:hidden': hasMenu }]"
+        >
           <slot name="nav" />
-          <div v-if="$slots.default || $slots.actions" class="pr-navbar__menu-actions pr:grid pr:justify-items-start pr:gap-[var(--pr-space-3)]">
+        </div>
+
+        <div
+          v-else-if="zone.name === 'user'"
+          class="pr-navbar__user pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-2)]"
+          :class="[zoneMargin(zone), floating ? '' : 'pr:border-l pr:border-[var(--pr-color-navbar-border)] pr:pl-[var(--pr-space-3)] pr:max-[780px]:pl-[var(--pr-space-2)]', { 'pr:max-[780px]:ms-auto': hasMenu }]"
+        >
+          <slot name="user" />
+        </div>
+
+        <div
+          v-else
+          class="pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-1)]"
+          :class="[zone.name === 'actions' ? 'pr-navbar__actions' : `pr-navbar__zone pr-navbar__zone--${zone.name}`, zoneMargin(zone), { 'pr:max-[780px]:hidden': hideActionsOnMobile || hasMenu }]"
+        >
+          <template v-if="zone.name === 'actions'">
             <slot />
             <slot name="actions" />
-          </div>
+          </template>
+          <slot v-else :name="zone.name" />
+        </div>
+      </template>
+
+      <!-- Below 780 px, the navigation, the actions and the app's own zones go into the mobile menu,
+           in the order of `layout`, opened by a button at the end of the bar. Its panel only renders
+           them once opened. -->
+      <div
+        v-if="hasMenu && menuZones.length"
+        class="pr-navbar__menu pr:inline-flex pr:shrink-0 pr:min-[781px]:hidden"
+        :class="zones.some((zone) => zone.name === 'user') ? 'pr:ms-[var(--pr-space-2)]' : 'pr:ms-auto'"
+      >
+        <PrNavbarMenu :label="menuLabel">
+          <template v-for="(zone, index) in menuZones" :key="index">
+            <slot v-if="zone.name === 'nav'" name="nav" />
+            <div v-else class="pr-navbar__menu-actions pr:grid pr:justify-items-start pr:gap-[var(--pr-space-3)]">
+              <template v-if="zone.name === 'actions'">
+                <slot />
+                <slot name="actions" />
+              </template>
+              <slot v-else :name="zone.name" />
+            </div>
+          </template>
         </PrNavbarMenu>
       </div>
     </div>

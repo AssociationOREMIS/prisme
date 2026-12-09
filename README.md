@@ -444,6 +444,12 @@ Nouveaux tokens, dans tous les themes : `--pr-radius-xl` (1rem, grands blocs), `
   - `width="wide"` ou `narrow` : la barre se centre sur la largeur d'un `PrContainer` du meme nom, le logo aligne sur le texte des sections.
   - **Mobile** : sous 780 px, la barre reste sur une ligne. Le slot `nav` et les actions (slot par defaut ou `actions`) passent dans un menu (`PrNavbarMenu`, bouton « Menu ») ; le slot `user` (theme, « Quitter vite ») reste dans la barre. Sous 400 px, le titre n'est plus lu que par les lecteurs d'ecran. `:mobile-menu="false"` garde l'ancien comportement (navigation sur sa propre ligne).
   - Fond a 90 % avec un flou, opaque si l'utilisateur demande moins de transparence (`prefers-reduced-transparency`). L'ombre se renforce une fois la page defilee.
+- **Placer les zones (`layout`, les deux variantes)** : la liste, dans l'ordre, des zones de la barre. Par defaut `['brand', 'nav', 'spacer', 'actions', 'user']`. `spacer` prend la place libre et pousse ce qui suit au bout ; deux `spacer` centrent ce qui est entre eux. Tout autre nom est un slot de l'app (`<template #signaler>`), place comme les actions (et range dans le menu mobile de la barre flottante, dans l'ordre de `layout`). Une zone absente de la liste n'est pas affichee. L'ordre est aussi celui de la page : clavier et lecteurs d'ecran le suivent.
+
+  ```vue
+  <!-- Le bouton juste apres le menu, le theme seul au bout. -->
+  <PrNavbar variant="floating" :layout="['brand', 'nav', 'actions', 'spacer', 'user']">
+  ```
 - `PrNavbarMenu` : le menu d'un telephone, utilisable seul. Un bouton ouvre un panneau lateral (`PrSheet`) ; les `PrNavigationMenu` qu'il contient passent en colonne ; suivre un lien le ferme. `v-model:open` facultatif.
 - `PrNavigationMenu variant="subtle"` : liens texte ; le lien actif est en couleur principale et souligne, pas seulement colore. `orientation="vertical"` : un lien par ligne, toute la largeur, cibles de 44 px.
 - `PrFooter` : marque, texte, reseaux sociaux, une a quatre colonnes de liens (chacune une `nav` nommee par son titre), puis une ligne avec le copyright de l'association et les liens legaux (`legal-links`). `width="wide"` ou `narrow` centre le contenu sur les sections (le fond reste pleine largeur) ; `flush` enleve la marge du haut, quand il suit une section pleine largeur. Les icones des reseaux (`PrIconDiscord`, `PrIconInstagram`, `PrIconFacebook`, `PrIconLinkedin`, `PrIconYoutube`, `PrIconX`, `PrIconTiktok`) s'utilisent comme les icones Lucide.

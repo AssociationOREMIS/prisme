@@ -132,6 +132,7 @@ export type {
   PrLabelProps,
   PrListItemProps,
   PrNavbarProps,
+  PrNavbarZone,
   PrNavbarUserMenuProps,
   PrNavigationMenuItem,
   PrNavigationMenuProps,

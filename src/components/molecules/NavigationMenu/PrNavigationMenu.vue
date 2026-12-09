@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown } from '@lucide/vue'
-import { computed, useId } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { PrLink, type PrLinkTo } from '../../atoms/Link'
 import { isCurrentAddress } from '../../atoms/Link/currentAddress'
 import { PrDropdownMenu } from '../DropdownMenu'
@@ -47,6 +47,12 @@ export interface PrNavigationMenuProps {
    * phone. Inside a `PrNavbarMenu`, vertical unless set otherwise.
    */
   orientation?: 'horizontal' | 'vertical'
+  /**
+   * Horizontal: a group opens its menu as soon as the mouse rests on it (see `PrDropdownMenu`
+   * `openOnHover`), and only one is open at a time. A touch screen and the keyboard still open it,
+   * a click pins it. On by default; `false` opens a group on a click only.
+   */
+  openOnHover?: boolean
 }
 
 const props = withDefaults(defineProps<PrNavigationMenuProps>(), {
@@ -54,7 +60,15 @@ const props = withDefaults(defineProps<PrNavigationMenuProps>(), {
   ariaLabel: undefined,
   variant: 'default',
   orientation: undefined,
+  openOnHover: true,
 })
+
+// The group whose menu is open: moving to the next one closes the previous one at once.
+const openGroup = ref<number | null>(null)
+function setGroupOpen(index: number, open: boolean) {
+  if (open) openGroup.value = index
+  else if (openGroup.value === index) openGroup.value = null
+}
 
 const messages = usePrMessages()
 const inherited = usePrNavigationOrientation()
@@ -99,7 +113,14 @@ const orientationClass = {
   >
     <template v-for="(item, index) in items" :key="itemKey(item)">
       <!-- A group on a wide screen: a button opening its links, as on most public sites. -->
-      <PrDropdownMenu v-if="item.children?.length && orientation === 'horizontal'" align="start" :label="item.label">
+      <PrDropdownMenu
+        v-if="item.children?.length && orientation === 'horizontal'"
+        align="start"
+        :label="item.label"
+        :open-on-hover="openOnHover"
+        :open="openGroup === index"
+        @update:open="setGroupOpen(index, $event)"
+      >
         <template #trigger>
           <button
             type="button"

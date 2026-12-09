@@ -2,6 +2,17 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## Non publie
+
+Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.
+
+### Nouveautes
+
+- **`PrNavbar` : `layout` place chaque zone ou l'on veut**, barre des apps comme barre flottante d'un site. La liste, dans l'ordre, des zones : `brand`, `nav`, `actions`, `user`, `spacer` (la place libre, qui pousse ce qui suit au bout ; deux `spacer` centrent ce qui est entre eux) et tout nom de slot de l'app (`<template #signaler>`), place comme les actions et range dans le menu mobile de la barre flottante. Par defaut `['brand', 'nav', 'spacer', 'actions', 'user']`. Une zone absente de la liste n'est pas affichee. L'ordre visuel reste celui du DOM, donc celui du clavier et des lecteurs d'ecran (WCAG 1.3.2, 2.4.3). Le site public d'OREMIS met ainsi « Faire un signalement » juste apres son menu. Nouveau type `PrNavbarZone`.
+- Les marges entre les zones passent de `margin-left` a `margin-inline-start` : une app qui les ecrasait en CSS par `margin-left` doit suivre.
+- **Menus de la navigation ouverts au survol** : dans `PrNavigationMenu` horizontal, un groupe (« Qui sommes-nous ? ») ouvre son menu des que la souris s'y pose (100 ms), un seul a la fois, et le referme quand elle a quitte le bouton et le menu (250 ms). Le menu reste ouvert sous la souris et Echap le ferme (WCAG 1.4.13). Le tactile et le clavier l'ouvrent comme avant ; un clic l'epingle. Ouvert a la souris, il ne prend pas le focus ; Entree, Espace ou fleche bas y entrent. Active par defaut (`:open-on-hover="false"` pour le clic seul). Vient de `PrDropdownMenu` `open-on-hover`, utilisable seul ; le menu ouvert au survol n'est pas modal.
+- **Sections repliables de `pr-editor-content` qui glissent** : un `<details>` s'ouvre et se ferme en douceur (hauteur et fondu, 320 ms) au lieu d'apparaitre d'un coup. Chrome et Edge animent la hauteur ; Firefox et Safari gardent l'ouverture immediate. Rien ne bouge avec `prefers-reduced-motion`.
+
 ## 1.0.0-rc.23 (2026-12-09)
 
 Vingt-troisieme version candidate, sous le tag npm `next`. Sur un ecran peu haut, la barre de navigation ne suit plus le defilement. Aucun changement cassant : au-dessus de 500 px de haut, rien ne change.

@@ -308,6 +308,43 @@
   margin-bottom: 0;
 }
 
+/*
+ * Opening and closing slide rather than jump: the content's height goes from 0 to its own
+ * (`interpolate-size`, Chromium; elsewhere it appears at once) while it fades in. The space under
+ * the summary follows. Nothing moves for people who ask for less motion.
+ */
+@supports selector(::details-content) {
+  .pr-editor-content details {
+    interpolate-size: allow-keywords;
+  }
+
+  .pr-editor-content details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--pr-duration-moderate) var(--pr-ease-standard),
+      opacity var(--pr-duration-moderate) var(--pr-ease-standard),
+      content-visibility var(--pr-duration-moderate) allow-discrete;
+  }
+
+  .pr-editor-content details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  .pr-editor-content details summary {
+    transition: margin-bottom var(--pr-duration-moderate) var(--pr-ease-standard);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pr-editor-content details::details-content,
+    .pr-editor-content details summary {
+      transition: none;
+    }
+  }
+}
+
 /* Callout boxes inserted from the editor */
 .pr-editor-content div[data-callout] {
   margin: var(--pr-space-6) 0;
