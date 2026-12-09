@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.22 (2026-12-09)
+
+Vingt-deuxieme version candidate, sous le tag npm `next`. Ce qu'un site en Blade montre aux robots des assistants IA, qui n'executent pas JavaScript : `PrCrawlable` porte la copie HTML de ce que les composants dessinent a partir de leurs props. Aucun changement cassant ; regenerez la vue Blade des styles du squelette.
 
 ### Blade
 
