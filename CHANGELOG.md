@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.23 (2026-12-09)
+
+Vingt-troisieme version candidate, sous le tag npm `next`. Sur un ecran peu haut, la barre de navigation ne suit plus le defilement. Aucun changement cassant : au-dessus de 500 px de haut, rien ne change.
 
 ### Accessibilite
 
