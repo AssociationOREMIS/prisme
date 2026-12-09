@@ -78,7 +78,7 @@ import { PrHoverCard } from './molecules/HoverCard'
 export type { PrHoverCardProps } from './molecules/HoverCard'
 
 import { PrNavbar, PrNavbarMenu, PrNavbarUserMenu } from './layouts/Navbar'
-export type { PrNavbarMenuProps, PrNavbarProps, PrNavbarUserMenuProps } from './layouts/Navbar'
+export type { PrNavbarMenuProps, PrNavbarProps, PrNavbarUserMenuProps, PrNavbarZone } from './layouts/Navbar'
 
 import { PrNavigationMenu } from './molecules/NavigationMenu'
 export type { PrNavigationMenuItem, PrNavigationMenuProps } from './molecules/NavigationMenu'

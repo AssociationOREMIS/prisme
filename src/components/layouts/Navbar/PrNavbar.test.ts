@@ -33,4 +33,48 @@ describe('PrNavbar', () => {
     expect(wrapper.find('.pr-navbar__divider').exists()).toBe(true)
     expect(wrapper.find('.pr-navbar__title').text()).toBe('Formation')
   })
+
+  describe('layout', () => {
+    const zoneOrder = (wrapper: ReturnType<typeof mount>) =>
+      wrapper.findAll('.pr-navbar__inner > div:not(.pr-navbar__menu)').map((zone) => zone.classes().find((name) => /^pr-navbar__(brand|nav|actions|user|zone)$/.test(name)))
+
+    const slots = {
+      nav: '<a href="/a">A</a>',
+      actions: '<a href="/signaler">Signaler</a>',
+      user: '<button>Theme</button>',
+    }
+
+    it('keeps the brand, the navigation, the actions pushed to the end and the user zone by default', () => {
+      for (const variant of ['floating', 'default'] as const) {
+        const wrapper = mount(PrNavbar, { props: { variant }, slots })
+        expect(zoneOrder(wrapper)).toEqual(['pr-navbar__brand', 'pr-navbar__nav', 'pr-navbar__actions', 'pr-navbar__user'])
+        expect(wrapper.find('.pr-navbar__actions').classes()).toContain('pr:ms-auto')
+        expect(wrapper.find('.pr-navbar__user').classes()).not.toContain('pr:ms-auto')
+      }
+    })
+
+    it('puts the actions right after the navigation and pushes the user zone to the end', () => {
+      const wrapper = mount(PrNavbar, { props: { variant: 'floating', layout: ['brand', 'nav', 'actions', 'spacer', 'user'] }, slots })
+      expect(zoneOrder(wrapper)).toEqual(['pr-navbar__brand', 'pr-navbar__nav', 'pr-navbar__actions', 'pr-navbar__user'])
+      expect(wrapper.find('.pr-navbar__actions').classes()).not.toContain('pr:ms-auto')
+      expect(wrapper.find('.pr-navbar__user').classes()).toContain('pr:ms-auto')
+    })
+
+    it('draws a slot of the app at its place, and leaves out a zone not in the layout', () => {
+      const wrapper = mount(PrNavbar, {
+        props: { layout: ['user', 'spacer', 'report', 'brand'] },
+        slots: { ...slots, report: '<a href="/report">Faire un signalement</a>' },
+      })
+      expect(zoneOrder(wrapper)).toEqual(['pr-navbar__user', 'pr-navbar__zone', 'pr-navbar__brand'])
+      expect(wrapper.find('.pr-navbar__zone--report').classes()).toContain('pr:ms-auto')
+      expect(wrapper.find('.pr-navbar__zone--report a').text()).toBe('Faire un signalement')
+      expect(wrapper.find('.pr-navbar__nav').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Signaler')
+    })
+
+    it('carries the push of a spacer over an empty zone', () => {
+      const wrapper = mount(PrNavbar, { props: { title: 'Formation' }, slots: { user: '<button>Theme</button>' } })
+      expect(wrapper.find('.pr-navbar__user').classes()).toContain('pr:ms-auto')
+    })
+  })
 })

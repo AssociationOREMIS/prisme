@@ -2,7 +2,7 @@ export { PrAppShell } from './AppShell'
 export type { PrAppShellProps } from './AppShell'
 
 export { PrNavbar } from './Navbar'
-export type { PrNavbarProps } from './Navbar'
+export type { PrNavbarProps, PrNavbarZone } from './Navbar'
 
 export { PrContainer } from './Container'
 export type { PrContainerProps } from './Container'

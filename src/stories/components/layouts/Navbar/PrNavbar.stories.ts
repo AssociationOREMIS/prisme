@@ -188,3 +188,41 @@ export const FloatingWithMobileMenu: Story = {
     await expect(canvasElement.querySelector('.pr-navbar__menu')).not.toBeNull()
   },
 }
+
+// `layout` places each zone: here the call to action right after the navigation, the theme alone at
+// the end (`spacer` takes the free room), and a zone of the app's own (`#help`) before it. The same
+// prop works on the dark bar of the apps.
+export const CustomLayout: Story = {
+  render: () => ({
+    components: { PrButton, PrNavbar, PrNavigationMenu, PrThemeToggle },
+    setup() {
+      const nav = [
+        { label: 'Accueil', href: '#', active: true },
+        { label: "S'informer", href: '#informer', active: false },
+        { label: 'Nous contacter', href: '#contact', active: false },
+      ]
+      return { nav }
+    },
+    template: `
+      <PrNavbar variant="floating" title="" home-href="#" :layout="['brand', 'nav', 'actions', 'spacer', 'help', 'user']">
+        <template #nav>
+          <PrNavigationMenu :items="nav" variant="subtle" aria-label="Navigation principale" />
+        </template>
+        <template #actions>
+          <PrButton size="sm" href="#signaler">Faire un signalement</PrButton>
+        </template>
+        <template #help>
+          <PrButton variant="ghost" size="sm" href="#aide">Aide</PrButton>
+        </template>
+        <template #user>
+          <PrThemeToggle />
+        </template>
+      </PrNavbar>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const zones = [...canvasElement.querySelectorAll('.pr-navbar__inner > div:not(.pr-navbar__menu)')]
+    await expect(zones.map((zone) => [...zone.classList].find((name) => /^pr-navbar__(brand|nav|actions|user|zone)$/.test(name)))).toEqual(['pr-navbar__brand', 'pr-navbar__nav', 'pr-navbar__actions', 'pr-navbar__zone', 'pr-navbar__user'])
+    await expect(canvasElement.querySelector('.pr-navbar__zone--help')?.classList.contains('pr:ms-auto')).toBe(true)
+  },
+}
