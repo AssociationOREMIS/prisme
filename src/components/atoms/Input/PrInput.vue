@@ -3,7 +3,7 @@ import { computed, useAttrs, useId, type Component } from 'vue'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useFieldValue } from '../../fieldValue'
 import { warnWithoutName } from '../../accessibleName'
-import { fieldControlPaddingClass, fieldControlSizeClass, fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
+import { fieldControlPaddingClass, fieldControlSizeClass, fieldLabelSizeClass, fieldRowClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrInputProps {
   modelValue?: string | number
@@ -56,6 +56,11 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
 
+defineSlots<{
+  /** Beside the control, on its line (a button that submits the field): it lines up with the control, not with the hint. */
+  append?: () => unknown
+}>()
+
 const generatedId = useId()
 const inputId = computed(() => props.id ?? `pr-input-${generatedId}`)
 const hintId = computed(() => `${inputId.value}-hint`)
@@ -72,7 +77,7 @@ const inputClass = computed(() => [
 ])
 
 const inputControlClass = computed(() => [
-  'pr-input__control pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
+  'pr-input__control pr:w-full pr:min-w-0 pr:flex-1 pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
   // Logical sides (start/end), so the icon and its room follow a right-to-left page.
   fieldControlSizeClass[props.size],
   props.icon
@@ -108,14 +113,31 @@ defineOptions({ inheritAttrs: false })
       <span v-if="required" class="pr-input__required pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
     </label>
 
-    <span v-if="icon" class="pr-input__field pr:relative pr:block">
-      <component
-        :is="icon"
-        class="pr-input__icon pr:pointer-events-none pr:absolute pr:start-[var(--pr-space-3)] pr:top-1/2 pr:-translate-y-1/2 pr:text-[color:var(--pr-color-text-muted)]"
-        :size="16"
-        aria-hidden="true"
-      />
+    <div :class="fieldRowClass(Boolean($slots.append))">
+      <span v-if="icon" class="pr-input__field pr:relative pr:block pr:min-w-0 pr:flex-1">
+        <component
+          :is="icon"
+          class="pr-input__icon pr:pointer-events-none pr:absolute pr:start-[var(--pr-space-3)] pr:top-1/2 pr:-translate-y-1/2 pr:text-[color:var(--pr-color-text-muted)]"
+          :size="16"
+          aria-hidden="true"
+        />
+        <input
+          :id="inputId"
+          v-bind="$attrs"
+          :class="inputControlClass"
+          :name="name"
+          :value="fieldValue"
+          :type="type"
+          :placeholder="placeholder"
+          :disabled="disabled"
+          :required="required"
+          :aria-invalid="errorText ? 'true' : undefined"
+          :aria-describedby="describedBy"
+          @input="updateValue"
+        >
+      </span>
       <input
+        v-else
         :id="inputId"
         v-bind="$attrs"
         :class="inputControlClass"
@@ -129,22 +151,8 @@ defineOptions({ inheritAttrs: false })
         :aria-describedby="describedBy"
         @input="updateValue"
       >
-    </span>
-    <input
-      v-else
-      :id="inputId"
-      v-bind="$attrs"
-      :class="inputControlClass"
-      :name="name"
-      :value="fieldValue"
-      :type="type"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :required="required"
-      :aria-invalid="errorText ? 'true' : undefined"
-      :aria-describedby="describedBy"
-      @input="updateValue"
-    >
+      <slot name="append" />
+    </div>
 
     <p v-if="hint" :id="hintId" :class="hintMessageClass">
       {{ hint }}

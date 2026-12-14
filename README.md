@@ -288,6 +288,18 @@ Actions disponibles (`prButtonActions`) : `view`, `edit`, `delete`, `remove`, `r
 - `PrCard` : `title`, `description` (props ou slots) et slot `actions` ; `heading-level` (2 par defaut). Sans `padded`, l'en-tete garde sa marge et un trait le separe du contenu.
 - `PrDescriptionList` : paires libelle / valeur d'une fiche, sur deux colonnes, une seule quand la liste est etroite (requete de conteneur). Une valeur vide affiche « Non renseigné » (`empty-text`).
 
+### Un bouton a cote d'un champ (slot `append`)
+
+`PrInput`, `PrSelect` et `PrCombobox` posent le contenu du slot `append` sur la ligne du controle : un bouton qui envoie le champ s'aligne sur la boite de saisie, meme quand une aide ou une erreur s'affiche dessous. Dans une rangee `flex items-end`, le bouton s'alignerait sur le bas du texte d'aide.
+
+```html
+<pr-input name="name" label="Nom de l'annexe" hint="Pour un seul document.">
+    <template #append><pr-button type="submit">Ajouter</pr-button></template>
+</pr-input>
+```
+
+Sans le slot, le champ est dispose comme avant. Un `PrCombobox` a valeur unique a la meme hauteur qu'un `PrInput` ou un `PrSelect` voisin.
+
 ### Recherche cote serveur (`PrCombobox`)
 
 ```blade

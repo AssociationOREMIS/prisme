@@ -2,6 +2,16 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## Non publie
+
+### Nouveautes
+
+- **Slot `append` sur `PrInput`, `PrSelect` et `PrCombobox`** : un bouton a cote du champ, sur la ligne du controle. Il reste aligne sur la boite de saisie quand une aide ou une erreur s'affiche dessous (avant, en `items-end`, il s'alignait sur le bas du texte d'aide). Sans le slot, rien ne change.
+
+### Corrections
+
+- **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.
+
 ## 1.0.0-rc.24 (2026-12-09)
 
 Vingt-quatrieme version candidate, sous le tag npm `next`. Placer ce qu'on veut ou on veut dans `PrNavbar`, des menus de navigation qui s'ouvrent au survol, des sections repliables qui glissent. Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.
