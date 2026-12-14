@@ -180,6 +180,7 @@ export const prMessagesEn: PrMessages = {
     linkPrompt: 'Link URL:',
     highlight: 'Highlight',
     textColor: 'Text colour',
+    textColorName: color => ({ red: 'Red', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', gray: 'Grey' })[color],
     removeTextColor: 'Remove text colour',
     removeTextColorShort: 'Remove colour',
     alignLeft: 'Align left',

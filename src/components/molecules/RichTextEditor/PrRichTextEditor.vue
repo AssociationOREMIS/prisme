@@ -4,6 +4,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   ChevronsDownUp,
   Clapperboard,
   Code,
@@ -58,12 +59,13 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import type { SuggestionFloatingUiOptions, SuggestionProps } from '@tiptap/suggestion'
 import { common, createLowlight } from 'lowlight'
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import { AccessibleImage, imageWidthAttributes, PR_IMAGE_WIDTHS, type PrImageWidth } from '../../../tiptap/accessible-image'
 import { AccessibleTaskItem, taskText } from '../../../tiptap/accessible-task-item'
 import { AccessibleYoutube } from '../../../tiptap/accessible-youtube'
 import { Callout } from '../../../tiptap/callout'
 import { ScopedTableHeader } from '../../../tiptap/scoped-table-header'
+import { PR_TEXT_COLORS, textColorNamed, type PrTextColorName } from '../../../tiptap/text-colors'
 import { PrButton } from '../../atoms/Button'
 import { PrCheckbox } from '../../atoms/Checkbox'
 import { PrInput } from '../../atoms/Input'
@@ -186,6 +188,8 @@ const errorId = computed(() => `${fieldId.value}-error`)
 const labelId = computed(() => `${fieldId.value}-label`)
 const emojiTriggerId = computed(() => `${fieldId.value}-emoji-trigger`)
 const emojiMenuId = computed(() => `${fieldId.value}-emoji-menu`)
+const colorTriggerId = computed(() => `${fieldId.value}-color-trigger`)
+const colorMenuId = computed(() => `${fieldId.value}-color-menu`)
 const imagePanelTitleId = computed(() => `${fieldId.value}-image-panel-title`)
 const blocksHelpId = computed(() => `${fieldId.value}-blocks-help`)
 const slashMenuId = computed(() => `${fieldId.value}-slash-menu`)
@@ -224,6 +228,12 @@ const emojiMenuRef = ref<HTMLElement | null>(null)
 // Left shift of the emoji popover, in px: anchored to the left of its button, it ran off the right
 // edge of a phone screen (320 px) when the button sat near the end of the toolbar.
 const emojiPopoverShift = ref(0)
+// Text color menu: a closed palette, readable in both themes, instead of a free color picker.
+const isColorMenuOpen = ref(false)
+const colorPickerRef = ref<HTMLElement | null>(null)
+const colorTriggerRef = ref<HTMLButtonElement | null>(null)
+const colorMenuRef = ref<HTMLElement | null>(null)
+const colorPopoverShift = ref(0)
 const toolbarRef = ref<HTMLElement | null>(null)
 // Images without an `alt` attribute (older content): an author-facing warning under the editor.
 const imagesMissingAlt = ref(0)
@@ -235,6 +245,9 @@ const emojiPickerEmojis = computed(() => EMOJI_PICKER_ITEMS
 function closeEmojiPickerOnOutsideClick(event: MouseEvent) {
   if (isEmojiPickerOpen.value && emojiPickerRef.value && !emojiPickerRef.value.contains(event.target as Node)) {
     isEmojiPickerOpen.value = false
+  }
+  if (isColorMenuOpen.value && colorPickerRef.value && !colorPickerRef.value.contains(event.target as Node)) {
+    isColorMenuOpen.value = false
   }
 }
 
@@ -995,10 +1008,6 @@ function insertTable() {
   editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
 }
 
-function setTextColor(event: Event) {
-  editor.value?.chain().focus().setColor((event.target as HTMLInputElement).value).run()
-}
-
 function unsetTextColor() {
   editor.value?.chain().focus().unsetColor().run()
 }
@@ -1013,85 +1022,112 @@ function toggleDetails() {
 }
 
 /*
- * Emoji picker: a menu button (WAI-ARIA APG "Menu Button"). Opening it focuses the first emoji
- * (the last one with ArrowUp), the arrow keys and Home/End move between emoji, Escape closes it and
- * gives the focus back to its button, Tab closes it and moves on.
+ * Emoji picker and text color menu: menu buttons (WAI-ARIA APG "Menu Button"). Opening one focuses
+ * its first item (the last one with ArrowUp), the arrow keys and Home/End move between items, Escape
+ * closes it and gives the focus back to its button, Tab closes it and moves on.
  */
-function emojiItems(): HTMLElement[] {
-  return Array.from(emojiMenuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
-}
+function useToolbarMenu(isOpen: Ref<boolean>, menuRef: Ref<HTMLElement | null>, triggerRef: Ref<HTMLButtonElement | null>, shift: Ref<number>) {
+  const items = (): HTMLElement[] => Array.from(menuRef.value?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])
 
-function focusEmojiItem(index: number) {
-  const items = emojiItems()
-  items.forEach((item, itemIndex) => item.setAttribute('tabindex', itemIndex === index ? '0' : '-1'))
-  items[index]?.focus()
-}
+  function focusItem(index: number) {
+    const all = items()
+    all.forEach((item, itemIndex) => item.setAttribute('tabindex', itemIndex === index ? '0' : '-1'))
+    all[index]?.focus()
+  }
 
-async function openEmojiPicker(focus: 'first' | 'last' = 'first') {
-  emojiPopoverShift.value = 0
-  isEmojiPickerOpen.value = true
-  await nextTick()
-  keepEmojiPopoverOnScreen()
-  focusEmojiItem(focus === 'first' ? 0 : emojiItems().length - 1)
-}
+  /** Moves the open popover left until it fits the viewport, keeping an 8 px margin on both sides. */
+  function keepOnScreen() {
+    const rect = menuRef.value?.getBoundingClientRect()
+    if (!rect) return
+    const margin = 8
+    const overflow = rect.right - (document.documentElement.clientWidth - margin)
+    if (overflow > 0) shift.value = Math.min(overflow, Math.max(0, rect.left - margin))
+  }
 
-/** Moves the open popover left until it fits the viewport, keeping an 8 px margin on both sides. */
-function keepEmojiPopoverOnScreen() {
-  const rect = emojiMenuRef.value?.getBoundingClientRect()
-  if (!rect) return
-  const margin = 8
-  const overflow = rect.right - (document.documentElement.clientWidth - margin)
-  if (overflow > 0) emojiPopoverShift.value = Math.min(overflow, Math.max(0, rect.left - margin))
-}
+  async function open(focus: 'first' | 'last' | number = 'first') {
+    shift.value = 0
+    isOpen.value = true
+    await nextTick()
+    keepOnScreen()
+    focusItem(focus === 'first' ? 0 : focus === 'last' ? items().length - 1 : focus)
+  }
 
-function closeEmojiPicker(returnFocus: boolean) {
-  isEmojiPickerOpen.value = false
-  if (returnFocus) emojiTriggerRef.value?.focus()
-}
+  function close(returnFocus: boolean) {
+    isOpen.value = false
+    if (returnFocus) triggerRef.value?.focus()
+  }
 
-function toggleEmojiPicker() {
-  if (isEmojiPickerOpen.value) closeEmojiPicker(false)
-  else void openEmojiPicker()
-}
+  function toggle() {
+    if (isOpen.value) close(false)
+    else void open()
+  }
 
-function onEmojiTriggerKeydown(event: KeyboardEvent) {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  event.preventDefault()
-  void openEmojiPicker(event.key === 'ArrowDown' ? 'first' : 'last')
-}
+  function onTriggerKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    void open(event.key === 'ArrowDown' ? 'first' : 'last')
+  }
 
-function onEmojiMenuKeydown(event: KeyboardEvent) {
-  const items = emojiItems()
-  const current = items.indexOf(event.target as HTMLElement)
+  function onMenuKeydown(event: KeyboardEvent) {
+    const all = items()
+    const current = all.indexOf(event.target as HTMLElement)
 
-  if (event.key === 'Escape') {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      close(true)
+
+      return
+    }
+
+    if (event.key === 'Tab') {
+      close(false)
+
+      return
+    }
+
+    // Picked on keydown, the key's default action cancelled: the item gives the focus back to the
+    // text, where the browser's own handling of the same Enter would add a line break.
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      ;(event.target as HTMLElement).click()
+
+      return
+    }
+
+    const next = {
+      ArrowRight: (current + 1) % all.length,
+      ArrowDown: (current + 1) % all.length,
+      ArrowLeft: (current - 1 + all.length) % all.length,
+      ArrowUp: (current - 1 + all.length) % all.length,
+      Home: 0,
+      End: all.length - 1,
+    }[event.key]
+    if (next === undefined) return
+
+    // Not up to the toolbar, whose own arrow keys would move away from the menu.
     event.preventDefault()
     event.stopPropagation()
-    closeEmojiPicker(true)
-
-    return
+    focusItem(next)
   }
 
-  if (event.key === 'Tab') {
-    closeEmojiPicker(false)
+  return { open, close, toggle, onTriggerKeydown, onMenuKeydown }
+}
 
-    return
-  }
+const emojiMenu = useToolbarMenu(isEmojiPickerOpen, emojiMenuRef, emojiTriggerRef, emojiPopoverShift)
+const colorMenu = useToolbarMenu(isColorMenuOpen, colorMenuRef, colorTriggerRef, colorPopoverShift)
 
-  const next = {
-    ArrowRight: (current + 1) % items.length,
-    ArrowDown: (current + 1) % items.length,
-    ArrowLeft: (current - 1 + items.length) % items.length,
-    ArrowUp: (current - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  }[event.key]
-  if (next === undefined) return
+// A function, like `editor.isActive()` in the template: the editor's state is not reactive, the
+// component renders again on each transaction.
+function currentTextColor(): PrTextColorName | null {
+  return textColorNamed(editor.value?.getAttributes('textStyle').color as string | undefined)
+}
 
-  // Not up to the toolbar, whose own arrow keys would move away from the menu.
-  event.preventDefault()
-  event.stopPropagation()
-  focusEmojiItem(next)
+function setTextColor(color: PrTextColorName) {
+  const entry = PR_TEXT_COLORS.find(item => item.name === color)
+  if (entry) editor.value?.chain().focus().setColor(entry.light).run()
+  isColorMenuOpen.value = false
 }
 
 function insertEmoji(name: string) {
@@ -1289,12 +1325,26 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
                 :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
           <Highlighter :size="16" aria-hidden="true" />
         </button>
-        <!-- The native color input is transparent over the icon: its focus ring is drawn on this label (rich-text-editor.css). -->
-        <label class="pr-rich-text-editor__color pr:relative pr:inline-flex pr:h-9 pr:w-9 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)]" :title="messages.richTextEditor.textColor">
-          <Palette :size="16" aria-hidden="true" />
-          <input type="color" data-toolbar-item class="pr:absolute pr:inset-0 pr:h-full pr:w-full pr:cursor-pointer pr:opacity-0" :aria-label="messages.richTextEditor.textColor" :disabled="!editor || disabled"
-                 :value="editor?.getAttributes('textStyle').color || '#000000'" @input="setTextColor">
-        </label>
+        <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
+        <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
+          <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                  :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
+                  aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
+                  @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
+            <Palette :size="16" aria-hidden="true" />
+          </button>
+          <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
+          <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
+               role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
+            <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
+                    class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
+                    @click="setTextColor(color.name)">
+              <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
+              <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
+              <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
         <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                 :title="messages.richTextEditor.removeTextColorShort" :aria-label="messages.richTextEditor.removeTextColor" @click="unsetTextColor">
           <Eraser :size="16" aria-hidden="true" />
@@ -1370,7 +1420,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           <button :id="emojiTriggerId" ref="emojiTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                   :title="messages.richTextEditor.emoji" :aria-label="messages.richTextEditor.emoji"
                   aria-haspopup="menu" :aria-expanded="isEmojiPickerOpen" :aria-controls="isEmojiPickerOpen ? emojiMenuId : undefined"
-                  @click="toggleEmojiPicker" @keydown="onEmojiTriggerKeydown">
+                  @click="emojiMenu.toggle()" @keydown="emojiMenu.onTriggerKeydown">
             <Smile :size="16" aria-hidden="true" />
           </button>
           <!--
@@ -1386,7 +1436,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           -->
           <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the emoji items take focus, not the menu (WAI-ARIA menu pattern) -->
           <div v-if="isEmojiPickerOpen" :id="emojiMenuId" ref="emojiMenuRef" :style="emojiPopoverShift ? { left: `${-emojiPopoverShift}px` } : undefined" class="pr-rich-text-editor__emoji-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:grid-cols-[repeat(6,2rem)] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:shadow-[var(--pr-shadow-md)]"
-               role="menu" :aria-labelledby="emojiTriggerId" @keydown="onEmojiMenuKeydown">
+               role="menu" :aria-labelledby="emojiTriggerId" @keydown="emojiMenu.onMenuKeydown">
             <button v-for="item in emojiPickerEmojis" :key="item.name" type="button" tabindex="-1"
                     class="pr-rich-text-editor__emoji-item pr:inline-flex pr:h-8 pr:w-8 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:text-[length:1.125rem] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]" role="menuitem"
                     :aria-label="messages.richTextEditor.emojiName(item.name)" :title="messages.richTextEditor.emojiName(item.name)" @click="insertEmoji(item.name)">

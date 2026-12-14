@@ -202,6 +202,8 @@ export interface PrMessages {
     linkPrompt: string
     highlight: string
     textColor: string
+    /** Name of a color of the text color palette. */
+    textColorName: (color: 'red' | 'orange' | 'green' | 'blue' | 'purple' | 'gray') => string
     removeTextColor: string
     removeTextColorShort: string
     alignLeft: string
@@ -546,6 +548,7 @@ export const prMessagesFr: PrMessages = {
     linkPrompt: 'URL du lien :',
     highlight: 'Surligner',
     textColor: 'Couleur du texte',
+    textColorName: color => ({ red: 'Rouge', orange: 'Orange', green: 'Vert', blue: 'Bleu', purple: 'Violet', gray: 'Gris' })[color],
     removeTextColor: 'Retirer la couleur du texte',
     removeTextColorShort: 'Retirer la couleur',
     alignLeft: 'Aligner à gauche',

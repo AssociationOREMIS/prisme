@@ -41,6 +41,8 @@ export { AccessibleTaskItem } from './tiptap/accessible-task-item'
 export { AccessibleYoutube } from './tiptap/accessible-youtube'
 export type { PrYoutubeOptions } from './tiptap/accessible-youtube'
 export { ScopedTableHeader } from './tiptap/scoped-table-header'
+export { PR_TEXT_COLORS, textColorNamed } from './tiptap/text-colors'
+export type { PrTextColorName } from './tiptap/text-colors'
 
 /**
  * Registers `PrRichTextEditor` globally, the editor counterpart of
