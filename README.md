@@ -390,7 +390,7 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 
 **Props ajoutees pour l'accessibilite**
 
-- `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
+- `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). `filter-label` affiche un libelle visible au-dessus du champ de recherche (RGAA 11.2) ; sans lui, le champ n'est nomme que par son placeholder, qui disparait des qu'on tape. Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
 - `PrTable` : `caption-hidden`, `aria-label`.
 - `PrTabs`, `PrStepper`, `PrScrollArea` : `aria-label`. `PrAccordion`, `PrPopover` : `heading-level`. `PrTypography` : `as` (le style d'un `h2` sur un `h3`, par exemple).
 - `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7).

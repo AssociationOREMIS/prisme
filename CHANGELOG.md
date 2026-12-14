@@ -10,6 +10,8 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 
 - **`PrErrorSummary` : liens vers les champs** (modele GOV.UK, RGAA 11.10). Chaque message qui connait son champ (`errorList` de `usePrForm`, ou le sac d'erreurs de Laravel `$errors->toArray()`, desormais accepte) est un lien qui place le focus dans le champ, trouve par son `id` puis par son `name` (`documents.0` comme `documents[]`). Nouvelle prop `focus-on-show` : le resume prend le focus a son apparition. Nouveau type `PrErrorBag`.
 
+- **`PrDataTable` : `filter-label`**, un libelle visible au-dessus du champ de recherche (RGAA 11.2). Sans lui, rien ne change : le champ reste nomme par son placeholder.
+
 ### Corrections
 
 - **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.

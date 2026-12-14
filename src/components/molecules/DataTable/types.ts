@@ -59,6 +59,11 @@ export interface PrDataTableProps {
   showSelectedRowsCount?: boolean
   filterKey?: string
   filterPlaceholder?: string
+  /**
+   * Visible label above the search field (RGAA 11.2). Without it the field is named by its placeholder
+   * only (`aria-label`), which disappears once something is typed.
+   */
+  filterLabel?: string
   rowActions?: PrDataTableRowAction[]
   /**
    * When true, `rows` is expected to already contain only the current
