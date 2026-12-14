@@ -76,6 +76,7 @@ import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import type { PrRichTextEditorBlock } from '../../../i18n/messages'
 import { BlockKeys, htmlToSource, SlashCommand, type PrBlockMoveResult, type PrRichTextEditorSlashItem, type PrSlashMenuRenderer } from './blocks'
+import { contentIssues, type PrContentIssues } from './checks'
 import PrRichTextEditorBlockHandle from './PrRichTextEditorBlockHandle.vue'
 import PrRichTextEditorSlashMenu from './PrRichTextEditorSlashMenu.vue'
 
@@ -238,8 +239,9 @@ const colorTriggerRef = ref<HTMLButtonElement | null>(null)
 const colorMenuRef = ref<HTMLElement | null>(null)
 const colorPopoverShift = ref(0)
 const toolbarRef = ref<HTMLElement | null>(null)
-// Images without an `alt` attribute (older content): an author-facing warning under the editor.
-const imagesMissingAlt = ref(0)
+// Accessibility issues of the text (images without `alt`, skipped heading levels, tables without
+// header cells): author-facing warnings under the editor (EN 301 549 11.8.4).
+const issues = ref<PrContentIssues>({ imagesMissingAlt: 0, skippedHeadings: 0, tablesWithoutHeaders: 0 })
 
 const emojiPickerEmojis = computed(() => EMOJI_PICKER_ITEMS
   .map(name => defaultEmojis.find(emoji => emoji.name === name))
@@ -286,12 +288,8 @@ async function handleImageUpload(file: File): Promise<string | null> {
   }
 }
 
-function countImagesMissingAlt(instance: Editor) {
-  let count = 0
-  instance.state.doc.descendants((node) => {
-    if (node.type.name === AccessibleImage.name && typeof node.attrs.alt !== 'string') count++
-  })
-  imagesMissingAlt.value = count
+function checkContent(instance: Editor) {
+  issues.value = contentIssues(instance.state.doc, AccessibleImage.name)
 }
 
 /*
@@ -737,9 +735,9 @@ const editor = useEditor({
       return true
     },
   },
-  onCreate: ({ editor: instance }) => countImagesMissingAlt(instance),
+  onCreate: ({ editor: instance }) => checkContent(instance),
   onTransaction: ({ editor: instance, transaction }) => {
-    if (transaction.docChanged) countImagesMissingAlt(instance)
+    if (transaction.docChanged) checkContent(instance)
   },
   onUpdate: ({ editor: instance }) => {
     html.value = instance.getHTML()
@@ -1236,6 +1234,8 @@ defineExpose({ editor, insertImageFromFile })
 // risking active losing to hover when both apply at once).
 const toolbarButtonClass = 'pr-rich-text-editor__btn pr:inline-flex pr:h-9 pr:w-9 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border! pr:border-transparent! pr:bg-[transparent] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-40 pr:aria-disabled:cursor-progress'
 // `!` needed: see comment above `calloutVariantClass`, same base-class collision.
+const issueClass = 'pr:m-0 pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-warning)]'
+
 const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[color:var(--pr-color-primary-contrast)]!'
 </script>
 
@@ -1744,8 +1744,14 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
         {{ uploadError }}
       </p>
 
-      <p v-if="imagesMissingAlt > 0" class="pr-rich-text-editor__missing-alt pr:m-0 pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-warning)]">
-        {{ messages.richTextEditor.imagesMissingAlt(imagesMissingAlt) }}
+      <p v-if="issues.imagesMissingAlt > 0" class="pr-rich-text-editor__missing-alt pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.imagesMissingAlt(issues.imagesMissingAlt) }}
+      </p>
+      <p v-if="issues.skippedHeadings > 0" class="pr-rich-text-editor__skipped-headings pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.skippedHeadings(issues.skippedHeadings) }}
+      </p>
+      <p v-if="issues.tablesWithoutHeaders > 0" class="pr-rich-text-editor__tables-without-headers pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.tablesWithoutHeaders(issues.tablesWithoutHeaders) }}
       </p>
 
       <p v-if="editor" class="pr-rich-text-editor__count pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text-muted)]">

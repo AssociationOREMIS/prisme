@@ -235,6 +235,12 @@ export const prMessagesEn: PrMessages = {
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images have no alternative text: select them one by one, then use the "Image alternative text and size" button.`
       : '1 image has no alternative text: select it, then use the "Image alternative text and size" button.'),
+    skippedHeadings: (count) => (count > 1
+      ? `${count} headings skip a level: a "Subheading" must follow a "Heading". Screen readers rely on this outline.`
+      : '1 heading skips a level: a "Subheading" must follow a "Heading". Screen readers rely on this outline.'),
+    tablesWithoutHeaders: (count) => (count > 1
+      ? `${count} tables have no header row: screen readers cannot name their columns.`
+      : '1 table has no header row: screen readers cannot name its columns.'),
     youtubeTitlePrompt: 'Video title (read by screen readers):',
     youtubeDefaultTitle: 'YouTube video',
     taskCheckbox: (text) => text || 'Empty task',

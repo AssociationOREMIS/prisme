@@ -253,6 +253,10 @@ export interface PrMessages {
     cancel: string
     /** Author-facing warning under the editor, e.g. "1 image sans texte alternatif". */
     imagesMissingAlt: (count: number) => string
+    /** Author-facing warning: headings that skip a level (a « Sous-titre » with no « Titre » above). */
+    skippedHeadings: (count: number) => string
+    /** Author-facing warning: tables with no header row. */
+    tablesWithoutHeaders: (count: number) => string
     /** Toolbar button, active in a table: its caption and the width of the current column. */
     tableProperties: string
     tablePanelTitle: string
@@ -617,6 +621,12 @@ export const prMessagesFr: PrMessages = {
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images sans texte alternatif : sélectionnez-les une à une puis utilisez le bouton « Texte alternatif et taille de l'image ».`
       : '1 image sans texte alternatif : sélectionnez-la puis utilisez le bouton « Texte alternatif et taille de l\'image ».'),
+    skippedHeadings: (count) => (count > 1
+      ? `${count} titres sautent un niveau : un « Sous-titre » doit suivre un « Titre ». Les lecteurs d'écran s'appuient sur ce plan.`
+      : '1 titre saute un niveau : un « Sous-titre » doit suivre un « Titre ». Les lecteurs d\'écran s\'appuient sur ce plan.'),
+    tablesWithoutHeaders: (count) => (count > 1
+      ? `${count} tableaux n'ont pas de ligne d'en-tête : les lecteurs d'écran ne peuvent pas nommer leurs colonnes.`
+      : '1 tableau n\'a pas de ligne d\'en-tête : les lecteurs d\'écran ne peuvent pas nommer ses colonnes.'),
     youtubeTitlePrompt: 'Titre de la vidéo (lu par les lecteurs d\'écran) :',
     youtubeDefaultTitle: 'Vidéo YouTube',
     taskCheckbox: (text) => text || 'Tâche sans texte',
