@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.25 (2026-12-14)
+
+Vingt-cinquieme version candidate, sous le tag npm `next`. Le reste de l'audit d'accessibilite de la rc.7 : legendes des tableaux et des images, palette de couleurs contrastees et verificateur plus complet dans l'editeur, liens du resume d'erreurs vers les champs, `PrCheckboxGroup`, infobulles de la sidebar reduite, mention de conformite dans `PrFooter`. Les champs d'une meme ligne ont la meme hauteur, les portails restent styles dans `mountPrismeIsolated()`, `PrNumberInput` se pilote au clavier, et des tests d'interaction couvrent tous les composants interactifs. Aucun changement cassant. A verifier dans les apps qui enregistrent le HTML de l'editeur : le nettoyeur doit garder `caption`, `figure`, `figcaption` et la propriete `color` (en `rgb(...)`).
 
 ### Nouveautes
 
