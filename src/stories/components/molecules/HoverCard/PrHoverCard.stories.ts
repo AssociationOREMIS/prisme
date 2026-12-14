@@ -46,23 +46,24 @@ export const Default: Story = {
     // Keyboard: focusing the trigger opens the card too, so it is not mouse only.
     await userEvent.tab()
     await expect(trigger).toHaveFocus()
-    await waitFor(() => expect(card()).toHaveTextContent('Dossier operationnel'), { timeout: 2000 })
+    await waitFor(() => expect(card()).toHaveTextContent('Dossier operationnel'))
     await expect(trigger).toHaveAttribute('data-state', 'open')
 
     // Escape dismisses it and the focus stays on the trigger.
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(card()).not.toBeInTheDocument(), { timeout: 2000 })
+    await waitFor(() => expect(card()).not.toBeInTheDocument())
     await expect(trigger).toHaveFocus()
     await expect(trigger).toHaveAttribute('data-state', 'closed')
     await userEvent.tab()
 
     // Mouse: it opens after the delay, with its content readable in the portal.
     await userEvent.hover(trigger)
-    await waitFor(() => expect(card()).toBeInTheDocument(), { timeout: 2000 })
+    await waitFor(() => expect(card()).toBeInTheDocument())
     await expect(within(document.body).getByText('Derniere mise a jour il y a 12 minutes.')).toBeVisible()
 
     // Pointing at the card keeps it open, so its content can be reached.
-    await userEvent.unhover(trigger)
+    // Straight from the trigger to the card (hover moves the pointer, leaving the trigger): a separate
+    // unhover first could let the close delay run out on a loaded machine before the card is reached.
     await userEvent.hover(card()!)
     // Wait past the 150 ms close delay: the card must still be there.
     await new Promise(resolve => setTimeout(resolve, 400))
@@ -70,6 +71,6 @@ export const Default: Story = {
 
     await userEvent.unhover(card()!)
     await userEvent.hover(canvasElement)
-    await waitFor(() => expect(card()).not.toBeInTheDocument(), { timeout: 2000 })
+    await waitFor(() => expect(card()).not.toBeInTheDocument())
   },
 }

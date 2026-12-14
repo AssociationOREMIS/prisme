@@ -1,10 +1,16 @@
 import type { Preview } from '@storybook/vue3-vite'
+import { configure } from 'storybook/test'
 import { themes } from 'storybook/theming'
 import '../src/styles/fonts.css'
 import '../src/styles/prisme.css'
 import './preview.css'
 import type { PrTheme } from '../src/composables/usePrTheme'
 import { usePrTheme } from '../src/composables/usePrTheme'
+
+// `waitFor` and `findBy*` wait up to 3 s instead of 1: the full suite runs the stories twice (light
+// and dark) in parallel, and on a loaded machine a tooltip or a hover card took more than a second
+// to open. A passing test does not wait longer for it.
+configure({ asyncUtilTimeout: 3000 })
 
 const themeValues = ['light', 'dark', 'system']
 const layoutValues = ['centered', 'fullscreen', 'padded'] as const

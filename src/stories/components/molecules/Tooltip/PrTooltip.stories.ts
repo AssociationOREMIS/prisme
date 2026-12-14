@@ -68,11 +68,11 @@ export const Default: Story = {
 
     // Mouse: it opens after the delay and closes when the pointer leaves.
     await userEvent.hover(trigger)
-    await waitFor(() => expect(bubble()).toHaveTextContent('Ajouter un element'), { timeout: 2000 })
+    await waitFor(() => expect(bubble()).toHaveTextContent('Ajouter un element'))
     // Reka keeps the tooltip open in a grace area towards the bubble: move the pointer away for real.
     await userEvent.unhover(trigger)
     await userEvent.hover(canvasElement)
-    await waitFor(() => expect(bubble()).not.toBeInTheDocument(), { timeout: 2000 })
+    await waitFor(() => expect(bubble()).not.toBeInTheDocument())
   },
 }
 
@@ -96,12 +96,12 @@ export const CustomContent: Story = {
 
     // The #content slot replaces the text prop, on the requested side.
     await userEvent.hover(trigger)
-    await waitFor(() => expect(bubble()).toHaveTextContent('Publication disponible apres validation.'), { timeout: 2000 })
+    await waitFor(() => expect(bubble()).toHaveTextContent('Publication disponible apres validation.'))
     await waitFor(() => expect(bubble()).toHaveAttribute('data-side', 'right'))
 
     // Reka keeps the tooltip open in a grace area towards the bubble: move the pointer away for real.
     await userEvent.unhover(trigger)
     await userEvent.hover(canvasElement)
-    await waitFor(() => expect(bubble()).not.toBeInTheDocument(), { timeout: 2000 })
+    await waitFor(() => expect(bubble()).not.toBeInTheDocument())
   },
 }
