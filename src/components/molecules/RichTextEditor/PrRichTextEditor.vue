@@ -4,6 +4,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Check,
   ChevronsDownUp,
   Clapperboard,
   Code,
@@ -34,6 +35,7 @@ import {
   Subscript as SubscriptIcon,
   Superscript as SuperscriptIcon,
   Table2,
+  TableProperties,
   TriangleAlert,
   Undo2,
   Plus,
@@ -58,12 +60,14 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import type { SuggestionFloatingUiOptions, SuggestionProps } from '@tiptap/suggestion'
 import { common, createLowlight } from 'lowlight'
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import { AccessibleImage, imageWidthAttributes, PR_IMAGE_WIDTHS, type PrImageWidth } from '../../../tiptap/accessible-image'
 import { AccessibleTaskItem, taskText } from '../../../tiptap/accessible-task-item'
 import { AccessibleYoutube } from '../../../tiptap/accessible-youtube'
 import { Callout } from '../../../tiptap/callout'
+import { AccessibleTable, PR_COLUMN_WIDTHS, type PrColumnWidth } from '../../../tiptap/accessible-table'
 import { ScopedTableHeader } from '../../../tiptap/scoped-table-header'
+import { PR_TEXT_COLORS, textColorNamed, type PrTextColorName } from '../../../tiptap/text-colors'
 import { PrButton } from '../../atoms/Button'
 import { PrCheckbox } from '../../atoms/Checkbox'
 import { PrInput } from '../../atoms/Input'
@@ -72,6 +76,7 @@ import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import type { PrRichTextEditorBlock } from '../../../i18n/messages'
 import { BlockKeys, htmlToSource, SlashCommand, type PrBlockMoveResult, type PrRichTextEditorSlashItem, type PrSlashMenuRenderer } from './blocks'
+import { contentIssues, type PrContentIssues } from './checks'
 import PrRichTextEditorBlockHandle from './PrRichTextEditorBlockHandle.vue'
 import PrRichTextEditorSlashMenu from './PrRichTextEditorSlashMenu.vue'
 
@@ -186,7 +191,10 @@ const errorId = computed(() => `${fieldId.value}-error`)
 const labelId = computed(() => `${fieldId.value}-label`)
 const emojiTriggerId = computed(() => `${fieldId.value}-emoji-trigger`)
 const emojiMenuId = computed(() => `${fieldId.value}-emoji-menu`)
+const colorTriggerId = computed(() => `${fieldId.value}-color-trigger`)
+const colorMenuId = computed(() => `${fieldId.value}-color-menu`)
 const imagePanelTitleId = computed(() => `${fieldId.value}-image-panel-title`)
+const tablePanelTitleId = computed(() => `${fieldId.value}-table-panel-title`)
 const blocksHelpId = computed(() => `${fieldId.value}-blocks-help`)
 const slashMenuId = computed(() => `${fieldId.value}-slash-menu`)
 const blockMenuId = computed(() => `${fieldId.value}-block-menu`)
@@ -224,9 +232,16 @@ const emojiMenuRef = ref<HTMLElement | null>(null)
 // Left shift of the emoji popover, in px: anchored to the left of its button, it ran off the right
 // edge of a phone screen (320 px) when the button sat near the end of the toolbar.
 const emojiPopoverShift = ref(0)
+// Text color menu: a closed palette, readable in both themes, instead of a free color picker.
+const isColorMenuOpen = ref(false)
+const colorPickerRef = ref<HTMLElement | null>(null)
+const colorTriggerRef = ref<HTMLButtonElement | null>(null)
+const colorMenuRef = ref<HTMLElement | null>(null)
+const colorPopoverShift = ref(0)
 const toolbarRef = ref<HTMLElement | null>(null)
-// Images without an `alt` attribute (older content): an author-facing warning under the editor.
-const imagesMissingAlt = ref(0)
+// Accessibility issues of the text (images without `alt`, skipped heading levels, tables without
+// header cells): author-facing warnings under the editor (EN 301 549 11.8.4).
+const issues = ref<PrContentIssues>({ imagesMissingAlt: 0, skippedHeadings: 0, tablesWithoutHeaders: 0 })
 
 const emojiPickerEmojis = computed(() => EMOJI_PICKER_ITEMS
   .map(name => defaultEmojis.find(emoji => emoji.name === name))
@@ -235,6 +250,9 @@ const emojiPickerEmojis = computed(() => EMOJI_PICKER_ITEMS
 function closeEmojiPickerOnOutsideClick(event: MouseEvent) {
   if (isEmojiPickerOpen.value && emojiPickerRef.value && !emojiPickerRef.value.contains(event.target as Node)) {
     isEmojiPickerOpen.value = false
+  }
+  if (isColorMenuOpen.value && colorPickerRef.value && !colorPickerRef.value.contains(event.target as Node)) {
+    isColorMenuOpen.value = false
   }
 }
 
@@ -270,12 +288,8 @@ async function handleImageUpload(file: File): Promise<string | null> {
   }
 }
 
-function countImagesMissingAlt(instance: Editor) {
-  let count = 0
-  instance.state.doc.descendants((node) => {
-    if (node.type.name === AccessibleImage.name && typeof node.attrs.alt !== 'string') count++
-  })
-  imagesMissingAlt.value = count
+function checkContent(instance: Editor) {
+  issues.value = contentIssues(instance.state.doc, AccessibleImage.name)
 }
 
 /*
@@ -657,7 +671,8 @@ const editor = useEditor({
     Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: null, rel: null } }),
     AccessibleImage.configure({ minWidth: 80, maxWidth: PR_IMAGE_WIDTHS.full }),
     AccessibleYoutube.configure({ nocookie: true, width: 640, height: 360, defaultTitle: messages.richTextEditor.youtubeDefaultTitle }),
-    TableKit.configure({ table: { resizable: true }, tableHeader: false }),
+    TableKit.configure({ table: false, tableHeader: false }),
+    AccessibleTable.configure({ resizable: true }),
     ScopedTableHeader,
     Placeholder.configure({ placeholder: props.placeholder ?? (isBlocks ? messages.richTextEditor.blocksPlaceholder : messages.richTextEditor.placeholder) }),
     Highlight,
@@ -720,9 +735,9 @@ const editor = useEditor({
       return true
     },
   },
-  onCreate: ({ editor: instance }) => countImagesMissingAlt(instance),
+  onCreate: ({ editor: instance }) => checkContent(instance),
   onTransaction: ({ editor: instance, transaction }) => {
-    if (transaction.docChanged) countImagesMissingAlt(instance)
+    if (transaction.docChanged) checkContent(instance)
   },
   onUpdate: ({ editor: instance }) => {
     html.value = instance.getHTML()
@@ -827,6 +842,7 @@ const imagePanel = ref<ImagePanel | null>(null)
 const imagePanelRef = ref<HTMLElement | null>(null)
 const imageAlt = ref('')
 const imageIsDecorative = ref(false)
+const imageCaption = ref('')
 const imageWidth = ref<PrImageWidth | null>(null)
 const imageAltError = ref<string | undefined>(undefined)
 let imagePanelReturnFocus: HTMLElement | null = null
@@ -835,12 +851,13 @@ function focusImageAltInput() {
   imagePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
 }
 
-async function openImagePanel(panel: ImagePanel, alt: string | null = null, width: PrImageWidth | null = null) {
+async function openImagePanel(panel: ImagePanel, alt: string | null = null, width: PrImageWidth | null = null, caption = '') {
   const active = document.activeElement
   imagePanelReturnFocus = active instanceof HTMLElement && toolbarRef.value?.contains(active) ? active : null
   imagePanel.value = panel
   imageAlt.value = alt ?? ''
   imageIsDecorative.value = alt === ''
+  imageCaption.value = caption
   imageWidth.value = width
   imageAltError.value = undefined
   await nextTick()
@@ -855,10 +872,10 @@ function closeImagePanel(returnFocus: boolean) {
   imagePanelReturnFocus = null
 }
 
-function insertImage(src: string, alt: string, width: PrImageWidth | null = null) {
+function insertImage(src: string, alt: string, width: PrImageWidth | null = null, caption = '') {
   editor.value?.chain().focus().insertContent({
     type: AccessibleImage.name,
-    attrs: { src, alt, ...(width ? imageWidthAttributes(width) : {}) },
+    attrs: { src, alt, caption: caption.trim(), ...(width ? imageWidthAttributes(width) : {}) },
   }).run()
 }
 
@@ -875,14 +892,14 @@ function confirmImagePanel() {
   }
 
   if (panel.mode === 'insert') {
-    insertImage(panel.src, alt, imageWidth.value)
+    insertImage(panel.src, alt, imageWidth.value, imageCaption.value)
   }
   else {
     const width = imageWidth.value
     editor.value.chain().focus().command(({ tr }) => {
       const node = tr.doc.nodeAt(panel.position)
       if (node?.type.name !== AccessibleImage.name) return false
-      tr.setNodeMarkup(panel.position, undefined, { ...node.attrs, alt, ...(width ? imageWidthAttributes(width) : {}) })
+      tr.setNodeMarkup(panel.position, undefined, { ...node.attrs, alt, caption: imageCaption.value.trim(), ...(width ? imageWidthAttributes(width) : {}) })
 
       return true
     }).run()
@@ -913,7 +930,73 @@ function openSelectedImageProperties() {
   if (node?.type.name !== AccessibleImage.name) return
 
   const width = (Object.keys(PR_IMAGE_WIDTHS) as PrImageWidth[]).find(key => PR_IMAGE_WIDTHS[key] === Number(node.attrs.width)) ?? null
-  openImagePanel({ mode: 'edit', position }, typeof node.attrs.alt === 'string' ? node.attrs.alt : null, width)
+  openImagePanel({ mode: 'edit', position }, typeof node.attrs.alt === 'string' ? node.attrs.alt : null, width, typeof node.attrs.caption === 'string' ? node.attrs.caption : '')
+}
+
+/*
+ * Table panel: the caption of the table holding the cursor (RGAA 5.4) and the width of its current
+ * column, the keyboard alternative to dragging the column border.
+ */
+const TABLE_COLUMN_WIDTHS: { width: PrColumnWidth | 'auto', label: string }[] = [
+  { width: 'narrow', label: messages.richTextEditor.tableColumnNarrow },
+  { width: 'medium', label: messages.richTextEditor.tableColumnMedium },
+  { width: 'wide', label: messages.richTextEditor.tableColumnWide },
+  { width: 'auto', label: messages.richTextEditor.tableColumnAuto },
+]
+
+const isTablePanelOpen = ref(false)
+const tablePanelRef = ref<HTMLElement | null>(null)
+const tableCaption = ref('')
+const tableColumnWidth = ref<PrColumnWidth | 'auto' | null>(null)
+let tablePanelReturnFocus: HTMLElement | null = null
+
+/** Width of the column holding the cursor, as one of the panel's choices (`null`: another width). */
+function currentColumnWidth(): PrColumnWidth | 'auto' | null {
+  const cell = editor.value?.getAttributes('tableCell').colwidth ?? editor.value?.getAttributes('tableHeader').colwidth
+  const pixels = Array.isArray(cell) ? Number(cell[0]) : 0
+  if (!pixels) return 'auto'
+
+  return (Object.keys(PR_COLUMN_WIDTHS) as PrColumnWidth[]).find(key => PR_COLUMN_WIDTHS[key] === pixels) ?? null
+}
+
+async function openTablePanel() {
+  const instance = editor.value
+  if (!instance?.isActive('table')) return
+
+  const active = document.activeElement
+  tablePanelReturnFocus = active instanceof HTMLElement && toolbarRef.value?.contains(active) ? active : null
+  tableCaption.value = String(instance.getAttributes('table').caption ?? '')
+  tableColumnWidth.value = currentColumnWidth()
+  isTablePanelOpen.value = true
+  await nextTick()
+  tablePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
+}
+
+function closeTablePanel(returnFocus: boolean) {
+  isTablePanelOpen.value = false
+  if (returnFocus && tablePanelReturnFocus?.isConnected) tablePanelReturnFocus.focus()
+  else if (returnFocus) focusEditor()
+  tablePanelReturnFocus = null
+}
+
+function confirmTablePanel() {
+  const width = tableColumnWidth.value
+  const chain = editor.value?.chain().focus().setTableCaption(tableCaption.value)
+  if (width !== null) chain?.setColumnWidth(width === 'auto' ? null : width)
+  chain?.run()
+  closeTablePanel(false)
+}
+
+function onTablePanelKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closeTablePanel(true)
+  }
+  else if (event.key === 'Enter' && (event.target as HTMLElement).matches('input[type="text"]')) {
+    event.preventDefault()
+    confirmTablePanel()
+  }
 }
 
 /**
@@ -995,10 +1078,6 @@ function insertTable() {
   editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
 }
 
-function setTextColor(event: Event) {
-  editor.value?.chain().focus().setColor((event.target as HTMLInputElement).value).run()
-}
-
 function unsetTextColor() {
   editor.value?.chain().focus().unsetColor().run()
 }
@@ -1013,85 +1092,112 @@ function toggleDetails() {
 }
 
 /*
- * Emoji picker: a menu button (WAI-ARIA APG "Menu Button"). Opening it focuses the first emoji
- * (the last one with ArrowUp), the arrow keys and Home/End move between emoji, Escape closes it and
- * gives the focus back to its button, Tab closes it and moves on.
+ * Emoji picker and text color menu: menu buttons (WAI-ARIA APG "Menu Button"). Opening one focuses
+ * its first item (the last one with ArrowUp), the arrow keys and Home/End move between items, Escape
+ * closes it and gives the focus back to its button, Tab closes it and moves on.
  */
-function emojiItems(): HTMLElement[] {
-  return Array.from(emojiMenuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
-}
+function useToolbarMenu(isOpen: Ref<boolean>, menuRef: Ref<HTMLElement | null>, triggerRef: Ref<HTMLButtonElement | null>, shift: Ref<number>) {
+  const items = (): HTMLElement[] => Array.from(menuRef.value?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])
 
-function focusEmojiItem(index: number) {
-  const items = emojiItems()
-  items.forEach((item, itemIndex) => item.setAttribute('tabindex', itemIndex === index ? '0' : '-1'))
-  items[index]?.focus()
-}
+  function focusItem(index: number) {
+    const all = items()
+    all.forEach((item, itemIndex) => item.setAttribute('tabindex', itemIndex === index ? '0' : '-1'))
+    all[index]?.focus()
+  }
 
-async function openEmojiPicker(focus: 'first' | 'last' = 'first') {
-  emojiPopoverShift.value = 0
-  isEmojiPickerOpen.value = true
-  await nextTick()
-  keepEmojiPopoverOnScreen()
-  focusEmojiItem(focus === 'first' ? 0 : emojiItems().length - 1)
-}
+  /** Moves the open popover left until it fits the viewport, keeping an 8 px margin on both sides. */
+  function keepOnScreen() {
+    const rect = menuRef.value?.getBoundingClientRect()
+    if (!rect) return
+    const margin = 8
+    const overflow = rect.right - (document.documentElement.clientWidth - margin)
+    if (overflow > 0) shift.value = Math.min(overflow, Math.max(0, rect.left - margin))
+  }
 
-/** Moves the open popover left until it fits the viewport, keeping an 8 px margin on both sides. */
-function keepEmojiPopoverOnScreen() {
-  const rect = emojiMenuRef.value?.getBoundingClientRect()
-  if (!rect) return
-  const margin = 8
-  const overflow = rect.right - (document.documentElement.clientWidth - margin)
-  if (overflow > 0) emojiPopoverShift.value = Math.min(overflow, Math.max(0, rect.left - margin))
-}
+  async function open(focus: 'first' | 'last' | number = 'first') {
+    shift.value = 0
+    isOpen.value = true
+    await nextTick()
+    keepOnScreen()
+    focusItem(focus === 'first' ? 0 : focus === 'last' ? items().length - 1 : focus)
+  }
 
-function closeEmojiPicker(returnFocus: boolean) {
-  isEmojiPickerOpen.value = false
-  if (returnFocus) emojiTriggerRef.value?.focus()
-}
+  function close(returnFocus: boolean) {
+    isOpen.value = false
+    if (returnFocus) triggerRef.value?.focus()
+  }
 
-function toggleEmojiPicker() {
-  if (isEmojiPickerOpen.value) closeEmojiPicker(false)
-  else void openEmojiPicker()
-}
+  function toggle() {
+    if (isOpen.value) close(false)
+    else void open()
+  }
 
-function onEmojiTriggerKeydown(event: KeyboardEvent) {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  event.preventDefault()
-  void openEmojiPicker(event.key === 'ArrowDown' ? 'first' : 'last')
-}
+  function onTriggerKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    void open(event.key === 'ArrowDown' ? 'first' : 'last')
+  }
 
-function onEmojiMenuKeydown(event: KeyboardEvent) {
-  const items = emojiItems()
-  const current = items.indexOf(event.target as HTMLElement)
+  function onMenuKeydown(event: KeyboardEvent) {
+    const all = items()
+    const current = all.indexOf(event.target as HTMLElement)
 
-  if (event.key === 'Escape') {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      close(true)
+
+      return
+    }
+
+    if (event.key === 'Tab') {
+      close(false)
+
+      return
+    }
+
+    // Picked on keydown, the key's default action cancelled: the item gives the focus back to the
+    // text, where the browser's own handling of the same Enter would add a line break.
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      ;(event.target as HTMLElement).click()
+
+      return
+    }
+
+    const next = {
+      ArrowRight: (current + 1) % all.length,
+      ArrowDown: (current + 1) % all.length,
+      ArrowLeft: (current - 1 + all.length) % all.length,
+      ArrowUp: (current - 1 + all.length) % all.length,
+      Home: 0,
+      End: all.length - 1,
+    }[event.key]
+    if (next === undefined) return
+
+    // Not up to the toolbar, whose own arrow keys would move away from the menu.
     event.preventDefault()
     event.stopPropagation()
-    closeEmojiPicker(true)
-
-    return
+    focusItem(next)
   }
 
-  if (event.key === 'Tab') {
-    closeEmojiPicker(false)
+  return { open, close, toggle, onTriggerKeydown, onMenuKeydown }
+}
 
-    return
-  }
+const emojiMenu = useToolbarMenu(isEmojiPickerOpen, emojiMenuRef, emojiTriggerRef, emojiPopoverShift)
+const colorMenu = useToolbarMenu(isColorMenuOpen, colorMenuRef, colorTriggerRef, colorPopoverShift)
 
-  const next = {
-    ArrowRight: (current + 1) % items.length,
-    ArrowDown: (current + 1) % items.length,
-    ArrowLeft: (current - 1 + items.length) % items.length,
-    ArrowUp: (current - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  }[event.key]
-  if (next === undefined) return
+// A function, like `editor.isActive()` in the template: the editor's state is not reactive, the
+// component renders again on each transaction.
+function currentTextColor(): PrTextColorName | null {
+  return textColorNamed(editor.value?.getAttributes('textStyle').color as string | undefined)
+}
 
-  // Not up to the toolbar, whose own arrow keys would move away from the menu.
-  event.preventDefault()
-  event.stopPropagation()
-  focusEmojiItem(next)
+function setTextColor(color: PrTextColorName) {
+  const entry = PR_TEXT_COLORS.find(item => item.name === color)
+  if (entry) editor.value?.chain().focus().setColor(entry.light).run()
+  isColorMenuOpen.value = false
 }
 
 function insertEmoji(name: string) {
@@ -1128,6 +1234,8 @@ defineExpose({ editor, insertImageFromFile })
 // risking active losing to hover when both apply at once).
 const toolbarButtonClass = 'pr-rich-text-editor__btn pr:inline-flex pr:h-9 pr:w-9 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border! pr:border-transparent! pr:bg-[transparent] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-40 pr:aria-disabled:cursor-progress'
 // `!` needed: see comment above `calloutVariantClass`, same base-class collision.
+const issueClass = 'pr:m-0 pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-warning)]'
+
 const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[color:var(--pr-color-primary-contrast)]!'
 </script>
 
@@ -1289,12 +1397,26 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
                 :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
           <Highlighter :size="16" aria-hidden="true" />
         </button>
-        <!-- The native color input is transparent over the icon: its focus ring is drawn on this label (rich-text-editor.css). -->
-        <label class="pr-rich-text-editor__color pr:relative pr:inline-flex pr:h-9 pr:w-9 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)]" :title="messages.richTextEditor.textColor">
-          <Palette :size="16" aria-hidden="true" />
-          <input type="color" data-toolbar-item class="pr:absolute pr:inset-0 pr:h-full pr:w-full pr:cursor-pointer pr:opacity-0" :aria-label="messages.richTextEditor.textColor" :disabled="!editor || disabled"
-                 :value="editor?.getAttributes('textStyle').color || '#000000'" @input="setTextColor">
-        </label>
+        <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
+        <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
+          <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                  :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
+                  aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
+                  @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
+            <Palette :size="16" aria-hidden="true" />
+          </button>
+          <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
+          <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
+               role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
+            <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
+                    class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
+                    @click="setTextColor(color.name)">
+              <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
+              <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
+              <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
         <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                 :title="messages.richTextEditor.removeTextColorShort" :aria-label="messages.richTextEditor.removeTextColor" @click="unsetTextColor">
           <Eraser :size="16" aria-hidden="true" />
@@ -1366,11 +1488,15 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
                 :title="messages.richTextEditor.table" :aria-label="messages.richTextEditor.table" @click="insertTable">
           <Table2 :size="16" aria-hidden="true" />
         </button>
+        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('table')"
+                :title="messages.richTextEditor.tableProperties" :aria-label="messages.richTextEditor.tableProperties" @click="openTablePanel">
+          <TableProperties :size="16" aria-hidden="true" />
+        </button>
         <div ref="emojiPickerRef" class="pr-rich-text-editor__emoji-picker pr:relative pr:inline-flex">
           <button :id="emojiTriggerId" ref="emojiTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                   :title="messages.richTextEditor.emoji" :aria-label="messages.richTextEditor.emoji"
                   aria-haspopup="menu" :aria-expanded="isEmojiPickerOpen" :aria-controls="isEmojiPickerOpen ? emojiMenuId : undefined"
-                  @click="toggleEmojiPicker" @keydown="onEmojiTriggerKeydown">
+                  @click="emojiMenu.toggle()" @keydown="emojiMenu.onTriggerKeydown">
             <Smile :size="16" aria-hidden="true" />
           </button>
           <!--
@@ -1386,7 +1512,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           -->
           <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the emoji items take focus, not the menu (WAI-ARIA menu pattern) -->
           <div v-if="isEmojiPickerOpen" :id="emojiMenuId" ref="emojiMenuRef" :style="emojiPopoverShift ? { left: `${-emojiPopoverShift}px` } : undefined" class="pr-rich-text-editor__emoji-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:grid-cols-[repeat(6,2rem)] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:shadow-[var(--pr-shadow-md)]"
-               role="menu" :aria-labelledby="emojiTriggerId" @keydown="onEmojiMenuKeydown">
+               role="menu" :aria-labelledby="emojiTriggerId" @keydown="emojiMenu.onMenuKeydown">
             <button v-for="item in emojiPickerEmojis" :key="item.name" type="button" tabindex="-1"
                     class="pr-rich-text-editor__emoji-item pr:inline-flex pr:h-8 pr:w-8 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:text-[length:1.125rem] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]" role="menuitem"
                     :aria-label="messages.richTextEditor.emojiName(item.name)" :title="messages.richTextEditor.emojiName(item.name)" @click="insertEmoji(item.name)">
@@ -1438,6 +1564,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
             type="text"
           />
           <PrCheckbox v-model="imageIsDecorative" :label="messages.richTextEditor.imageDecorative" />
+          <PrInput v-model="imageCaption" :label="messages.richTextEditor.imageCaption" :hint="messages.richTextEditor.imageCaptionHint" type="text" />
           <div class="pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-2)]" role="group" :aria-label="messages.richTextEditor.imageWidth">
             <span class="pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold" aria-hidden="true">{{ messages.richTextEditor.imageWidth }}</span>
             <PrButton
@@ -1456,6 +1583,43 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
               {{ imagePanel.mode === 'insert' ? messages.richTextEditor.imageInsert : messages.richTextEditor.imageSave }}
             </PrButton>
             <PrButton size="sm" variant="ghost" @click="closeImagePanel(true)">
+              {{ messages.richTextEditor.cancel }}
+            </PrButton>
+          </div>
+        </div>
+
+        <!-- Caption of the table holding the cursor, and the width of its current column. -->
+        <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- Escape cancels and Enter confirms from the fields inside -->
+        <div
+          v-if="isTablePanelOpen"
+          ref="tablePanelRef"
+          class="pr-rich-text-editor__table-panel pr:grid pr:gap-[var(--pr-space-3)] pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-4)]"
+          role="group"
+          :aria-labelledby="tablePanelTitleId"
+          @keydown="onTablePanelKeydown"
+        >
+          <p :id="tablePanelTitleId" class="pr:m-0 pr:font-semibold">
+            {{ messages.richTextEditor.tablePanelTitle }}
+          </p>
+          <PrInput v-model="tableCaption" :label="messages.richTextEditor.tableCaption" :hint="messages.richTextEditor.tableCaptionHint" type="text" />
+          <div class="pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-2)]" role="group" :aria-label="messages.richTextEditor.tableColumnWidth">
+            <span class="pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold" aria-hidden="true">{{ messages.richTextEditor.tableColumnWidth }}</span>
+            <PrButton
+              v-for="option in TABLE_COLUMN_WIDTHS"
+              :key="option.width"
+              size="sm"
+              :variant="tableColumnWidth === option.width ? 'primary' : 'secondary'"
+              :aria-pressed="tableColumnWidth === option.width"
+              @click="tableColumnWidth = option.width"
+            >
+              {{ option.label }}
+            </PrButton>
+          </div>
+          <div class="pr:flex pr:flex-wrap pr:gap-[var(--pr-space-2)]">
+            <PrButton size="sm" @click="confirmTablePanel">
+              {{ messages.richTextEditor.imageSave }}
+            </PrButton>
+            <PrButton size="sm" variant="ghost" @click="closeTablePanel(true)">
               {{ messages.richTextEditor.cancel }}
             </PrButton>
           </div>
@@ -1580,8 +1744,14 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
         {{ uploadError }}
       </p>
 
-      <p v-if="imagesMissingAlt > 0" class="pr-rich-text-editor__missing-alt pr:m-0 pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-warning)]">
-        {{ messages.richTextEditor.imagesMissingAlt(imagesMissingAlt) }}
+      <p v-if="issues.imagesMissingAlt > 0" class="pr-rich-text-editor__missing-alt pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.imagesMissingAlt(issues.imagesMissingAlt) }}
+      </p>
+      <p v-if="issues.skippedHeadings > 0" class="pr-rich-text-editor__skipped-headings pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.skippedHeadings(issues.skippedHeadings) }}
+      </p>
+      <p v-if="issues.tablesWithoutHeaders > 0" class="pr-rich-text-editor__tables-without-headers pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.tablesWithoutHeaders(issues.tablesWithoutHeaders) }}
       </p>
 
       <p v-if="editor" class="pr-rich-text-editor__count pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text-muted)]">

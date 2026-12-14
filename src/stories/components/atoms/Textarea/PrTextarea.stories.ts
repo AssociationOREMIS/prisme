@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import '../../../stories.css'
@@ -35,8 +36,38 @@ export const Default: Story = {
       const value = ref('')
       return { args, value }
     },
-    template: '<PrTextarea v-model="value" v-bind="args" />',
+    template: `
+      <div class="story-column">
+        <PrTextarea v-model="value" v-bind="args" />
+        <output data-testid="value">{{ value.split('\\n').join(' / ') }}</output>
+      </div>
+    `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const textarea = canvas.getByRole('textbox', { name: 'Commentaire' })
+    const value = canvas.getByTestId('value')
+
+    await expect(textarea).toHaveAccessibleDescription('Ajoutez les informations utiles au traitement.')
+    await expect(textarea).not.toHaveAttribute('aria-invalid')
+
+    await userEvent.tab()
+    await expect(textarea).toHaveFocus()
+
+    // Enter writes a new line, it does not submit anything.
+    await userEvent.keyboard('Élève accueilli le matin.{Enter}Prévoir un accompagnant.')
+    await waitFor(() => expect(value).toHaveTextContent('Élève accueilli le matin. / Prévoir un accompagnant.'))
+    await expect(textarea).toHaveValue('Élève accueilli le matin.\nPrévoir un accompagnant.')
+
+    // Cleared, the model follows.
+    await userEvent.clear(textarea)
+    await waitFor(() => expect(value.textContent).toBe(''))
+
+    // A click on the label focuses the field.
+    await userEvent.click(document.body)
+    await userEvent.click(canvas.getByText('Commentaire'))
+    await expect(textarea).toHaveFocus()
+  },
 }
 
 export const States: Story = {
@@ -50,6 +81,21 @@ export const States: Story = {
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const withError = canvas.getByRole('textbox', { name: 'Erreur' })
+    await expect(withError).toHaveAttribute('aria-invalid', 'true')
+    await expect(withError).toHaveAccessibleDescription('Le commentaire doit contenir au moins 20 caracteres.')
+
+    // The disabled field is skipped by Tab.
+    await userEvent.tab()
+    await expect(canvas.getByRole('textbox', { name: 'Commentaire' })).toHaveFocus()
+    await userEvent.tab()
+    await expect(withError).toHaveFocus()
+    await userEvent.tab()
+    await expect(canvas.getByRole('textbox', { name: 'Desactive' })).not.toHaveFocus()
+    await expect(canvas.getByRole('textbox', { name: 'Desactive' })).toBeDisabled()
+  },
 }
 
 export const Playground: Story = {

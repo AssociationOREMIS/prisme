@@ -2,8 +2,9 @@
 //
 // Needs a real DOM (attachShadow, document.body) that the rest of Prisme's
 // unit tests (plain `environment: 'node'`) don't require.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { PrPopover } from '../components/molecules/Popover'
 import { mountPrismeIsolated } from './mountPrismeIsolated'
 
 describe('mountPrismeIsolated', () => {
@@ -140,5 +141,25 @@ describe('mountPrismeIsolated @property rules', () => {
     expect(copies).toHaveLength(1)
     expect(copies[0].textContent).toContain('@property --tw-border-style')
     expect(copies[0].textContent).not.toContain('.pr-card')
+  })
+
+  it('teleports the floating parts inside the shadow root, where Prisme\'s styles reach them', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+
+    const WithPopover = defineComponent({
+      setup: () => () => h(PrPopover, { defaultOpen: true }, {
+        trigger: () => h('button', { type: 'button' }, 'Ouvrir'),
+        default: () => h('p', { class: 'popover-text' }, 'Contenu du popover'),
+      }),
+    })
+
+    // jsdom has no ResizeObserver, which the popover's positioning uses.
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    const { shadowRoot, portalTarget } = mountPrismeIsolated(WithPopover, target)
+
+    expect(portalTarget.parentNode).toBe(shadowRoot)
+    await vi.waitFor(() => expect(portalTarget.querySelector('.popover-text')?.textContent).toBe('Contenu du popover'))
+    expect(document.body.querySelector('.popover-text')).toBeNull()
   })
 })

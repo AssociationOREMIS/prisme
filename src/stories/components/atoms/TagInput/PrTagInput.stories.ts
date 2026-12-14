@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrTagInput } from '../../../../components/atoms/TagInput'
 import '../../../stories.css'
@@ -27,8 +28,102 @@ export const Default: Story = {
       const tags = ref(['vue', 'laravel'])
       return { args, tags }
     },
-    template: '<div class="story-column"><PrTagInput v-model="tags" v-bind="args" /></div>',
+    template: `
+      <div class="story-column">
+        <PrTagInput v-model="tags" v-bind="args" />
+        <output data-testid="value">{{ tags.join(',') }}</output>
+      </div>
+    `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole('textbox', { name: 'Mots-clés' })
+    const value = canvas.getByTestId('value')
+    // The component's live region, the story's <output> being a status too.
+    const status = within(canvasElement.querySelector<HTMLElement>('.pr-tag-input')!).getByRole('status')
+
+    await expect(input).toHaveAccessibleDescription('Appuyez sur Entrée ou virgule pour valider')
+
+    // Each tag's remove button comes first in the tab order, then the field.
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Supprimer vue' })).toHaveFocus()
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Supprimer laravel' })).toHaveFocus()
+    await userEvent.tab()
+    await expect(input).toHaveFocus()
+
+    // Enter and comma both add the draft as a tag, and empty the field.
+    await userEvent.type(input, 'nuxt{Enter}')
+    await waitFor(() => expect(value).toHaveTextContent('vue,laravel,nuxt'))
+    await expect(input).toHaveValue('')
+    await waitFor(() => expect(status).toHaveTextContent('nuxt ajouté'))
+    await userEvent.type(input, ' php ,')
+    await waitFor(() => expect(value).toHaveTextContent('vue,laravel,nuxt,php'))
+    await expect(input).toHaveValue('')
+
+    // A tag already there, whatever its case, is not added twice.
+    await userEvent.type(input, 'VUE{Enter}')
+    await expect(value).toHaveTextContent('vue,laravel,nuxt,php')
+
+    // Backspace in an empty field removes the last tag, not while a draft is typed.
+    await userEvent.type(input, 'a{Backspace}')
+    await expect(value).toHaveTextContent('vue,laravel,nuxt,php')
+    await userEvent.keyboard('{Backspace}')
+    await waitFor(() => expect(value).toHaveTextContent('vue,laravel,nuxt'))
+    await waitFor(() => expect(status).toHaveTextContent('php supprimé'))
+
+    // Leaving the field with a draft keeps it as a tag.
+    await userEvent.type(input, 'vite')
+    await userEvent.tab()
+    await waitFor(() => expect(value).toHaveTextContent('vue,laravel,nuxt,vite'))
+
+    // With the mouse: the removed tag's focus goes to the next tag's button, not to <body>.
+    await userEvent.click(canvas.getByRole('button', { name: 'Supprimer laravel' }))
+    await waitFor(() => expect(value).toHaveTextContent('vue,nuxt,vite'))
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Supprimer nuxt' })).toHaveFocus())
+    // The last one gives it to the previous button.
+    await userEvent.click(canvas.getByRole('button', { name: 'Supprimer vite' }))
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Supprimer nuxt' })).toHaveFocus())
+
+    // A click anywhere in the box focuses the field.
+    await userEvent.click(canvasElement.querySelector('.pr-tag-input__field')!)
+    await expect(input).toHaveFocus()
+  },
+}
+
+// In a plain form, without v-model: the tags are sent as hidden inputs, up to a limit.
+export const InAFormWithLimit: Story = {
+  render: () => ({
+    components: { PrTagInput },
+    template: `
+      <form class="story-column" @submit.prevent>
+        <PrTagInput label="Compétences" name="skills[]" :default-value="['écoute']" :max-tags="3" hint="Trois au plus." />
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const form = canvasElement.querySelector('form')!
+    const input = canvas.getByRole('textbox', { name: 'Compétences' })
+
+    await expect(new FormData(form).getAll('skills[]')).toEqual(['écoute'])
+    await userEvent.click(input)
+    await userEvent.type(input, 'animation{Enter}médiation{Enter}')
+    await waitFor(() => expect(new FormData(form).getAll('skills[]')).toEqual(['écoute', 'animation', 'médiation']))
+
+    // At the limit the field stays focusable but read only, and its description says why.
+    await expect(input).toHaveAttribute('readonly')
+    await expect(input).toHaveFocus()
+    await expect(input).toHaveAccessibleDescription('Trois au plus. 3 maximum atteint')
+    await userEvent.type(input, 'secourisme{Enter}')
+    await expect(new FormData(form).getAll('skills[]')).toEqual(['écoute', 'animation', 'médiation'])
+
+    // Removing one frees the field again.
+    await userEvent.keyboard('{Backspace}')
+    await waitFor(() => expect(input).not.toHaveAttribute('readonly'))
+    await expect(new FormData(form).getAll('skills[]')).toEqual(['écoute', 'animation'])
+    await expect(input).toHaveAccessibleDescription('Trois au plus.')
+  },
 }
 
 export const EmailList: Story = {

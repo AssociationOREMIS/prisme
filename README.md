@@ -115,7 +115,7 @@ const save = () => handleSubmit(() => axios.post('/benevoles', { name: fields.na
 
 Quand `handleSubmit` refuse l'envoi (regles ou 422), le focus va au premier champ en erreur : au clavier ou avec un lecteur d'ecran, on arrive directement sur ce qu'il faut corriger. Le champ est cherche dans le formulaire qui a le focus ; avec plusieurs formulaires ou un envoi declenche ailleurs, passez-le : `usePrForm(schema, { form: formRef })`. `focusOnError: false` desactive ce comportement.
 
-`PrErrorSummary` liste les erreurs au-dessus du formulaire, annoncees des leur apparition (`role="alert"`) : « Email : Adresse email invalide » grace au `label` de chaque champ. En Blade, il prend aussi des messages simples : `<pr-error-summary :errors='@json($errors->all())'></pr-error-summary>`.
+`PrErrorSummary` liste les erreurs au-dessus du formulaire, annoncees des leur apparition (`role="alert"`) : « Email : Adresse email invalide » grace au `label` de chaque champ. En Blade, il prend des messages simples (`<pr-error-summary :errors='@json($errors->all())'></pr-error-summary>`) ou, mieux, le sac d'erreurs de Laravel : `:errors='@json($errors->toArray())'`. Chaque message qui connait son champ devient alors un lien qui place le focus dans le champ (trouve par son `id`, puis par son `name`, `documents.0` comme `documents[]`), sur le modele de GOV.UK. `focus-on-show` place le focus sur le resume a son apparition, pour qu'un lecteur d'ecran le lise et que le clavier enchaine sur ses liens ; sans lui, `usePrForm` place le focus dans le premier champ en erreur.
 
 ### Toasts depuis le code (`usePrToast`)
 
@@ -167,7 +167,7 @@ async function uploadImage(file: File, onProgress?: (percent: number) => void) {
 Ses dependances tiptap (`@tiptap/*`, `lowlight`, `tiptap-extension-resize-image`) sont des `peerDependencies` optionnelles : installez-les explicitement dans l'application consommatrice (memes versions que celles listees dans `package.json#peerDependencies` de Prisme) :
 
 ```bash
-npm install @tiptap/vue-3@3.31.3 @tiptap/starter-kit@3.31.3 @tiptap/extension-link@3.31.3 # ... voir peerDependencies
+npm install @tiptap/vue-3@3.35.2 @tiptap/starter-kit@3.35.2 @tiptap/extension-link@3.35.2 # ... voir peerDependencies
 ```
 
 Le node tiptap `Callout` utilise par l'editeur est aussi exporte separement, pour une app qui monterait son propre editeur tiptap sans passer par `PrRichTextEditor` :
@@ -237,20 +237,20 @@ const slashItems: PrRichTextEditorSlashItem[] = [{
 <PrRichTextEditor v-model="content" variant="blocks" :extensions="[Banner]" :slash-items="slashItems" />
 ```
 
-`@oremis/prisme/editor` exporte aussi les outils de la variante : `filterSlashItems`, `keepSlashMenuOpen`, `moveBlock`, `duplicateBlock`, `deleteBlock`, `topBlockPos`, `htmlToSource`, et les extensions `SlashCommand` et `BlockKeys`. Les textes (titres et mots-cles des blocs, menu, onglets) passent par `messages.richTextEditor` (`slashBlock`, `blockMenu`, `viewWrite`...). La variante utilise en plus deux paquets tiptap, eux aussi en `peerDependencies` optionnelles : `@tiptap/pm` et `@tiptap/extension-bubble-menu` (3.31.3).
+`@oremis/prisme/editor` exporte aussi les outils de la variante : `filterSlashItems`, `keepSlashMenuOpen`, `moveBlock`, `duplicateBlock`, `deleteBlock`, `topBlockPos`, `htmlToSource`, et les extensions `SlashCommand` et `BlockKeys`. Les textes (titres et mots-cles des blocs, menu, onglets) passent par `messages.richTextEditor` (`slashBlock`, `blockMenu`, `viewWrite`...). La variante utilise en plus deux paquets tiptap, eux aussi en `peerDependencies` optionnelles : `@tiptap/pm` et `@tiptap/extension-bubble-menu` (3.35.2).
 
 #### Accessibilite de l'editeur et du contenu produit
 
-- **Barre d'outils** : un seul arret de tabulation (motif "toolbar" de l'APG), fleches gauche/droite, Debut et Fin entre les boutons, Tab revient au dernier bouton utilise. Les boutons bascule (gras, italique, listes, encadres...) portent `aria-pressed`. Le bouton emoji ouvre un menu (fleches, Debut/Fin, Echap rend le focus au bouton), avec des noms d'emoji en francais (`messages.richTextEditor.emojiName`).
-- **Images** : apres l'envoi, un panneau sous la barre d'outils demande le texte alternatif, ou la case "Image decorative" (`alt=""`). Aucune image n'est inseree sans `alt`. Le bouton "Texte alternatif et taille de l'image" (actif quand une image est selectionnee) modifie l'`alt` et la largeur (petite 240 px, moyenne 480 px, pleine largeur) : c'est l'alternative au clavier des poignees de redimensionnement, qui restent a la souris. Une image sans `alt` (contenu plus ancien) est signalee sous l'editeur. `insertImageFromFile(file)` ouvre ce panneau ; `insertImageFromFile(file, alt)` insere directement avec cet `alt`.
+- **Barre d'outils** : un seul arret de tabulation (motif "toolbar" de l'APG), fleches gauche/droite, Debut et Fin entre les boutons, Tab revient au dernier bouton utilise. Les boutons bascule (gras, italique, listes, encadres...) portent `aria-pressed`. Les boutons emoji et couleur ouvrent un menu (fleches, Debut/Fin, Entree choisit, Echap rend le focus au bouton), avec des noms d'emoji en francais (`messages.richTextEditor.emojiName`).
+- **Images** : apres l'envoi, un panneau sous la barre d'outils demande le texte alternatif, ou la case "Image decorative" (`alt=""`). Aucune image n'est inseree sans `alt`. Le bouton "Texte alternatif et taille de l'image" (actif quand une image est selectionnee) modifie l'`alt`, la legende facultative (`<figure>` et `<figcaption>`, affichee sous l'image) et la largeur (petite 240 px, moyenne 480 px, pleine largeur) : c'est l'alternative au clavier des poignees de redimensionnement, qui restent a la souris. Sous l'editeur, des avertissements signalent a l'auteur ce qu'il doit corriger : une image sans `alt` (contenu plus ancien), un titre qui saute un niveau (un « Sous-titre » sans « Titre » au-dessus, le texte commencant au niveau 2 sous le `h1` de la page) et un tableau sans ligne d'en-tete. `contentIssues(doc)` les compte pour une app qui monte son propre editeur. `insertImageFromFile(file)` ouvre ce panneau ; `insertImageFromFile(file, alt)` insere directement avec cet `alt`.
 - **Videos YouTube** : le titre de l'iframe est demande a l'insertion ("Video YouTube" par defaut).
-- **Tableaux** : les cellules d'en-tete ont `scope="col"` (ligne d'en-tete) ou `scope="row"` (colonne d'en-tete). Pas encore de legende (`caption`).
+- **Tableaux** : les cellules d'en-tete ont `scope="col"` (ligne d'en-tete) ou `scope="row"` (colonne d'en-tete). Le bouton "Legende et colonnes du tableau" (actif dans un tableau) ouvre un panneau : la legende (`<caption>`, RGAA 5.4), affichee au-dessus du tableau et lue en premier, et la largeur de la colonne courante (etroite 100 px, moyenne 200 px, large 320 px, automatique), l'alternative au clavier du glisser des bordures.
 - **Listes a cocher** : chaque case a un `aria-label` (le texte de la tache), dans l'editeur et dans le HTML enregistre, et une cible de 24 px.
 - **Encadres** : le HTML contient le sens de l'encadre en texte ("Attention :"), masque visuellement par la classe `pr-editor-sr-only` d'`editor-content.css`. Une page qui affiche ce HTML sans `editor-content.css` montre ce prefixe en clair.
 - **Liens** : soulignes dans `.pr-editor-content`.
-- **Couleur du texte** : le selecteur est libre, l'auteur peut donc choisir une couleur peu contrastee (jaune pale, ou noir illisible en theme sombre). A eviter, ou a reserver a des mots deja mis en valeur autrement.
+- **Couleur du texte** : une palette fermee de six couleurs (rouge, orange, vert, bleu, violet, gris) dans un menu (`menuitemradio`, la couleur en cours est cochee), au lieu d'un selecteur libre. Chacune est lisible (4,5:1) sur les fonds clairs, et `editor-content.css` l'affiche dans une teinte plus claire en theme sombre. tiptap l'enregistre en `rgb(...)` (`style="color: rgb(185, 28, 28)"`) : le nettoyeur HTML doit garder la propriete `color`. `PR_TEXT_COLORS` (`@oremis/prisme/editor`) donne la palette. La couleur ne doit pas porter seule une information (RGAA 3.1).
 
-Les noeuds tiptap accessibles (`AccessibleImage`, `AccessibleYoutube`, `AccessibleTaskItem`, `ScopedTableHeader`) sont exportes par `@oremis/prisme/editor` (et `@oremis/prisme/tiptap/<nom>`), pour une app qui monte son propre editeur. Un nettoyeur HTML cote serveur (HTMLPurifier...) doit garder `alt`, `title` (iframe), `scope`, `aria-label` (cases), `class` et `data-callout-prefix`/`data-callout-content`, sinon ces informations sont perdues a l'affichage.
+Les noeuds tiptap accessibles (`AccessibleImage`, `AccessibleYoutube`, `AccessibleTaskItem`, `AccessibleTable`, `ScopedTableHeader`) sont exportes par `@oremis/prisme/editor` (et `@oremis/prisme/tiptap/<nom>`), pour une app qui monte son propre editeur. Un nettoyeur HTML cote serveur (HTMLPurifier...) doit garder `alt`, `title` (iframe), `scope`, les elements `caption`, `figure` et `figcaption`, `aria-label` (cases), `class` et `data-callout-prefix`/`data-callout-content`, sinon ces informations sont perdues a l'affichage.
 
 ### Boutons d'action (`action`)
 
@@ -287,6 +287,26 @@ Actions disponibles (`prButtonActions`) : `view`, `edit`, `delete`, `remove`, `r
 - `PrPageHeader` : lien retour, `h1`, description, actions a droite (dessous quand la place manque).
 - `PrCard` : `title`, `description` (props ou slots) et slot `actions` ; `heading-level` (2 par defaut). Sans `padded`, l'en-tete garde sa marge et un trait le separe du contenu.
 - `PrDescriptionList` : paires libelle / valeur d'une fiche, sur deux colonnes, une seule quand la liste est etroite (requete de conteneur). Une valeur vide affiche « Non renseigné » (`empty-text`).
+
+### Un bouton a cote d'un champ (slot `append`)
+
+`PrInput`, `PrSelect` et `PrCombobox` posent le contenu du slot `append` sur la ligne du controle : un bouton qui envoie le champ s'aligne sur la boite de saisie, meme quand une aide ou une erreur s'affiche dessous. Dans une rangee `flex items-end`, le bouton s'alignerait sur le bas du texte d'aide.
+
+```html
+<pr-input name="name" label="Nom de l'annexe" hint="Pour un seul document.">
+    <template #append><pr-button type="submit">Ajouter</pr-button></template>
+</pr-input>
+```
+
+Sans le slot, le champ est dispose comme avant. Un `PrCombobox` a valeur unique a la meme hauteur qu'un `PrInput` ou un `PrSelect` voisin.
+
+### Plusieurs reponses a une question (`PrCheckboxGroup`)
+
+`PrCheckboxGroup` pose des cases a cocher dans un `fieldset` dont la `legend` est la question (RGAA 11.5) : un lecteur d'ecran la lit avec chaque case. `v-model` recoit les valeurs cochees dans l'ordre des options. En Blade, `name="missions[]"` envoie les valeurs cochees en tableau a Laravel, et `default-value` donne celles cochees au depart.
+
+```html
+<pr-checkbox-group name="missions[]" label="Missions qui vous interessent" :options='@json($missions)' :default-value='@json(old('missions', []))' required></pr-checkbox-group>
+```
 
 ### Recherche cote serveur (`PrCombobox`)
 
@@ -378,7 +398,7 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 
 **Props ajoutees pour l'accessibilite**
 
-- `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
+- `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). `filter-label` affiche un libelle visible au-dessus du champ de recherche (RGAA 11.2) ; sans lui, le champ n'est nomme que par son placeholder, qui disparait des qu'on tape. Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
 - `PrTable` : `caption-hidden`, `aria-label`.
 - `PrTabs`, `PrStepper`, `PrScrollArea` : `aria-label`. `PrAccordion`, `PrPopover` : `heading-level`. `PrTypography` : `as` (le style d'un `h2` sur un `h3`, par exemple).
 - `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7).
@@ -452,7 +472,7 @@ Nouveaux tokens, dans tous les themes : `--pr-radius-xl` (1rem, grands blocs), `
   ```
 - `PrNavbarMenu` : le menu d'un telephone, utilisable seul. Un bouton ouvre un panneau lateral (`PrSheet`) ; les `PrNavigationMenu` qu'il contient passent en colonne ; suivre un lien le ferme. `v-model:open` facultatif.
 - `PrNavigationMenu variant="subtle"` : liens texte ; le lien actif est en couleur principale et souligne, pas seulement colore. `orientation="vertical"` : un lien par ligne, toute la largeur, cibles de 44 px.
-- `PrFooter` : marque, texte, reseaux sociaux, une a quatre colonnes de liens (chacune une `nav` nommee par son titre), puis une ligne avec le copyright de l'association et les liens legaux (`legal-links`). `width="wide"` ou `narrow` centre le contenu sur les sections (le fond reste pleine largeur) ; `flush` enleve la marge du haut, quand il suit une section pleine largeur. Les icones des reseaux (`PrIconDiscord`, `PrIconInstagram`, `PrIconFacebook`, `PrIconLinkedin`, `PrIconYoutube`, `PrIconX`, `PrIconTiktok`) s'utilisent comme les icones Lucide.
+- `PrFooter` : marque, texte, reseaux sociaux, une a quatre colonnes de liens (chacune une `nav` nommee par son titre), puis une ligne avec le copyright de l'association et les liens legaux (`legal-links`). `accessibility` y ajoute en premier la mention obligatoire de l'etat de conformite, « Accessibilite : partiellement conforme » (`status` : `none`, `partial` ou `full`), liee a la declaration d'accessibilite (`href` ou `to`). `width="wide"` ou `narrow` centre le contenu sur les sections (le fond reste pleine largeur) ; `flush` enleve la marge du haut, quand il suit une section pleine largeur. Les icones des reseaux (`PrIconDiscord`, `PrIconInstagram`, `PrIconFacebook`, `PrIconLinkedin`, `PrIconYoutube`, `PrIconX`, `PrIconTiktok`) s'utilisent comme les icones Lucide.
 
 ### Mise en page
 
@@ -894,7 +914,7 @@ if (host) {
 }
 ```
 
-`mountPrismeIsolated()` renvoie `{ app, shadowRoot, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.).
+`mountPrismeIsolated()` renvoie `{ app, shadowRoot, portalTarget, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.). Les parties flottantes des composants (menus de `PrSelect` et `PrDropdownMenu`, `PrDialog`, `PrPopover`, `PrTooltip`...) sont teleportees dans `portalTarget`, a l'interieur du shadow root, et gardent donc les styles de Prisme. Elles le sont par le `teleportTo` du `ConfigProvider` de reka-ui, qui enveloppe le composant.
 
 #### Theme
 

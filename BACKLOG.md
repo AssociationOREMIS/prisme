@@ -67,7 +67,7 @@ Vérifié visuellement (Playwright) + type-check + 201 tests (198 + 3 nouvelles 
 
 ## Couverture de tests d'interaction
 
-Le pattern `play` function (Storybook + `storybook/test`) a été introduit sur `PrDialog`, `PrSheet`, `PrTabs`, `PrCarousel` et `PrRichTextEditor` (`Interaction` story, 2026-09-12 : frappe réelle dans le contenteditable + clic toolbar, exécutée en navigateur réel via Playwright) — jusqu'ici aucune story n'en avait, la suite ne faisait que vérifier l'absence d'erreur au rendu. Reste à étendre le même pattern aux autres composants interactifs qui n'en ont pas encore (`PrAccordion`, `PrCombobox`, `PrSelect`, `PrPopover`, `PrDropdownMenu`, `PrToggleGroup`, `PrCommand`, etc.), au fil de l'eau plutôt qu'en un seul lot.
+Le pattern `play` function (Storybook + `storybook/test`) a été introduit sur `PrDialog`, `PrSheet`, `PrTabs`, `PrCarousel` et `PrRichTextEditor` (`Interaction` story, 2026-09-12 : frappe réelle dans le contenteditable + clic toolbar, exécutée en navigateur réel via Playwright). Jusqu'ici aucune story n'en avait, la suite ne faisait que vérifier l'absence d'erreur au rendu. **Fait le 2026-12-14** : tous les composants interactifs ont maintenant une story avec `play` (les derniers : `PrTooltip`, `PrHoverCard`, `PrDatePicker`, `PrCommand`, `PrThemeToggle`, `PrSlider`, `PrNumberInput`, `PrTagInput`, `PrTextarea`, `PrToggle`, `PrRadioGroup`, `PrStepper`, `PrFileUpload`). Ils ont trouvé trois bogues, corrigés : `PrSlider` désactivé sans `aria-disabled`, l'état « Étape 2 sur 4 » de `PrStepper` masqué à tous, et le style des étapes à venir jamais appliqué. Les composants sans interaction (`PrBadge`, `PrAlert`, `PrSkeleton`...) n'en ont pas besoin. `PrNumberInput` gère depuis le clavier comme un « spinbutton » (flèches, Page haut/bas, Début/Fin).
 
 ## Retours d'intégration OREMIS Chat (2026-09-30, version 0.13.0)
 
@@ -76,27 +76,24 @@ Voir `CHANGELOG.md` § 0.13.0 pour le détail. En bref :
 - Tokens déclarés aussi sur `:host` et option `theme` de `mountPrismeIsolated()` (story `Composables/mountPrismeIsolated`).
 - README : Roboto auto-hébergée (`@fontsource/roboto`) au lieu de Google Fonts (RGPD).
 
-Reste ouvert :
-- Les composants à portail (`PrDialog`, `PrPopover`, `PrTooltip`, `PrSelect`, `PrDropdownMenu`...) téléportent leur contenu dans `document.body`, donc hors du shadow root de `mountPrismeIsolated()` : ce contenu n'a alors pas les styles de Prisme. Non vérifié en conditions réelles ; à traiter si une app en a besoin (cible de portail configurable, par ex. via le `to` de `Teleport`/`ConfigProvider` de reka-ui).
-- Fournir les polices avec Prisme (par ex. `@oremis/prisme/fonts.css` basé sur `@fontsource/roboto`) plutôt que de laisser chaque app les installer : non fait, à décider.
-- Après publication : retirer les contournements côté data (`replaceAll(':root', ':root,:host')`, `dataset.prTheme = 'light'`), chat (`data-pr-theme="light"` dans `ChatLauncher.vue`, imports par chemin) et ca (imports par chemin, optionnel).
+Fait le 2026-12-14 :
+- Portails dans `mountPrismeIsolated()` : un `ConfigProvider` de reka-ui enveloppe le composant et téléporte les parties flottantes (`PrDialog`, `PrPopover`, `PrTooltip`, `PrSelect`, `PrDropdownMenu`...) dans un conteneur du shadow root (`portalTarget`), où les styles de Prisme s'appliquent. Test unitaire avec un `PrPopover` ouvert.
+- Polices : déjà fournies par `@oremis/prisme/fonts.css` (Nunito Sans et Poppins auto-hébergées, `@fontsource`).
+
+Reste ouvert (dans les apps, après publication) : retirer les contournements côté data (`replaceAll(':root', ':root,:host')`, `dataset.prTheme = 'light'`), chat (`data-pr-theme="light"` dans `ChatLauncher.vue`, imports par chemin) et ca (imports par chemin, optionnel).
 
 ## Accessibilité : reste de l'audit de la 1.0.0-rc.7 (2026-10-27)
 
-Corrigé dans la version qui suit la rc.7 (voir `CHANGELOG.md`). Reste ouvert, volontairement :
+Tout est fait le 2026-12-14 (voir `CHANGELOG.md`, « Non publie ») :
 
-- **`PrRichTextEditor`, légende des tableaux (RGAA 5.4)** : le nœud `table` de tiptap n'accepte que des lignes (`tableRow+`) et prosemirror-tables suppose que tous ses enfants sont des lignes. Une `caption` demande un nœud dédié et de revérifier toutes les commandes de tableau.
-- **`PrRichTextEditor`, redimensionnement des colonnes de tableau à la souris seulement** (WCAG 2.1.1, 2.5.7) : proposer des largeurs au clavier, ou retirer `resizable`. Les images ont désormais des largeurs prédéfinies.
-- **`PrRichTextEditor`, couleur du texte libre** (EN 301 549 11.8.2) : remplacer `<input type="color">` par une palette fermée de couleurs contrastées en clair et en sombre.
-- **`PrRichTextEditor`, légende d'image** (RGAA 1.9, `figure`/`figcaption`) et **vérificateur plus complet** (EN 11.8.4 : niveaux de titre sautés, tableau sans en-tête ; seules les images sans `alt` sont signalées).
-- **`@tiptap/pm` en `peerDependencies`** : à ajouter si un nœud Prisme a besoin d'un plugin ProseMirror.
-- **`PrSiteFooter`** (proposé par l'audit) : un composant de pied de page avec les liens attendus (Accessibilité, Plan du site, Mentions légales, Contact) et l'état de conformité en prop. Pour l'instant, le slot `footer` de `PrAppShell`, stylé, et un exemple dans le README.
-- **Sidebar en rail** : les libellés ne s'affichent qu'en `title` (infobulle du navigateur, pas au clavier). Une infobulle `PrTooltip` au focus serait mieux (RGAA 10.4, réserve).
-- **`PrNavbarUserMenu`** : l'en-tête (nom, email, rôles) est un `div` dans le `role="menu"` ; il décrit maintenant le menu (`aria-describedby`), mais sa place dans le menu reste à valider avec un validateur ARIA strict (RGAA 8.2).
-- **`PrErrorSummary`** : liens d'ancre vers les champs en erreur (modèle GOV.UK), et option pour le focaliser à l'apparition.
-- **Filtre de `PrDataTable`** : étiqueté par son placeholder (`aria-label`), sans étiquette visible persistante (RGAA 11.2, à trancher).
-- **`PrCheckboxGroup`** : pas de composant groupe de cases à cocher ; l'app pose `fieldset`/`legend` (RGAA 11.5).
-
+- **`PrRichTextEditor`** : légende des tableaux (`<caption>`, attribut texte du nœud `AccessibleTable` plutôt qu'un nœud enfant, pour que prosemirror-tables ne voie toujours que des lignes) et largeur des colonnes au clavier, dans un panneau « Légende et colonnes du tableau » ; palette fermée de six couleurs contrastées en clair et en sombre à la place de `<input type="color">` ; légende d'image (`<figure>`/`<figcaption>`) ; vérificateur étendu aux titres qui sautent un niveau et aux tableaux sans en-tête.
+- **`@tiptap/pm`** : déjà en `peerDependencies` (optionnelle).
+- **`PrSiteFooter`** : pas de composant en plus, `PrFooter` porte les liens légaux et gagne `accessibility` (« Accessibilité : partiellement conforme », lié à la déclaration).
+- **Sidebar en rail** : `PrTooltip` au survol et au focus clavier à la place du `title`.
+- **`PrNavbarUserMenu`** : axe vérifie l'ARIA du menu ouvert (enfants requis, rôles et attributs permis) dans la story `Default`, sans erreur : l'en-tête décrit le menu sans en être un élément.
+- **`PrErrorSummary`** : liens vers les champs en erreur (par id, puis par `name`), accepte le sac d'erreurs de Laravel, `focus-on-show`.
+- **Filtre de `PrDataTable`** : `filter-label` donne une étiquette visible.
+- **`PrCheckboxGroup`** : nouveau composant (`fieldset`/`legend`, `name` pour `roles[]`).
 
 ## HTML lisible sans JavaScript en Blade (`PrCrawlable`, 2026-12-09)
 
@@ -106,3 +103,12 @@ Corrigé dans la version qui suit la rc.7 (voir `CHANGELOG.md`). Reste ouvert, v
 - **La copie peut diverger du composant** (un lien ajouté au menu mais pas à la copie) : rien ne le vérifie. Un test côté site (le HTML d'une page contient un `h1` et les liens du menu) est la seule garde.
 - **Sans JavaScript, les balises `pr-*` montrent leur texte brut** : le libellé d'un `pr-button` apparaît aussi à côté du lien de sa copie. Les cacher (`pr-button:not(:defined)` dans un style `<noscript>`) supposerait que chaque bouton à lien a sa copie : non retenu.
 - **Pas d'avertissement pour une copie sans `v-pre`** : Vue compile la copie avec la page, un `{{ }}` saisi y serait évalué au rendu s'il était rendu (il ne l'est jamais, mais une erreur de syntaxe dans l'expression casse la compilation de toute la page). `delimiters` reste le filet de sécurité.
+
+## Formulaires : champs de hauteurs inégales sur une même ligne (2026-12-14)
+
+Corrigé le même jour : `PrCombobox` sans tag garde la hauteur d'un `PrInput` (padding et retour à la ligne seulement avec des tags), et `PrInput`, `PrSelect` et `PrCombobox` ont un slot `append` qui pose un bouton sur la ligne du contrôle (story `SameHeightInARow`). Reste, après publication : retirer le contournement de data (`resources/css/app.css`, commit `5b54503`) et passer le formulaire des pièces jointes de ca au slot `append`.
+
+Le constat d'origine :
+
+- **`PrCombobox` à valeur unique plus haut qu'un `PrSelect` ou un `PrInput` voisin.** `.pr-combobox__anchor` a son propre padding vertical (`py-[var(--pr-space-1)]`, `min-h-[2.375rem]`) en plus de celui de l'input, et `flex-wrap` : dans une colonne étroite, la flèche passe sous l'input. Une rangée de filtres (data, listes des établissements, villes, départements, régions) n'est donc pas alignée. Contournement dans data, `resources/css/app.css` (commit `5b54503` du 2026-12-13) : sans tag, l'ancre passe en `flex-wrap: nowrap` et `padding-block: 0`, et l'input en `width: 0`. À corriger dans `PrCombobox.vue` (padding et retour à la ligne seulement en mode multiple, quand il y a des tags), puis retirer le contournement de data.
+- **Un bouton à côté d'un champ qui a un `hint` ou une erreur n'est pas aligné sur le champ.** Le texte sous le champ agrandit le composant : avec `items-end`, le bouton s'aligne sur le bas du texte d'aide, pas sur celui de la boîte de saisie (ca, formulaire des pièces jointes d'une réunion). Avec `items-start`, il s'aligne sur le libellé. Pistes : un slot `append` (ou `actions`) sur `PrInput`, `PrSelect` et `PrCombobox`, rendu sur la ligne du contrôle, ou une rangée de champs documentée qui aligne les boutons sur les contrôles (grille dont le libellé, le contrôle et l'aide sont trois lignes). En attendant, l'app sort le texte d'aide de la rangée.

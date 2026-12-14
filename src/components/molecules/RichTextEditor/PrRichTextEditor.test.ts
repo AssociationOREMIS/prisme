@@ -525,4 +525,19 @@ describe('prRichTextEditor', () => {
     expect(hidden.exists()).toBe(true)
     expect(hidden.element.value).toBe('<p>Contenu</p>')
   })
+
+  it('warns the author of skipped heading levels and tables without header cells, until they are fixed', async () => {
+    const wrapper = mount(PrRichTextEditor, {
+      props: { modelValue: '<h3>Sous-titre</h3><table><tbody><tr><td>A</td></tr></tbody></table>', label: 'Contenu' },
+    })
+    const editor = await waitForEditor(wrapper)
+    await flushPromises()
+    expect(wrapper.find('.pr-rich-text-editor__skipped-headings').text()).toContain('1 titre saute un niveau')
+    expect(wrapper.find('.pr-rich-text-editor__tables-without-headers').text()).toContain('1 tableau n\'a pas de ligne d\'en-tête')
+
+    editor.commands.setContent('<h2>Titre</h2><h3>Sous-titre</h3><table><tbody><tr><th>A</th></tr></tbody></table>')
+    await flushPromises()
+    expect(wrapper.find('.pr-rich-text-editor__skipped-headings').exists()).toBe(false)
+    expect(wrapper.find('.pr-rich-text-editor__tables-without-headers').exists()).toBe(false)
+  })
 })

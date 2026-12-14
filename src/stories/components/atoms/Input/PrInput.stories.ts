@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Search } from '@lucide/vue'
 import { expect, within } from 'storybook/test'
 import { ref } from 'vue'
+import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
+import { PrCombobox } from '../../../../components/molecules/Combobox'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import { PrSelect } from '../../../../components/molecules/Select'
 import { PrCheckbox } from '../../../../components/atoms/Checkbox'
@@ -176,5 +178,58 @@ export const LargeForPublicSites: Story = {
     await expect(select.getBoundingClientRect().height).toBe(50)
     await expect(getComputedStyle(input).fontSize).toBe('17px')
     await expect(getComputedStyle(canvasElement.querySelector('.pr-input__label')!).fontSize).toBe('16px')
+  },
+}
+
+/** A button beside the field (`append` slot): it lines up with the input, whatever the hint or the error below. */
+export const WithAppendedButton: Story = {
+  render: () => ({
+    components: { PrButton, PrCombobox, PrInput, PrSelect },
+    template: `
+      <div style="display: grid; gap: 1.5rem; max-width: 40rem;">
+        <PrInput name="name" label="Nom de l'annexe" hint="Pour un seul document, ou une annexe à fournir plus tard." placeholder="Ex : Budget 2027">
+          <template #append><PrButton type="submit" data-testid="input-button">Ajouter</PrButton></template>
+        </PrInput>
+        <PrSelect name="zone" label="Zone" error="Choisissez une zone." :options="[{ value: 'a', label: 'Zone A' }]">
+          <template #append><PrButton variant="secondary" data-testid="select-button">Filtrer</PrButton></template>
+        </PrSelect>
+        <PrCombobox name="department" label="Département" hint="Nom ou numéro" :options="[{ value: '75', label: 'Paris' }]">
+          <template #append><PrButton variant="secondary" data-testid="combobox-button">Filtrer</PrButton></template>
+        </PrCombobox>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const pairs: Array<[string, Element | null]> = [
+      ['input-button', canvasElement.querySelector('.pr-input__control')],
+      ['select-button', canvasElement.querySelector('.pr-select__trigger')],
+      ['combobox-button', canvasElement.querySelector('.pr-combobox__anchor')],
+    ]
+    for (const [testId, control] of pairs) {
+      const button = canvas.getByTestId(testId).getBoundingClientRect()
+      const box = control!.getBoundingClientRect()
+      // Centered on the control's line, not pushed down by the hint or the error.
+      await expect(Math.abs((button.top + button.bottom) / 2 - (box.top + box.bottom) / 2)).toBeLessThan(1)
+    }
+  },
+}
+
+/** An input, a select and a single-value combobox on one row of filters: the same height. */
+export const SameHeightInARow: Story = {
+  render: () => ({
+    components: { PrCombobox, PrInput, PrSelect },
+    template: `
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 12rem)); gap: 1rem; align-items: end;">
+        <PrInput name="search" label="Recherche" />
+        <PrSelect name="region" label="Région" :options="[{ value: 'idf', label: 'Île-de-France' }]" />
+        <PrCombobox name="department" label="Département" placeholder="Tous" default-value="75" :options="[{ value: '75', label: 'Paris' }]" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const heights = ['.pr-input__control', '.pr-select__trigger', '.pr-combobox__anchor']
+      .map(selector => Math.round(canvasElement.querySelector(selector)!.getBoundingClientRect().height))
+    await expect(new Set(heights).size).toBe(1)
   },
 }

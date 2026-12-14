@@ -40,7 +40,13 @@ export type { PrImageWidth } from './tiptap/accessible-image'
 export { AccessibleTaskItem } from './tiptap/accessible-task-item'
 export { AccessibleYoutube } from './tiptap/accessible-youtube'
 export type { PrYoutubeOptions } from './tiptap/accessible-youtube'
+export { contentIssues } from './components/molecules/RichTextEditor/checks'
+export type { PrContentIssues } from './components/molecules/RichTextEditor/checks'
+export { AccessibleTable, PR_COLUMN_WIDTHS } from './tiptap/accessible-table'
+export type { PrColumnWidth } from './tiptap/accessible-table'
 export { ScopedTableHeader } from './tiptap/scoped-table-header'
+export { PR_TEXT_COLORS, textColorNamed } from './tiptap/text-colors'
+export type { PrTextColorName } from './tiptap/text-colors'
 
 /**
  * Registers `PrRichTextEditor` globally, the editor counterpart of

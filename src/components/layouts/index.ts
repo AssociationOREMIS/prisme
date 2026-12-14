@@ -17,7 +17,7 @@ export { PrPanel } from './Panel'
 export type { PrPanelProps } from './Panel'
 
 export { PrFooter } from './Footer'
-export type { PrFooterProps, PrFooterColumn, PrFooterLink, PrFooterSocial } from './Footer'
+export type { PrFooterProps, PrFooterAccessibility, PrFooterColumn, PrFooterLink, PrFooterSocial } from './Footer'
 
 export { PrSection } from './Section'
 export type { PrSectionProps } from './Section'

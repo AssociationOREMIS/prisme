@@ -214,29 +214,84 @@ export const EmojiPickerKeyboard: Story = {
   },
 }
 
-// The text color input is invisible (opacity 0) over its icon: its focus ring is on the icon's frame.
-export const ColorPickerFocus: Story = {
+// Text color: a closed palette in a menu button, colors readable on light and dark backgrounds,
+// picked from the keyboard (ArrowDown opens the menu, the arrows move, Enter picks).
+export const TextColorPalette: Story = {
   render: () => ({
     components: { PrRichTextEditor },
     setup() {
       const value = ref('<p>Texte</p>')
       return { value }
     },
-    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" /></div>',
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" /><output data-testid="html">{{ value }}</output></div>',
   }),
   play: async ({ canvasElement }) => {
-    const heading = within(canvasElement).getByRole('button', { name: 'Titre' })
-    await waitFor(() => expect(heading).toHaveAttribute('tabindex', '0'))
-    await userEvent.tab()
-    // Titre, Sous-titre, Gras, Italique, Indice, Exposant, Lien, Surligner, then the color.
-    await userEvent.keyboard('{ArrowRight}'.repeat(8))
+    const canvas = within(canvasElement)
+    const editable = canvasElement.querySelector<HTMLElement>('[contenteditable="true"]')!
+    await waitFor(() => expect(editable).toBeTruthy())
+    await userEvent.click(editable)
+    await userEvent.keyboard('{Control>}a{/Control}')
 
-    const input = canvasElement.querySelector<HTMLInputElement>('input[type="color"]')!
-    await expect(input).toHaveFocus()
-    const frame = input.closest('label')!
-    await expect(getComputedStyle(frame).outlineStyle).toBe('solid')
-    await expect(getComputedStyle(frame).outlineWidth).toBe('2px')
-    await expect(getComputedStyle(frame).outlineOffset).toBe('2px')
+    const trigger = canvas.getByRole('button', { name: 'Couleur du texte' })
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    const menu = await waitFor(() => canvas.getByRole('menu'))
+    const colors = within(menu).getAllByRole('menuitemradio')
+    await expect(colors.map(color => color.textContent?.trim())).toEqual(['Rouge', 'Orange', 'Vert', 'Bleu', 'Violet', 'Gris'])
+    await expect(colors[0]).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await waitFor(() => expect(canvas.getByTestId('html').textContent).toContain('color: rgb(29, 78, 216)'))
+    await expect(canvas.queryByRole('menu')).toBeNull()
+    // The color applied, the focus goes back to the text.
+    await waitFor(() => expect(editable).toHaveFocus())
+
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(within(await waitFor(() => canvas.getByRole('menu'))).getByRole('menuitemradio', { name: 'Bleu' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expect(trigger).toHaveFocus()
+  },
+}
+
+// Table caption (RGAA 5.4) and column width from the keyboard: the "Légende et colonnes du tableau"
+// button, active in a table, opens a panel; Escape closes it, Enter in the caption field saves.
+export const TableCaptionAndColumns: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p>Planning</p><table><tbody><tr><th>Jour</th><th>Bénévole</th></tr><tr><td>Lundi</td><td>Camille MARTIN</td></tr></tbody></table>')
+      return { value }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" /><output data-testid="html">{{ value }}</output></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = canvas.getByRole('button', { name: 'Légende et colonnes du tableau' })
+    await expect(button).toBeDisabled()
+
+    // The caret in a cell (a click does not move it in a contenteditable, a DOM range does: ProseMirror
+    // follows the document's selection).
+    const cell = await waitFor(() => canvas.getByText('Camille MARTIN'))
+    cell.closest<HTMLElement>('[contenteditable="true"]')!.focus()
+    const range = document.createRange()
+    range.setStart(cell.firstChild!, 3)
+    range.collapse(true)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(range)
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+
+    const caption = await waitFor(() => canvas.getByRole('textbox', { name: 'Légende du tableau' }))
+    await expect(caption).toHaveFocus()
+    await expect(canvas.getByRole('button', { name: 'Automatique' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(canvas.getByRole('button', { name: 'Large' }))
+    await userEvent.type(caption, 'Permanences de la semaine{Enter}')
+
+    await waitFor(() => expect(canvas.getByTestId('html').textContent).toContain('<caption>Permanences de la semaine</caption>'))
+    await expect(canvas.getByTestId('html').textContent).toContain('colwidth="320"')
+    await expect(canvas.queryByRole('textbox', { name: 'Légende du tableau' })).toBeNull()
+    await expect(canvasElement.querySelector('[contenteditable] caption')).toHaveTextContent('Permanences de la semaine')
   },
 }
 
@@ -313,8 +368,11 @@ export const ImageAlternativeText: Story = {
     await expect(canvas.getByText('Saisissez un texte alternatif, ou cochez « Image décorative ».')).toBeVisible()
     await expect(editable.querySelector('img')).toBeNull()
 
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Légende (facultative)' }), 'Atelier du 12 mars')
     await userEvent.type(altInput, 'Atelier de sensibilisation{Enter}')
     await waitFor(() => expect(editable.querySelector('img')).toHaveAttribute('alt', 'Atelier de sensibilisation'))
+    // The caption, shown under the image (and written as the figure's figcaption).
+    await expect(editable.querySelector('.pr-editor-image-caption')).toHaveTextContent('Atelier du 12 mars')
 
     // A second upload leaves the panel open for the accessibility check.
     await userEvent.click(canvas.getByRole('button', { name: 'Simuler l\'envoi d\'une image' }))

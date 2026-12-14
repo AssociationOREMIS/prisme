@@ -138,6 +138,7 @@ export const prMessagesEn: PrMessages = {
     legalNav: 'Legal information',
     socials: 'Social networks',
     copyright: year => `© ${year} OREMIS association`,
+    accessibility: status => `Accessibility: ${{ none: 'not compliant', partial: 'partially compliant', full: 'fully compliant' }[status]}`,
   },
   linkList: {
     empty: 'No items.',
@@ -179,6 +180,7 @@ export const prMessagesEn: PrMessages = {
     linkPrompt: 'Link URL:',
     highlight: 'Highlight',
     textColor: 'Text colour',
+    textColorName: color => ({ red: 'Red', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', gray: 'Grey' })[color],
     removeTextColor: 'Remove text colour',
     removeTextColorShort: 'Remove colour',
     alignLeft: 'Align left',
@@ -211,6 +213,8 @@ export const prMessagesEn: PrMessages = {
     imageAlt: 'Alternative text',
     imageAltHint: 'What the image brings to the content, in one short sentence. Screen readers read it.',
     imageDecorative: 'Decorative image (it carries no information)',
+    imageCaption: 'Caption (optional)',
+    imageCaptionHint: 'Shown under the image, for everyone: the source, the place, the names of the people...',
     imageAltRequired: 'Enter an alternative text, or tick "Decorative image".',
     imageWidth: 'Width',
     imageWidthSmall: 'Small',
@@ -219,9 +223,24 @@ export const prMessagesEn: PrMessages = {
     imageInsert: 'Insert the image',
     imageSave: 'Save',
     cancel: 'Cancel',
+    tableProperties: 'Table caption and columns',
+    tablePanelTitle: 'Table',
+    tableCaption: 'Table caption',
+    tableCaptionHint: 'The title of the table, in a few words. It is shown above it and read first by screen readers.',
+    tableColumnWidth: 'Column width',
+    tableColumnNarrow: 'Narrow',
+    tableColumnMedium: 'Medium',
+    tableColumnWide: 'Wide',
+    tableColumnAuto: 'Automatic',
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images have no alternative text: select them one by one, then use the "Image alternative text and size" button.`
       : '1 image has no alternative text: select it, then use the "Image alternative text and size" button.'),
+    skippedHeadings: (count) => (count > 1
+      ? `${count} headings skip a level: a "Subheading" must follow a "Heading". Screen readers rely on this outline.`
+      : '1 heading skips a level: a "Subheading" must follow a "Heading". Screen readers rely on this outline.'),
+    tablesWithoutHeaders: (count) => (count > 1
+      ? `${count} tables have no header row: screen readers cannot name their columns.`
+      : '1 table has no header row: screen readers cannot name its columns.'),
     youtubeTitlePrompt: 'Video title (read by screen readers):',
     youtubeDefaultTitle: 'YouTube video',
     taskCheckbox: (text) => text || 'Empty task',

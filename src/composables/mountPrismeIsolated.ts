@@ -1,4 +1,5 @@
-import { createApp, type App, type Component } from 'vue'
+import { ConfigProvider } from 'reka-ui'
+import { createApp, defineComponent, h, type App, type Component } from 'vue'
 import { providePrMessages, type PrMessagesOverride } from '../i18n/context'
 import type { PrResolvedTheme } from './usePrTheme'
 
@@ -40,6 +41,12 @@ export interface PrIsolatedMountOptions {
 export interface PrIsolatedMountResult {
   app: App
   shadowRoot: ShadowRoot
+  /**
+   * Where the floating parts (menus of `PrSelect` and `PrDropdownMenu`, `PrDialog`, `PrPopover`,
+   * `PrTooltip`...) are teleported: inside the shadow root, after the component, so Prisme's styles
+   * reach them. In the document's `<body>` they would be unstyled.
+   */
+  portalTarget: HTMLElement
   unmount: () => void
 }
 
@@ -80,13 +87,24 @@ export function mountPrismeIsolated(
   const mountPoint = document.createElement('div')
   shadowRoot.appendChild(mountPoint)
 
-  const app = createApp(component, options.props)
+  // The floating parts teleport here (reka-ui's ConfigProvider `teleportTo`), not to the document's
+  // body, out of reach of the shadow root's styles.
+  const portalTarget = document.createElement('div')
+  portalTarget.setAttribute('data-prisme-portals', '')
+  shadowRoot.appendChild(portalTarget)
+
+  const Root = defineComponent({
+    name: 'PrismeIsolatedRoot',
+    setup: () => () => h(ConfigProvider, { teleportTo: portalTarget }, () => h(component, options.props)),
+  })
+  const app = createApp(Root)
   providePrMessages(app, options.messages)
   app.mount(mountPoint)
 
   return {
     app,
     shadowRoot,
+    portalTarget,
     unmount: () => {
       stopThemeSync()
       app.unmount()

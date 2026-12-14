@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Users,
 } from '@lucide/vue'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import {
   PrAppShell,
@@ -270,6 +271,15 @@ export const Collapsed: Story = {
       </div>
     `,
   }),
+  // The label of an icon shows in a tooltip on keyboard focus, not only on hover (RGAA 10.4).
+  play: async ({ canvasElement }) => {
+    const members = within(canvasElement).getByRole('link', { name: /Membres/ })
+    // As a keyboard user does: the tooltip opens on a visible focus.
+    for (let step = 0; step < 15 && document.activeElement !== members; step += 1) await userEvent.tab()
+    await expect(members).toHaveFocus()
+    await waitFor(() => expect(document.querySelector('.pr-tooltip')).toHaveTextContent('Membres'))
+    await expect(members).not.toHaveAttribute('title')
+  },
 }
 
 export const Standalone: Story = {

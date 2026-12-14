@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, within } from 'storybook/test'
+import { PrInput } from '../../../../components/atoms/Input'
 import { PrErrorSummary } from '../../../../components/atoms/ErrorSummary'
 import '../../../stories.css'
 
@@ -26,4 +28,24 @@ export const FromBlade: Story = {
     components: { PrErrorSummary },
     template: `<PrErrorSummary :errors="['Le champ nom est obligatoire.']" />`,
   }),
+}
+
+/** Laravel's error bag (`$errors->toArray()`): each message links to its field. */
+export const LinksToTheFields: Story = {
+  render: () => ({
+    components: { PrErrorSummary, PrInput },
+    template: `
+      <div style="display: grid; gap: 1.25rem; max-width: 28rem;">
+        <PrErrorSummary :errors="{ email: ['Adresse email invalide'], name: 'Le nom est obligatoire.' }" focus-on-show />
+        <PrInput name="name" label="Nom" error="Le nom est obligatoire." />
+        <PrInput name="email" label="Email" error="Adresse email invalide" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvasElement.querySelector('.pr-error-summary')).toHaveFocus()
+    await userEvent.click(canvas.getByRole('link', { name: 'Adresse email invalide' }))
+    await expect(canvas.getByLabelText('Email')).toHaveFocus()
+  },
 }

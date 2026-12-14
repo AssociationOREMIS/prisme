@@ -2,6 +2,7 @@
 import { isCurrentAddress } from '../../atoms/Link/currentAddress'
 import { opensNewTab } from '../../atoms/Link/newTab'
 import PrNewTabHint from '../../atoms/Link/PrNewTabHint.vue'
+import { PrTooltip } from '../Tooltip'
 import { ChevronRight } from '@lucide/vue'
 import { computed, inject, ref, useSlots, watch } from 'vue'
 import PrSidebarIcon from './PrSidebarIcon.vue'
@@ -133,33 +134,36 @@ function handleClick(event: MouseEvent) {
     :class="itemClass"
     :data-expanded="isExpanded ? 'true' : 'false'"
   >
-    <component
-      :is="componentTag"
-      :class="linkClass"
-      v-bind="componentAttrs"
-      :aria-current="resolvedActive ? 'page' : undefined"
-      :aria-expanded="hasSubItems && !isNarrow ? isExpanded : undefined"
-      :title="isNarrow && itemLabel ? itemLabel : undefined"
-      @click="handleClick"
-    >
-      <PrSidebarIcon
-        :icon="icon"
-        :active="resolvedActive"
-        :badge-count="badgeCount"
-        :badge-max="badgeMax"
-        :badge-dot="badgeDot"
-      />
-      <PrSidebarItemBody :label="label" :description="description" :active="resolvedActive" />
-      <span v-if="showsNewTab && !isNarrow" class="pr-sidebar-item__new-tab pr:inline-flex pr:items-center pr:text-[color:var(--pr-color-text-subtle)]"><PrNewTabHint /></span>
-      <span v-if="screenReaderText" class="pr:sr-only">{{ screenReaderText }}</span>
-      <ChevronRight
-        v-if="hasSubItems"
-        class="pr-sidebar-item__chevron pr:shrink-0 pr:text-[color:var(--pr-color-text-subtle)] pr:transition-[color,transform] pr:duration-[200ms] pr:ease-[var(--pr-ease-standard)]"
-        :class="{ 'pr:rotate-90': isExpanded }"
-        aria-hidden="true"
-        :size="16"
-      />
-    </component>
+    <!-- In a narrow sidebar (a rail of icons), the label shows in a tooltip on hover and on keyboard focus
+         (RGAA 10.4): a title attribute only showed on hover, after a delay. -->
+    <PrTooltip :content="itemLabel" side="right" :disabled="!isNarrow || !itemLabel">
+      <component
+        :is="componentTag"
+        :class="linkClass"
+        v-bind="componentAttrs"
+        :aria-current="resolvedActive ? 'page' : undefined"
+        :aria-expanded="hasSubItems && !isNarrow ? isExpanded : undefined"
+        @click="handleClick"
+      >
+        <PrSidebarIcon
+          :icon="icon"
+          :active="resolvedActive"
+          :badge-count="badgeCount"
+          :badge-max="badgeMax"
+          :badge-dot="badgeDot"
+        />
+        <PrSidebarItemBody :label="label" :description="description" :active="resolvedActive" />
+        <span v-if="showsNewTab && !isNarrow" class="pr-sidebar-item__new-tab pr:inline-flex pr:items-center pr:text-[color:var(--pr-color-text-subtle)]"><PrNewTabHint /></span>
+        <span v-if="screenReaderText" class="pr:sr-only">{{ screenReaderText }}</span>
+        <ChevronRight
+          v-if="hasSubItems"
+          class="pr-sidebar-item__chevron pr:shrink-0 pr:text-[color:var(--pr-color-text-subtle)] pr:transition-[color,transform] pr:duration-[200ms] pr:ease-[var(--pr-ease-standard)]"
+          :class="{ 'pr:rotate-90': isExpanded }"
+          aria-hidden="true"
+          :size="16"
+        />
+      </component>
+    </PrTooltip>
 
     <PrSidebarItemSubItems v-if="hasSubItems" v-show="isExpanded">
       <slot />

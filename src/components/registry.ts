@@ -69,7 +69,7 @@ import { PrDropdownMenu } from './molecules/DropdownMenu'
 export type { PrDropdownMenuProps } from './molecules/DropdownMenu'
 
 import { PrErrorSummary } from './atoms/ErrorSummary'
-export type { PrErrorSummaryProps } from './atoms/ErrorSummary'
+export type { PrErrorBag, PrErrorSummaryProps } from './atoms/ErrorSummary'
 
 import { PrDialog } from './molecules/Dialog'
 export type { PrDialogProps } from './molecules/Dialog'
@@ -93,6 +93,8 @@ import { PrProgress } from './atoms/Progress'
 export type { PrProgressProps } from './atoms/Progress'
 
 import { PrRadioGroup } from './molecules/RadioGroup'
+import { PrCheckboxGroup } from './molecules/CheckboxGroup'
+export type { PrCheckboxGroupProps, PrCheckboxOption } from './molecules/CheckboxGroup'
 export type { PrRadioGroupProps, PrRadioOption } from './molecules/RadioGroup'
 
 import { PrSelect } from './molecules/Select'
@@ -245,7 +247,7 @@ import { PrPanel } from './layouts/Panel'
 export type { PrPanelProps } from './layouts/Panel'
 
 import { PrFooter } from './layouts/Footer'
-export type { PrFooterProps, PrFooterColumn, PrFooterLink, PrFooterSocial } from './layouts/Footer'
+export type { PrFooterProps, PrFooterAccessibility, PrFooterColumn, PrFooterLink, PrFooterSocial } from './layouts/Footer'
 
 import { PrChatWindow } from './molecules/ChatWindow'
 export type { PrChatWindowProps } from './molecules/ChatWindow'
@@ -302,6 +304,7 @@ export const componentRegistry = {
   PrPopover,
   PrProgress,
   PrRadioGroup,
+  PrCheckboxGroup,
   PrScrollArea,
   PrSelect,
   PrSheet,

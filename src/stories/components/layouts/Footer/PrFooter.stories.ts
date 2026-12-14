@@ -17,6 +17,7 @@ const meta = {
     columns: footerColumns,
     socials: footerSocials,
     legalLinks: footerLegalLinks,
+    accessibility: { status: 'partial', href: '#accessibilite' },
   },
 } satisfies Meta<typeof PrFooter>
 

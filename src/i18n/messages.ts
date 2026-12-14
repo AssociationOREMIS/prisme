@@ -154,6 +154,8 @@ export interface PrMessages {
     /** Name of the group of social network links. */
     socials: string
     copyright: (year: number) => string
+    /** The compliance statement every public site must show (RGAA, French law of 11 February 2005). */
+    accessibility: (status: 'none' | 'partial' | 'full') => string
   }
   linkList: {
     empty: string
@@ -200,6 +202,8 @@ export interface PrMessages {
     linkPrompt: string
     highlight: string
     textColor: string
+    /** Name of a color of the text color palette. */
+    textColorName: (color: 'red' | 'orange' | 'green' | 'blue' | 'purple' | 'gray') => string
     removeTextColor: string
     removeTextColorShort: string
     alignLeft: string
@@ -236,6 +240,9 @@ export interface PrMessages {
     imageAltHint: string
     /** Checkbox for an image that brings no information: it is inserted with `alt=""`. */
     imageDecorative: string
+    /** Optional caption of the image, shown under it (`<figcaption>`). */
+    imageCaption: string
+    imageCaptionHint: string
     imageAltRequired: string
     imageWidth: string
     imageWidthSmall: string
@@ -246,6 +253,21 @@ export interface PrMessages {
     cancel: string
     /** Author-facing warning under the editor, e.g. "1 image sans texte alternatif". */
     imagesMissingAlt: (count: number) => string
+    /** Author-facing warning: headings that skip a level (a « Sous-titre » with no « Titre » above). */
+    skippedHeadings: (count: number) => string
+    /** Author-facing warning: tables with no header row. */
+    tablesWithoutHeaders: (count: number) => string
+    /** Toolbar button, active in a table: its caption and the width of the current column. */
+    tableProperties: string
+    tablePanelTitle: string
+    tableCaption: string
+    tableCaptionHint: string
+    /** Group of buttons setting the width of the column holding the cursor. */
+    tableColumnWidth: string
+    tableColumnNarrow: string
+    tableColumnMedium: string
+    tableColumnWide: string
+    tableColumnAuto: string
     youtubeTitlePrompt: string
     /** `title` of a YouTube iframe whose author gave none. */
     youtubeDefaultTitle: string
@@ -502,6 +524,7 @@ export const prMessagesFr: PrMessages = {
     legalNav: 'Informations légales',
     socials: 'Réseaux sociaux',
     copyright: year => `© ${year} Association OREMIS`,
+    accessibility: status => `Accessibilité : ${{ none: 'non conforme', partial: 'partiellement conforme', full: 'totalement conforme' }[status]}`,
   },
   linkList: {
     empty: 'Aucun élément.',
@@ -543,6 +566,7 @@ export const prMessagesFr: PrMessages = {
     linkPrompt: 'URL du lien :',
     highlight: 'Surligner',
     textColor: 'Couleur du texte',
+    textColorName: color => ({ red: 'Rouge', orange: 'Orange', green: 'Vert', blue: 'Bleu', purple: 'Violet', gray: 'Gris' })[color],
     removeTextColor: 'Retirer la couleur du texte',
     removeTextColorShort: 'Retirer la couleur',
     alignLeft: 'Aligner à gauche',
@@ -575,6 +599,8 @@ export const prMessagesFr: PrMessages = {
     imageAlt: 'Texte alternatif',
     imageAltHint: 'Ce que l\'image apporte au contenu, en une phrase courte. Il est lu par les lecteurs d\'écran.',
     imageDecorative: 'Image décorative (elle n\'apporte aucune information)',
+    imageCaption: 'Légende (facultative)',
+    imageCaptionHint: 'Affichée sous l\'image, pour tout le monde : la source, le lieu, le nom des personnes...',
     imageAltRequired: 'Saisissez un texte alternatif, ou cochez « Image décorative ».',
     imageWidth: 'Largeur',
     imageWidthSmall: 'Petite',
@@ -583,9 +609,24 @@ export const prMessagesFr: PrMessages = {
     imageInsert: 'Insérer l\'image',
     imageSave: 'Enregistrer',
     cancel: 'Annuler',
+    tableProperties: 'Légende et colonnes du tableau',
+    tablePanelTitle: 'Tableau',
+    tableCaption: 'Légende du tableau',
+    tableCaptionHint: 'Le titre du tableau, en quelques mots. Il est affiché au-dessus et lu en premier par les lecteurs d\'écran.',
+    tableColumnWidth: 'Largeur de la colonne',
+    tableColumnNarrow: 'Étroite',
+    tableColumnMedium: 'Moyenne',
+    tableColumnWide: 'Large',
+    tableColumnAuto: 'Automatique',
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images sans texte alternatif : sélectionnez-les une à une puis utilisez le bouton « Texte alternatif et taille de l'image ».`
       : '1 image sans texte alternatif : sélectionnez-la puis utilisez le bouton « Texte alternatif et taille de l\'image ».'),
+    skippedHeadings: (count) => (count > 1
+      ? `${count} titres sautent un niveau : un « Sous-titre » doit suivre un « Titre ». Les lecteurs d'écran s'appuient sur ce plan.`
+      : '1 titre saute un niveau : un « Sous-titre » doit suivre un « Titre ». Les lecteurs d\'écran s\'appuient sur ce plan.'),
+    tablesWithoutHeaders: (count) => (count > 1
+      ? `${count} tableaux n'ont pas de ligne d'en-tête : les lecteurs d'écran ne peuvent pas nommer leurs colonnes.`
+      : '1 tableau n\'a pas de ligne d\'en-tête : les lecteurs d\'écran ne peuvent pas nommer ses colonnes.'),
     youtubeTitlePrompt: 'Titre de la vidéo (lu par les lecteurs d\'écran) :',
     youtubeDefaultTitle: 'Vidéo YouTube',
     taskCheckbox: (text) => text || 'Tâche sans texte',

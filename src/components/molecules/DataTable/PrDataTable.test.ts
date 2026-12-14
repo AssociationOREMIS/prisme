@@ -30,3 +30,24 @@ describe('PrDataTable props', () => {
   })
 
 })
+
+describe('PrDataTable filter label', () => {
+  it('names the search field by its placeholder only without filter-label', () => {
+    const wrapper = mount(PrDataTable, { props: { columns, rows, filterKey: 'name', filterPlaceholder: 'Rechercher un bénévole' } })
+    const input = wrapper.find('.pr-data-table__toolbar input')
+
+    expect(input.attributes('aria-label')).toBe('Rechercher un bénévole')
+    expect(wrapper.find('.pr-data-table__toolbar label').exists()).toBe(false)
+  })
+
+  it('shows a visible label tied to the field with filter-label', () => {
+    const wrapper = mount(PrDataTable, { props: { columns, rows, filterKey: 'name', filterLabel: 'Rechercher', filterPlaceholder: 'Nom ou prénom' } })
+    const input = wrapper.find('.pr-data-table__toolbar input')
+    const label = wrapper.find('.pr-data-table__toolbar label')
+
+    expect(label.text()).toBe('Rechercher')
+    expect(label.attributes('for')).toBe(input.attributes('id'))
+    expect(input.attributes('aria-label')).toBeUndefined()
+    expect(input.attributes('placeholder')).toBe('Nom ou prénom')
+  })
+})

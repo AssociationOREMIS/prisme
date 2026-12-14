@@ -17,6 +17,15 @@ export const fieldControlSizeClass: Record<PrFieldSize, string> = {
   lg: 'pr:min-h-[3.125rem] pr:text-[1.0625rem]',
 }
 
+/**
+ * Row of a field's control and its `append` slot (a button next to the field): the button lines up with
+ * the control, not with the hint or the error below it. Without the slot the row is `display: contents`,
+ * so the field lays out as before.
+ */
+export function fieldRowClass(hasAppend: boolean): string {
+  return hasAppend ? 'pr-field__row pr:flex pr:items-center pr:gap-[var(--pr-space-2)]' : 'pr:contents'
+}
+
 /** Inline padding of a one-line control without icon. */
 export const fieldControlPaddingClass: Record<PrFieldSize, string> = {
   md: 'pr:px-[var(--pr-space-3)]',

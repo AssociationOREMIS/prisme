@@ -2,6 +2,44 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## 1.0.0-rc.25 (2026-12-14)
+
+Vingt-cinquieme version candidate, sous le tag npm `next`. Le reste de l'audit d'accessibilite de la rc.7 : legendes des tableaux et des images, palette de couleurs contrastees et verificateur plus complet dans l'editeur, liens du resume d'erreurs vers les champs, `PrCheckboxGroup`, infobulles de la sidebar reduite, mention de conformite dans `PrFooter`. Les champs d'une meme ligne ont la meme hauteur, les portails restent styles dans `mountPrismeIsolated()`, `PrNumberInput` se pilote au clavier, et des tests d'interaction couvrent tous les composants interactifs. Aucun changement cassant. A verifier dans les apps qui enregistrent le HTML de l'editeur : le nettoyeur doit garder `caption`, `figure`, `figcaption` et la propriete `color` (en `rgb(...)`).
+
+### Nouveautes
+
+- **Slot `append` sur `PrInput`, `PrSelect` et `PrCombobox`** : un bouton a cote du champ, sur la ligne du controle. Il reste aligne sur la boite de saisie quand une aide ou une erreur s'affiche dessous (avant, en `items-end`, il s'alignait sur le bas du texte d'aide). Sans le slot, rien ne change.
+
+- **`PrErrorSummary` : liens vers les champs** (modele GOV.UK, RGAA 11.10). Chaque message qui connait son champ (`errorList` de `usePrForm`, ou le sac d'erreurs de Laravel `$errors->toArray()`, desormais accepte) est un lien qui place le focus dans le champ, trouve par son `id` puis par son `name` (`documents.0` comme `documents[]`). Nouvelle prop `focus-on-show` : le resume prend le focus a son apparition. Nouveau type `PrErrorBag`.
+
+- **`PrDataTable` : `filter-label`**, un libelle visible au-dessus du champ de recherche (RGAA 11.2). Sans lui, rien ne change : le champ reste nomme par son placeholder.
+
+- **Nouveau `PrCheckboxGroup`** : plusieurs cases a cocher pour une question, dans un `fieldset` dont la `legend` est la question (RGAA 11.5), avec aide, erreur et asterisque. `v-model` recoit les valeurs cochees dans l'ordre des options ; en Blade, `name="roles[]"` les envoie en tableau. Nouveaux types `PrCheckboxGroupProps`, `PrCheckboxOption`.
+
+- **Sidebar repliee : le libelle de chaque entree dans une infobulle**, au survol comme au focus clavier (RGAA 10.4). Avant, il n'etait que dans un attribut `title`, montre par le navigateur au survol seulement, apres un delai.
+
+- **`PrFooter` : `accessibility`**, la mention obligatoire de l'etat de conformite d'un site public (« Accessibilite : partiellement conforme », RGAA), en tete des liens legaux et liee a la declaration d'accessibilite. Nouveau type `PrFooterAccessibility`. Plutot qu'un composant `PrSiteFooter` en plus, `PrFooter` porte deja les liens attendus (mentions legales, plan du site, contact) dans `legal-links`.
+
+- **`PrNumberInput` au clavier**, comme un « spinbutton » (WAI-ARIA APG) : les fleches haut et bas avancent d'un pas, arrondi au pas (0,1 + 0,2 = 0,3) et borne par `min` et `max` ; Page haut et Page bas de dix pas ; Debut et Fin vont au minimum et au maximum. Le champ et le `v-model` suivent aussitot. Les fleches etaient laissees au navigateur (sans arrondi, et sans `v-model` dans les tests), Page et Debut/Fin ne faisaient rien. Sur telephone, le clavier est numerique, ou decimal pour un pas decimal (celui du navigateur reste quand la valeur peut etre negative, le seul qui ait le signe moins sur iOS).
+
+### Corrections
+
+- **`PrRichTextEditor` : verificateur plus complet** (EN 301 549 11.8.4). En plus des images sans texte alternatif, l'editeur signale sous le texte les titres qui sautent un niveau (un « Sous-titre » sans « Titre » au-dessus) et les tableaux sans ligne d'en-tete. Nouvelle fonction `contentIssues(doc)` et type `PrContentIssues` (`@oremis/prisme/editor`), messages `richTextEditor.skippedHeadings` et `tablesWithoutHeaders`.
+- **`PrRichTextEditor` : legende des images.** Le panneau de l'image propose une « Legende (facultative) », affichee sous l'image dans l'editeur et ecrite en `<figure><img><figcaption>`. La `figcaption` d'une figure ouverte dans l'editeur (WordPress) devient cette legende, au lieu d'un paragraphe detache de l'image. Commande `setImageCaption` sur `AccessibleImage`. Le nettoyeur HTML des apps doit garder `figure` et `figcaption`.
+- **`PrRichTextEditor` : legende des tableaux et largeur des colonnes au clavier.** Le bouton « Legende et colonnes du tableau », actif dans un tableau, ouvre un panneau : la legende (`<caption>`, RGAA 5.4), affichee au-dessus du tableau dans l'editeur comme sur la page, et la largeur de la colonne courante (etroite, moyenne, large, automatique), qui ne se reglait qu'en glissant sa bordure a la souris. Nouveau noeud `AccessibleTable` (commandes `setTableCaption` et `setColumnWidth`) et `PR_COLUMN_WIDTHS`, exportes par `@oremis/prisme/editor`. Le nettoyeur HTML des apps doit garder l'element `caption`.
+- **`PrRichTextEditor` : palette de couleurs fermee.** Le selecteur de couleur libre (`<input type="color">`) laissait ecrire du jaune pale sur blanc. Le bouton « Couleur du texte » ouvre maintenant un menu de six couleurs lisibles sur fond clair (4,5:1), affichees dans une teinte plus claire en theme sombre par `editor-content.css`. Les couleurs deja enregistrees hors palette restent affichees telles quelles. Nouveaux exports `PR_TEXT_COLORS`, `textColorNamed` et le type `PrTextColorName` (`@oremis/prisme/editor`), message `richTextEditor.textColorName`. Dans les menus de la barre d'outils, Entree choisit l'element sans ajouter de retour a la ligne dans le texte.
+- **`mountPrismeIsolated()` : les parties flottantes gardent les styles de Prisme.** Les menus de `PrSelect`, `PrCombobox` et `PrDropdownMenu`, `PrDialog`, `PrSheet`, `PrAlertDialog`, `PrPopover`, `PrHoverCard` et `PrTooltip` se teleportaient dans le `<body>` du document, hors du shadow root, donc sans style. Ils vont maintenant dans un conteneur a l'interieur du shadow root, renvoye en `portalTarget`. La racine de l'app montee est desormais un `ConfigProvider` de reka-ui qui enveloppe le composant.
+- **`PrStepper`** : l'etat « Etape 2 sur 4 » en francais etait masque a tous (`display: none`) avec celui, en anglais, de reka-ui : dans une variante Tailwind arbitraire, les `_` de `.pr-stepper__status` deviennent des espaces et le selecteur visait aussi la ligne francaise. Il est de nouveau lu par les lecteurs d'ecran. Les etapes a venir prennent enfin leur style attenue (reka-ui les marque `data-state="inactive"`, pas `incomplete`).
+- **Tests d'interaction** sur les composants interactifs qui n'en avaient pas : `PrTooltip`, `PrHoverCard`, `PrDatePicker`, `PrCommand`, `PrThemeToggle`, `PrSlider`, `PrNumberInput`, `PrTagInput`, `PrTextarea`, `PrToggle`, `PrRadioGroup`, `PrStepper` et `PrFileUpload` (clavier, souris, etats ARIA, envoi dans un formulaire natif).
+- **`PrSlider` desactive** : le curseur (`role="slider"`) porte maintenant `aria-disabled="true"`. Il n'etait que grise et retire de l'ordre de tabulation, et un lecteur d'ecran l'annoncait comme utilisable.
+- **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.
+
+
+### Dependances
+
+- tiptap 3.31.3 -> 3.35.2 (versions testees ; les `peerDependencies` acceptent toujours `^3.31.3`, mais tous les paquets tiptap d'une app doivent avoir la meme version), `tiptap-extension-resize-image` 1.5.1, `reka-ui` 2.12.0, `@lucide/vue` 1.91.0, Storybook 10.6.10, Vite 8.4, Vue 3.5.47, Tailwind 4.3.5, Playwright 1.66 et les outils de lint et de type. `npm audit` ne trouve plus aucune faille (`cross-spawn` critique corrige ; `glob` et `minimatch` de `js-beautify`, utilise par `@vue/test-utils`, forces a des versions corrigees par `overrides`).
+- Avec `reka-ui` 2.12, la liste d'options de `PrCombobox` (`role="listbox"`) n'avait plus de nom accessible : elle porte maintenant celui du champ (`aria-labelledby` vers son libelle, sinon son `aria-label` ou son placeholder).
+- Non mis a jour, migrations a part : Storybook 11, Vitest 5, TypeScript 7, jsdom 29, `@types/node` 26, et `eslint-plugin-vue` 10.13 (sa chaine de dependances facultatives, jusqu'a `vite-plus`, bloque la resolution de npm).
 ## 1.0.0-rc.24 (2026-12-09)
 
 Vingt-quatrieme version candidate, sous le tag npm `next`. Placer ce qu'on veut ou on veut dans `PrNavbar`, des menus de navigation qui s'ouvrent au survol, des sections repliables qui glissent. Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.

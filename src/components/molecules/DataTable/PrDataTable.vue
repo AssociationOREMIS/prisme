@@ -34,6 +34,7 @@ const props = withDefaults(defineProps<PrDataTableProps>(), {
   showSelectedRowsCount: false,
   filterKey: undefined,
   filterPlaceholder: undefined,
+  filterLabel: undefined,
   rowActions: () => [],
   serverSide: false,
   totalRows: 0,
@@ -87,7 +88,7 @@ const emptyMessage = computed(() => isFiltering.value
   ? (props.noResultsMessage ?? messages.common.noResults)
   : (props.emptyText ?? messages.dataTable.empty))
 const filterColumnKey = computed(() => props.filterKey ?? columns.value.find((column) => column.filterable !== false)?.key ?? '')
-const filterLabel = computed(() => props.filterPlaceholder
+const filterPlaceholderText = computed(() => props.filterPlaceholder
   ?? messages.dataTable.filter(columns.value.find((column) => column.key === filterColumnKey.value)?.label))
 // The page size in use is always offered, so the select never falls back to its placeholder.
 const pageSizeOptions = computed(() => props.pageSizeOptions.includes(activePageSize.value)
@@ -303,15 +304,16 @@ onBeforeUnmount(() => {
   <!-- min-w-0: in a grid or flex parent, the table (which scrolls inside its own container) no
        longer widens the page column to the width of all its columns on a phone. -->
   <div class="pr-data-table pr:flex pr:min-w-0 pr:flex-col pr:gap-[var(--pr-space-4)]">
-    <div v-if="$slots.toolbar || filterColumnKey || displayViewOptions" class="pr-data-table__toolbar pr:flex pr:flex-wrap pr:items-center pr:justify-between pr:gap-[var(--pr-space-3)]">
+    <div v-if="$slots.toolbar || filterColumnKey || displayViewOptions" class="pr-data-table__toolbar pr:flex pr:flex-wrap pr:justify-between pr:gap-[var(--pr-space-3)]" :class="filterLabel ? 'pr:items-end' : 'pr:items-center'">
       <div class="pr-data-table__toolbar-content pr:flex pr:min-w-[min(100%,16rem)] pr:flex-1 pr:items-center pr:gap-[var(--pr-space-2)]">
         <slot name="toolbar" :filter-value="filterValue">
           <PrInput
             v-if="filterColumnKey"
             v-model="filterValue"
             class="pr-data-table__filter pr:h-8 pr:w-full pr:max-w-[28rem]"
-            :placeholder="filterLabel"
-            :aria-label="filterLabel"
+            :label="filterLabel"
+            :placeholder="filterPlaceholderText"
+            :aria-label="filterLabel ? undefined : filterPlaceholderText"
           />
         </slot>
       </div>
