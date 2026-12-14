@@ -14,6 +14,8 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 
 - **Nouveau `PrCheckboxGroup`** : plusieurs cases a cocher pour une question, dans un `fieldset` dont la `legend` est la question (RGAA 11.5), avec aide, erreur et asterisque. `v-model` recoit les valeurs cochees dans l'ordre des options ; en Blade, `name="roles[]"` les envoie en tableau. Nouveaux types `PrCheckboxGroupProps`, `PrCheckboxOption`.
 
+- **Sidebar repliee : le libelle de chaque entree dans une infobulle**, au survol comme au focus clavier (RGAA 10.4). Avant, il n'etait que dans un attribut `title`, montre par le navigateur au survol seulement, apres un delai.
+
 ### Corrections
 
 - **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.
