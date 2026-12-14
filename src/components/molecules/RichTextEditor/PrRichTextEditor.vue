@@ -844,6 +844,7 @@ const imagePanel = ref<ImagePanel | null>(null)
 const imagePanelRef = ref<HTMLElement | null>(null)
 const imageAlt = ref('')
 const imageIsDecorative = ref(false)
+const imageCaption = ref('')
 const imageWidth = ref<PrImageWidth | null>(null)
 const imageAltError = ref<string | undefined>(undefined)
 let imagePanelReturnFocus: HTMLElement | null = null
@@ -852,12 +853,13 @@ function focusImageAltInput() {
   imagePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
 }
 
-async function openImagePanel(panel: ImagePanel, alt: string | null = null, width: PrImageWidth | null = null) {
+async function openImagePanel(panel: ImagePanel, alt: string | null = null, width: PrImageWidth | null = null, caption = '') {
   const active = document.activeElement
   imagePanelReturnFocus = active instanceof HTMLElement && toolbarRef.value?.contains(active) ? active : null
   imagePanel.value = panel
   imageAlt.value = alt ?? ''
   imageIsDecorative.value = alt === ''
+  imageCaption.value = caption
   imageWidth.value = width
   imageAltError.value = undefined
   await nextTick()
@@ -872,10 +874,10 @@ function closeImagePanel(returnFocus: boolean) {
   imagePanelReturnFocus = null
 }
 
-function insertImage(src: string, alt: string, width: PrImageWidth | null = null) {
+function insertImage(src: string, alt: string, width: PrImageWidth | null = null, caption = '') {
   editor.value?.chain().focus().insertContent({
     type: AccessibleImage.name,
-    attrs: { src, alt, ...(width ? imageWidthAttributes(width) : {}) },
+    attrs: { src, alt, caption: caption.trim(), ...(width ? imageWidthAttributes(width) : {}) },
   }).run()
 }
 
@@ -892,14 +894,14 @@ function confirmImagePanel() {
   }
 
   if (panel.mode === 'insert') {
-    insertImage(panel.src, alt, imageWidth.value)
+    insertImage(panel.src, alt, imageWidth.value, imageCaption.value)
   }
   else {
     const width = imageWidth.value
     editor.value.chain().focus().command(({ tr }) => {
       const node = tr.doc.nodeAt(panel.position)
       if (node?.type.name !== AccessibleImage.name) return false
-      tr.setNodeMarkup(panel.position, undefined, { ...node.attrs, alt, ...(width ? imageWidthAttributes(width) : {}) })
+      tr.setNodeMarkup(panel.position, undefined, { ...node.attrs, alt, caption: imageCaption.value.trim(), ...(width ? imageWidthAttributes(width) : {}) })
 
       return true
     }).run()
@@ -930,7 +932,7 @@ function openSelectedImageProperties() {
   if (node?.type.name !== AccessibleImage.name) return
 
   const width = (Object.keys(PR_IMAGE_WIDTHS) as PrImageWidth[]).find(key => PR_IMAGE_WIDTHS[key] === Number(node.attrs.width)) ?? null
-  openImagePanel({ mode: 'edit', position }, typeof node.attrs.alt === 'string' ? node.attrs.alt : null, width)
+  openImagePanel({ mode: 'edit', position }, typeof node.attrs.alt === 'string' ? node.attrs.alt : null, width, typeof node.attrs.caption === 'string' ? node.attrs.caption : '')
 }
 
 /*
@@ -1562,6 +1564,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
             type="text"
           />
           <PrCheckbox v-model="imageIsDecorative" :label="messages.richTextEditor.imageDecorative" />
+          <PrInput v-model="imageCaption" :label="messages.richTextEditor.imageCaption" :hint="messages.richTextEditor.imageCaptionHint" type="text" />
           <div class="pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-2)]" role="group" :aria-label="messages.richTextEditor.imageWidth">
             <span class="pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold" aria-hidden="true">{{ messages.richTextEditor.imageWidth }}</span>
             <PrButton

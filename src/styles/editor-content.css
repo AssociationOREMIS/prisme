@@ -165,6 +165,18 @@
   border-collapse: collapse;
 }
 
+/* An image with its caption (`<figure>`): the caption under the image, smaller and muted. */
+.pr-editor-content figure {
+  margin: var(--pr-space-4) 0;
+}
+
+.pr-editor-content figcaption,
+.pr-editor-content .pr-editor-image-caption {
+  margin: var(--pr-space-2) 0 0;
+  font-size: var(--pr-font-size-sm);
+  color: var(--pr-color-text-muted);
+}
+
 /* The caption (RGAA 5.4), the title of the table: above it, aligned with its first column. */
 .pr-editor-content table caption {
   caption-side: top;

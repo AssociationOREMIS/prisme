@@ -240,6 +240,9 @@ export interface PrMessages {
     imageAltHint: string
     /** Checkbox for an image that brings no information: it is inserted with `alt=""`. */
     imageDecorative: string
+    /** Optional caption of the image, shown under it (`<figcaption>`). */
+    imageCaption: string
+    imageCaptionHint: string
     imageAltRequired: string
     imageWidth: string
     imageWidthSmall: string
@@ -592,6 +595,8 @@ export const prMessagesFr: PrMessages = {
     imageAlt: 'Texte alternatif',
     imageAltHint: 'Ce que l\'image apporte au contenu, en une phrase courte. Il est lu par les lecteurs d\'écran.',
     imageDecorative: 'Image décorative (elle n\'apporte aucune information)',
+    imageCaption: 'Légende (facultative)',
+    imageCaptionHint: 'Affichée sous l\'image, pour tout le monde : la source, le lieu, le nom des personnes...',
     imageAltRequired: 'Saisissez un texte alternatif, ou cochez « Image décorative ».',
     imageWidth: 'Largeur',
     imageWidthSmall: 'Petite',

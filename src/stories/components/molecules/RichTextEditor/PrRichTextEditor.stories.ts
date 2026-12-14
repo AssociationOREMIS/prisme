@@ -368,8 +368,11 @@ export const ImageAlternativeText: Story = {
     await expect(canvas.getByText('Saisissez un texte alternatif, ou cochez « Image décorative ».')).toBeVisible()
     await expect(editable.querySelector('img')).toBeNull()
 
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Légende (facultative)' }), 'Atelier du 12 mars')
     await userEvent.type(altInput, 'Atelier de sensibilisation{Enter}')
     await waitFor(() => expect(editable.querySelector('img')).toHaveAttribute('alt', 'Atelier de sensibilisation'))
+    // The caption, shown under the image (and written as the figure's figcaption).
+    await expect(editable.querySelector('.pr-editor-image-caption')).toHaveTextContent('Atelier du 12 mars')
 
     // A second upload leaves the panel open for the accessibility check.
     await userEvent.click(canvas.getByRole('button', { name: 'Simuler l\'envoi d\'une image' }))

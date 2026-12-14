@@ -213,6 +213,8 @@ export const prMessagesEn: PrMessages = {
     imageAlt: 'Alternative text',
     imageAltHint: 'What the image brings to the content, in one short sentence. Screen readers read it.',
     imageDecorative: 'Decorative image (it carries no information)',
+    imageCaption: 'Caption (optional)',
+    imageCaptionHint: 'Shown under the image, for everyone: the source, the place, the names of the people...',
     imageAltRequired: 'Enter an alternative text, or tick "Decorative image".',
     imageWidth: 'Width',
     imageWidthSmall: 'Small',
