@@ -60,7 +60,7 @@ export interface PrFormReturn<S extends PrFormSchema> {
 const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [contenteditable="true"], [tabindex]'
 
 /** The element to focus for an invalid field: itself, or for a group (radios, toggles) its focusable item. */
-function focusTarget(invalid: HTMLElement): HTMLElement | null {
+export function focusTarget(invalid: HTMLElement): HTMLElement | null {
   if (invalid.matches(FOCUSABLE)) return invalid
   const candidates = [...invalid.querySelectorAll<HTMLElement>(FOCUSABLE)]
   // A roving group keeps one item in the tab order (tabindex 0): the selected one.

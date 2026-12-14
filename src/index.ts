@@ -125,6 +125,7 @@ export type {
   PrDialogProps,
   PrDividerProps,
   PrDropdownMenuProps,
+  PrErrorBag,
   PrErrorSummaryProps,
   PrFileUploadProps,
   PrHoverCardProps,

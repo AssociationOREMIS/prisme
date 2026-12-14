@@ -69,7 +69,7 @@ import { PrDropdownMenu } from './molecules/DropdownMenu'
 export type { PrDropdownMenuProps } from './molecules/DropdownMenu'
 
 import { PrErrorSummary } from './atoms/ErrorSummary'
-export type { PrErrorSummaryProps } from './atoms/ErrorSummary'
+export type { PrErrorBag, PrErrorSummaryProps } from './atoms/ErrorSummary'
 
 import { PrDialog } from './molecules/Dialog'
 export type { PrDialogProps } from './molecules/Dialog'
