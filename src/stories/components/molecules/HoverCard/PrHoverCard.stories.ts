@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { PrBadge } from '../../../../components/atoms/Badge'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrHoverCard } from '../../../../components/molecules/HoverCard'
@@ -38,4 +39,37 @@ export const Default: Story = {
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('button', { name: 'Survoler le dossier' })
+    const card = () => document.querySelector('.pr-hover-card')
+
+    // Keyboard: focusing the trigger opens the card too, so it is not mouse only.
+    await userEvent.tab()
+    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(card()).toHaveTextContent('Dossier operationnel'), { timeout: 2000 })
+    await expect(trigger).toHaveAttribute('data-state', 'open')
+
+    // Escape dismisses it and the focus stays on the trigger.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(card()).not.toBeInTheDocument(), { timeout: 2000 })
+    await expect(trigger).toHaveFocus()
+    await expect(trigger).toHaveAttribute('data-state', 'closed')
+    await userEvent.tab()
+
+    // Mouse: it opens after the delay, with its content readable in the portal.
+    await userEvent.hover(trigger)
+    await waitFor(() => expect(card()).toBeInTheDocument(), { timeout: 2000 })
+    await expect(within(document.body).getByText('Derniere mise a jour il y a 12 minutes.')).toBeVisible()
+
+    // Pointing at the card keeps it open, so its content can be reached.
+    await userEvent.unhover(trigger)
+    await userEvent.hover(card()!)
+    // Wait past the 150 ms close delay: the card must still be there.
+    await new Promise(resolve => setTimeout(resolve, 400))
+    await expect(card()).toBeInTheDocument()
+
+    await userEvent.unhover(card()!)
+    await userEvent.hover(canvasElement)
+    await waitFor(() => expect(card()).not.toBeInTheDocument(), { timeout: 2000 })
+  },
 }

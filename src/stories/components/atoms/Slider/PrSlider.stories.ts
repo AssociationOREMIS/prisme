@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrSlider } from '../../../../components/atoms/Slider'
 import '../../../stories.css'
@@ -27,8 +28,67 @@ export const Default: Story = {
       const value = ref(4)
       return { args, value }
     },
-    template: '<PrSlider v-model="value" v-bind="args" />',
+    template: `
+      <div class="story-column">
+        <PrSlider v-model="value" v-bind="args" />
+        <output data-testid="value">{{ value }}</output>
+      </div>
+    `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const thumb = canvas.getByRole('slider', { name: 'Priorite' })
+    const shown = canvasElement.querySelector('.pr-slider__value')!
+    // The v-model, the value echoed by the component and the thumb's ARIA state all move together.
+    const expectValue = async (value: number) => {
+      await waitFor(() => expect(thumb).toHaveAttribute('aria-valuenow', String(value)))
+      await expect(canvas.getByTestId('value')).toHaveTextContent(String(value))
+      await expect(shown).toHaveTextContent(String(value))
+    }
+
+    await expect(thumb).toHaveAttribute('aria-valuemin', '0')
+    await expect(thumb).toHaveAttribute('aria-valuemax', '10')
+    await expectValue(4)
+
+    // The thumb is the only stop in the tab order.
+    await userEvent.tab()
+    await expect(thumb).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expectValue(5)
+    await userEvent.keyboard('{ArrowUp}')
+    await expectValue(6)
+    await userEvent.keyboard('{ArrowLeft}')
+    await expectValue(5)
+    await userEvent.keyboard('{ArrowDown}')
+    await expectValue(4)
+    await userEvent.keyboard('{Home}')
+    await expectValue(0)
+    await userEvent.keyboard('{End}')
+    await expectValue(10)
+    // A page key moves ten steps at once, clamped to the bounds.
+    await userEvent.keyboard('{PageDown}')
+    await expectValue(0)
+    await userEvent.keyboard('{PageUp}')
+    await expectValue(10)
+    // Already at the max: nothing goes past it.
+    await userEvent.keyboard('{ArrowRight}')
+    await expectValue(10)
+
+    // A press on the track moves the thumb there: at 30 % of a 0 to 10 track, the value is 3.
+    const track = canvasElement.querySelector('.pr-slider__track')!.getBoundingClientRect()
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: canvasElement.querySelector('.pr-slider__root')!,
+      coords: { clientX: track.left + track.width * 0.3, clientY: track.top + track.height / 2 },
+    })
+    await expectValue(3)
+
+    // The thumb is a span, not a labelable element: the label's click must still focus it.
+    await userEvent.click(document.body)
+    await userEvent.click(canvas.getByText('Priorite'))
+    await expect(thumb).toHaveFocus()
+  },
 }
 
 export const States: Story = {
@@ -41,4 +101,18 @@ export const States: Story = {
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const disabled = canvas.getByRole('slider', { name: 'Desactive' })
+    // Only the enabled slider takes the focus, a disabled one is skipped.
+    await userEvent.tab()
+    await expect(canvas.getByRole('slider', { name: 'Standard' })).toHaveFocus()
+    await userEvent.tab()
+    await expect(disabled).not.toHaveFocus()
+    await expect(disabled).not.toHaveAttribute('tabindex')
+    await expect(disabled).toHaveAttribute('data-disabled')
+    // Screen readers announce it as disabled too, not only greyed out.
+    await expect(disabled).toHaveAttribute('aria-disabled', 'true')
+    await expect(disabled).toHaveAttribute('aria-valuenow', '60')
+  },
 }

@@ -54,7 +54,7 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
        and its status hidden, a French one (messages.stepper.status) takes its place. -->
   <StepperRoot
     v-slot="{ modelValue: currentStep }"
-    class="pr-stepper pr:relative pr:flex pr:max-w-full pr:[&>[role=status]:not(.pr-stepper__status)]:hidden"
+    class="pr-stepper pr:relative pr:flex pr:max-w-full pr:[&>[role=status]:not([data-pr-stepper-status])]:hidden"
     :aria-label="ariaLabel ?? messages.stepper.label"
     :class="orientation === 'vertical' ? 'pr:flex-col pr:gap-0' : 'pr:flex-row pr:items-start pr:overflow-x-auto pr:p-1'"
     :model-value="modelValue"
@@ -85,7 +85,7 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
           class="pr-stepper__trigger pr:flex pr:cursor-pointer pr:items-center pr:justify-center pr:rounded-full pr:border-0 pr:bg-transparent pr:p-0 pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:group-data-[disabled]/item:cursor-not-allowed pr:group-data-[disabled]/item:opacity-50"
         >
           <StepperIndicator
-            class="pr-stepper__indicator pr:flex pr:h-8 pr:w-8 pr:shrink-0 pr:items-center pr:justify-center pr:rounded-full pr:border-2 pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:group-data-[state=active]/item:border-[var(--pr-color-primary)] pr:group-data-[state=active]/item:bg-[var(--pr-color-primary)] pr:group-data-[state=active]/item:text-[color:var(--pr-color-primary-contrast)] pr:group-data-[state=completed]/item:border-[var(--pr-color-primary)] pr:group-data-[state=completed]/item:bg-[var(--pr-color-primary)] pr:group-data-[state=completed]/item:text-[color:var(--pr-color-primary-contrast)] pr:group-data-[state=incomplete]/item:border-[var(--pr-color-border-strong)] pr:group-data-[state=incomplete]/item:bg-[var(--pr-color-surface)] pr:group-data-[state=incomplete]/item:text-[color:var(--pr-color-text-muted)]"
+            class="pr-stepper__indicator pr:flex pr:h-8 pr:w-8 pr:shrink-0 pr:items-center pr:justify-center pr:rounded-full pr:border-2 pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:group-data-[state=active]/item:border-[var(--pr-color-primary)] pr:group-data-[state=active]/item:bg-[var(--pr-color-primary)] pr:group-data-[state=active]/item:text-[color:var(--pr-color-primary-contrast)] pr:group-data-[state=completed]/item:border-[var(--pr-color-primary)] pr:group-data-[state=completed]/item:bg-[var(--pr-color-primary)] pr:group-data-[state=completed]/item:text-[color:var(--pr-color-primary-contrast)] pr:group-data-[state=inactive]/item:border-[var(--pr-color-border-strong)] pr:group-data-[state=inactive]/item:bg-[var(--pr-color-surface)] pr:group-data-[state=inactive]/item:text-[color:var(--pr-color-text-muted)]"
           >
             <Check :size="14" aria-hidden="true" class="pr:hidden pr:group-data-[state=completed]/item:block" />
             <span :id="`${stepId(index)}-number`" class="pr:group-data-[state=completed]/item:hidden"><span class="pr:sr-only">{{ `${messages.stepper.step} ` }}</span>{{ index + 1 }}</span>
@@ -105,7 +105,7 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
         <StepperTitle
           :id="`${stepId(index)}-title`"
           as="span"
-          class="pr-stepper__title pr:block pr:my-[1.33em] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:group-data-[state=incomplete]/item:text-[color:var(--pr-color-text-muted)]"
+          class="pr-stepper__title pr:block pr:my-[1.33em] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:group-data-[state=inactive]/item:text-[color:var(--pr-color-text-muted)]"
         >
           {{ step.label }}
         </StepperTitle>
@@ -117,6 +117,6 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
         </StepperDescription>
       </div>
     </StepperItem>
-    <p class="pr-stepper__status pr:sr-only" role="status">{{ currentStep ? messages.stepper.status(currentStep, steps.length) : '' }}</p>
+    <p class="pr-stepper__status pr:sr-only" role="status" data-pr-stepper-status>{{ currentStep ? messages.stepper.status(currentStep, steps.length) : '' }}</p>
   </StepperRoot>
 </template>
