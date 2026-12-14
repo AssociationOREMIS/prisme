@@ -20,6 +20,7 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 
 ### Corrections
 
+- **`mountPrismeIsolated()` : les parties flottantes gardent les styles de Prisme.** Les menus de `PrSelect`, `PrCombobox` et `PrDropdownMenu`, `PrDialog`, `PrSheet`, `PrAlertDialog`, `PrPopover`, `PrHoverCard` et `PrTooltip` se teleportaient dans le `<body>` du document, hors du shadow root, donc sans style. Ils vont maintenant dans un conteneur a l'interieur du shadow root, renvoye en `portalTarget`. La racine de l'app montee est desormais un `ConfigProvider` de reka-ui qui enveloppe le composant.
 - **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.
 
 ## 1.0.0-rc.24 (2026-12-09)

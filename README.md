@@ -914,7 +914,7 @@ if (host) {
 }
 ```
 
-`mountPrismeIsolated()` renvoie `{ app, shadowRoot, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.).
+`mountPrismeIsolated()` renvoie `{ app, shadowRoot, portalTarget, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.). Les parties flottantes des composants (menus de `PrSelect` et `PrDropdownMenu`, `PrDialog`, `PrPopover`, `PrTooltip`...) sont teleportees dans `portalTarget`, a l'interieur du shadow root, et gardent donc les styles de Prisme. Elles le sont par le `teleportTo` du `ConfigProvider` de reka-ui, qui enveloppe le composant.
 
 #### Theme
 
