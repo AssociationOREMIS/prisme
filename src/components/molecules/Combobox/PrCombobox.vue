@@ -104,6 +104,7 @@ defineSlots<{
 const generatedId = useId()
 const inputId = computed(() => props.id ?? `pr-combobox-${generatedId}`)
 const hintId = computed(() => `${inputId.value}-hint`)
+const labelId = computed(() => `${inputId.value}-label`)
 const errorId = computed(() => `${inputId.value}-error`)
 // The error, then the hint: the hint stays shown with the error, the format it gives is what
 // fixing the error needs (RGAA 11.10).
@@ -290,7 +291,7 @@ function labelFor(value: string) {
 
 <template>
   <div v-bind="rootAttrs()" class="pr-combobox pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :for="inputId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="inputId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
     <div :class="fieldRowClass(Boolean($slots.append))">
       <ComboboxRoot
         ref="rootRef"
@@ -366,6 +367,8 @@ function labelFor(value: string) {
             position="popper"
             :side-offset="8"
             :collision-padding="8"
+            :aria-labelledby="label ? labelId : undefined"
+            :aria-label="label ? undefined : (controlAttrs()['aria-label'] as string | undefined) ?? fieldPlaceholder"
           >
             <ComboboxViewport class="pr-combobox__viewport pr:p-[var(--pr-space-2)]">
               <!-- Server-side search says where it stands: type more, searching, no result, failure.

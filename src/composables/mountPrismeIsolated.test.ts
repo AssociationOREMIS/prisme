@@ -2,8 +2,8 @@
 //
 // Needs a real DOM (attachShadow, document.body) that the rest of Prisme's
 // unit tests (plain `environment: 'node'`) don't require.
-import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { PrPopover } from '../components/molecules/Popover'
 import { mountPrismeIsolated } from './mountPrismeIsolated'
 
@@ -157,11 +157,9 @@ describe('mountPrismeIsolated @property rules', () => {
     // jsdom has no ResizeObserver, which the popover's positioning uses.
     globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
     const { shadowRoot, portalTarget } = mountPrismeIsolated(WithPopover, target)
-    await nextTick()
-    await nextTick()
 
     expect(portalTarget.parentNode).toBe(shadowRoot)
-    expect(portalTarget.querySelector('.popover-text')?.textContent).toBe('Contenu du popover')
+    await vi.waitFor(() => expect(portalTarget.querySelector('.popover-text')?.textContent).toBe('Contenu du popover'))
     expect(document.body.querySelector('.popover-text')).toBeNull()
   })
 })

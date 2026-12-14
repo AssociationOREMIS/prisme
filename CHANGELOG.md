@@ -30,6 +30,12 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - **`PrSlider` desactive** : le curseur (`role="slider"`) porte maintenant `aria-disabled="true"`. Il n'etait que grise et retire de l'ordre de tabulation, et un lecteur d'ecran l'annoncait comme utilisable.
 - **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.
 
+
+### Dependances
+
+- tiptap 3.31.3 -> 3.35.2 (versions testees ; les `peerDependencies` acceptent toujours `^3.31.3`, mais tous les paquets tiptap d'une app doivent avoir la meme version), `tiptap-extension-resize-image` 1.5.1, `reka-ui` 2.12.0, `@lucide/vue` 1.91.0, Storybook 10.6.10, Vite 8.4, Vue 3.5.47, Tailwind 4.3.5, Playwright 1.66 et les outils de lint et de type. `npm audit` ne trouve plus aucune faille (`cross-spawn` critique corrige ; `glob` et `minimatch` de `js-beautify`, utilise par `@vue/test-utils`, forces a des versions corrigees par `overrides`).
+- Avec `reka-ui` 2.12, la liste d'options de `PrCombobox` (`role="listbox"`) n'avait plus de nom accessible : elle porte maintenant celui du champ (`aria-labelledby` vers son libelle, sinon son `aria-label` ou son placeholder).
+- Non mis a jour, migrations a part : Storybook 11, Vitest 5, TypeScript 7, jsdom 29, `@types/node` 26, et `eslint-plugin-vue` 10.13 (sa chaine de dependances facultatives, jusqu'a `vite-plus`, bloque la resolution de npm).
 ## 1.0.0-rc.24 (2026-12-09)
 
 Vingt-quatrieme version candidate, sous le tag npm `next`. Placer ce qu'on veut ou on veut dans `PrNavbar`, des menus de navigation qui s'ouvrent au survol, des sections repliables qui glissent. Aucun changement cassant : sans `layout`, la barre est la meme qu'avant. Les groupes de `PrNavigationMenu` s'ouvrent maintenant aussi au survol.

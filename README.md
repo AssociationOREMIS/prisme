@@ -167,7 +167,7 @@ async function uploadImage(file: File, onProgress?: (percent: number) => void) {
 Ses dependances tiptap (`@tiptap/*`, `lowlight`, `tiptap-extension-resize-image`) sont des `peerDependencies` optionnelles : installez-les explicitement dans l'application consommatrice (memes versions que celles listees dans `package.json#peerDependencies` de Prisme) :
 
 ```bash
-npm install @tiptap/vue-3@3.31.3 @tiptap/starter-kit@3.31.3 @tiptap/extension-link@3.31.3 # ... voir peerDependencies
+npm install @tiptap/vue-3@3.35.2 @tiptap/starter-kit@3.35.2 @tiptap/extension-link@3.35.2 # ... voir peerDependencies
 ```
 
 Le node tiptap `Callout` utilise par l'editeur est aussi exporte separement, pour une app qui monterait son propre editeur tiptap sans passer par `PrRichTextEditor` :
@@ -237,7 +237,7 @@ const slashItems: PrRichTextEditorSlashItem[] = [{
 <PrRichTextEditor v-model="content" variant="blocks" :extensions="[Banner]" :slash-items="slashItems" />
 ```
 
-`@oremis/prisme/editor` exporte aussi les outils de la variante : `filterSlashItems`, `keepSlashMenuOpen`, `moveBlock`, `duplicateBlock`, `deleteBlock`, `topBlockPos`, `htmlToSource`, et les extensions `SlashCommand` et `BlockKeys`. Les textes (titres et mots-cles des blocs, menu, onglets) passent par `messages.richTextEditor` (`slashBlock`, `blockMenu`, `viewWrite`...). La variante utilise en plus deux paquets tiptap, eux aussi en `peerDependencies` optionnelles : `@tiptap/pm` et `@tiptap/extension-bubble-menu` (3.31.3).
+`@oremis/prisme/editor` exporte aussi les outils de la variante : `filterSlashItems`, `keepSlashMenuOpen`, `moveBlock`, `duplicateBlock`, `deleteBlock`, `topBlockPos`, `htmlToSource`, et les extensions `SlashCommand` et `BlockKeys`. Les textes (titres et mots-cles des blocs, menu, onglets) passent par `messages.richTextEditor` (`slashBlock`, `blockMenu`, `viewWrite`...). La variante utilise en plus deux paquets tiptap, eux aussi en `peerDependencies` optionnelles : `@tiptap/pm` et `@tiptap/extension-bubble-menu` (3.35.2).
 
 #### Accessibilite de l'editeur et du contenu produit
 
