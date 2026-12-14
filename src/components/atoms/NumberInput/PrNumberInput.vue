@@ -65,15 +65,23 @@ const describedBy = computed(() => [
 // value: the field keeps it, while a real v-model controls it.
 const { value: currentValue, set: setCurrentValue } = useFieldValue(props, () => null)
 
-function setValue(value: number | null) {
+/** `showInField`: the field shows the value even while it has the focus (keyboard steps). */
+function setValue(value: number | null, showInField = !isFocused.value) {
   setCurrentValue(value)
-  if (!isFocused.value) inputValue.value = value === null ? '' : String(value)
+  if (showInField) inputValue.value = value === null ? '' : String(value)
   emit('update:modelValue', value)
 }
 
 // Rounded to the step's decimals: 0.1 + 0.2 gives 0.3, not 0.30000000000000004.
 const stepDecimals = computed(() => (String(props.step).split('.')[1] ?? '').length)
 const roundToStep = (value: number) => Number(value.toFixed(stepDecimals.value))
+
+// The phone keyboard: digits only, or with the decimal separator. Neither has a minus sign on
+// iOS: when the value may be negative, the browser's own keyboard for a number field stays.
+const inputMode = computed(() => {
+  if (props.min === undefined || props.min < 0) return undefined
+  return stepDecimals.value ? 'decimal' : 'numeric'
+})
 
 const canDecrement = computed(() => {
   if (props.disabled) return false
@@ -94,14 +102,40 @@ function clamp(value: number): number {
   return v
 }
 
-function decrement() {
-  if (!canDecrement.value) return
-  setValue(clamp(roundToStep((currentValue.value ?? 0) - props.step)))
+/** Moves the value by `steps` steps (negative: down), within min and max. */
+function stepBy(steps: number, showInField?: boolean) {
+  if (steps < 0 ? !canDecrement.value : !canIncrement.value) return
+  setValue(clamp(roundToStep((currentValue.value ?? 0) + steps * props.step)), showInField)
 }
 
-function increment() {
-  if (!canIncrement.value) return
-  setValue(clamp(roundToStep((currentValue.value ?? 0) + props.step)))
+const decrement = () => stepBy(-1)
+const increment = () => stepBy(1)
+
+/*
+ * Keyboard, as the spinbutton pattern (WAI-ARIA APG): the arrows move one step, Page Up and Page
+ * Down ten, Home and End go to the minimum and the maximum. The browser's own arrows skipped the
+ * step rounding and the v-model; it also had no Page or Home/End keys.
+ */
+function onKeydown(event: KeyboardEvent) {
+  if (props.disabled || event.altKey || event.ctrlKey || event.metaKey) return
+
+  const steps = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key]
+  let target: number | undefined
+  if (steps !== undefined) {
+    stepBy(steps, true)
+  }
+  else if (event.key === 'Home' && props.min !== undefined) {
+    target = props.min
+  }
+  else if (event.key === 'End' && props.max !== undefined) {
+    target = props.max
+  }
+  else {
+    return
+  }
+
+  event.preventDefault()
+  if (target !== undefined && target !== currentValue.value) setValue(target, true)
 }
 
 // Local text buffer so the field can be visually emptied while typing
@@ -174,6 +208,7 @@ defineOptions({ inheritAttrs: false })
       </button>
       <input
         :id="inputId"
+        :inputmode="inputMode"
         v-bind="$attrs"
         class="pr-number-input__field pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-md)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)] pr:[appearance:textfield] pr:[&::-webkit-inner-spin-button]:appearance-none pr:[&::-webkit-outer-spin-button]:appearance-none"
         type="number"
@@ -188,6 +223,7 @@ defineOptions({ inheritAttrs: false })
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
         @input="onInput"
+        @keydown="onKeydown"
         @focus="onFocus"
         @blur="onBlur"
       >

@@ -18,6 +18,8 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 
 - **`PrFooter` : `accessibility`**, la mention obligatoire de l'etat de conformite d'un site public (« Accessibilite : partiellement conforme », RGAA), en tete des liens legaux et liee a la declaration d'accessibilite. Nouveau type `PrFooterAccessibility`. Plutot qu'un composant `PrSiteFooter` en plus, `PrFooter` porte deja les liens attendus (mentions legales, plan du site, contact) dans `legal-links`.
 
+- **`PrNumberInput` au clavier**, comme un « spinbutton » (WAI-ARIA APG) : les fleches haut et bas avancent d'un pas, arrondi au pas (0,1 + 0,2 = 0,3) et borne par `min` et `max` ; Page haut et Page bas de dix pas ; Debut et Fin vont au minimum et au maximum. Le champ et le `v-model` suivent aussitot. Les fleches etaient laissees au navigateur (sans arrondi, et sans `v-model` dans les tests), Page et Debut/Fin ne faisaient rien. Sur telephone, le clavier est numerique, ou decimal pour un pas decimal (celui du navigateur reste quand la valeur peut etre negative, le seul qui ait le signe moins sur iOS).
+
 ### Corrections
 
 - **`PrRichTextEditor` : verificateur plus complet** (EN 301 549 11.8.4). En plus des images sans texte alternatif, l'editeur signale sous le texte les titres qui sautent un niveau (un « Sous-titre » sans « Titre » au-dessus) et les tableaux sans ligne d'en-tete. Nouvelle fonction `contentIssues(doc)` et type `PrContentIssues` (`@oremis/prisme/editor`), messages `richTextEditor.skippedHeadings` et `tablesWithoutHeaders`.
