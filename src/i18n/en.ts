@@ -138,6 +138,7 @@ export const prMessagesEn: PrMessages = {
     legalNav: 'Legal information',
     socials: 'Social networks',
     copyright: year => `© ${year} OREMIS association`,
+    accessibility: status => `Accessibility: ${{ none: 'not compliant', partial: 'partially compliant', full: 'fully compliant' }[status]}`,
   },
   linkList: {
     empty: 'No items.',

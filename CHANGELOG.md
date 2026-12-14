@@ -16,6 +16,8 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 
 - **Sidebar repliee : le libelle de chaque entree dans une infobulle**, au survol comme au focus clavier (RGAA 10.4). Avant, il n'etait que dans un attribut `title`, montre par le navigateur au survol seulement, apres un delai.
 
+- **`PrFooter` : `accessibility`**, la mention obligatoire de l'etat de conformite d'un site public (« Accessibilite : partiellement conforme », RGAA), en tete des liens legaux et liee a la declaration d'accessibilite. Nouveau type `PrFooterAccessibility`. Plutot qu'un composant `PrSiteFooter` en plus, `PrFooter` porte deja les liens attendus (mentions legales, plan du site, contact) dans `legal-links`.
+
 ### Corrections
 
 - **`PrCombobox` a valeur unique aussi haut qu'un `PrInput` ou un `PrSelect`** : sa boite ajoutait sa propre marge verticale a celle de l'input, et sa fleche passait sous l'input dans une colonne etroite. Une rangee de filtres n'etait pas alignee. La marge et le retour a la ligne ne servent plus qu'aux etiquettes d'un combobox multiple. Une app qui le contournait en CSS (`.pr-combobox__anchor:not(:has(.pr-combobox__tag))`) peut retirer ce contournement.

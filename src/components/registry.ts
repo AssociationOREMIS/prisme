@@ -247,7 +247,7 @@ import { PrPanel } from './layouts/Panel'
 export type { PrPanelProps } from './layouts/Panel'
 
 import { PrFooter } from './layouts/Footer'
-export type { PrFooterProps, PrFooterColumn, PrFooterLink, PrFooterSocial } from './layouts/Footer'
+export type { PrFooterProps, PrFooterAccessibility, PrFooterColumn, PrFooterLink, PrFooterSocial } from './layouts/Footer'
 
 import { PrChatWindow } from './molecules/ChatWindow'
 export type { PrChatWindowProps } from './molecules/ChatWindow'

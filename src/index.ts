@@ -203,6 +203,7 @@ export type {
   PrBandProps,
   PrPanelProps,
   PrFooterProps,
+  PrFooterAccessibility,
   PrFooterColumn,
   PrFooterLink,
   PrFooterSocial,

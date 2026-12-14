@@ -154,6 +154,8 @@ export interface PrMessages {
     /** Name of the group of social network links. */
     socials: string
     copyright: (year: number) => string
+    /** The compliance statement every public site must show (RGAA, French law of 11 February 2005). */
+    accessibility: (status: 'none' | 'partial' | 'full') => string
   }
   linkList: {
     empty: string
@@ -502,6 +504,7 @@ export const prMessagesFr: PrMessages = {
     legalNav: 'Informations légales',
     socials: 'Réseaux sociaux',
     copyright: year => `© ${year} Association OREMIS`,
+    accessibility: status => `Accessibilité : ${{ none: 'non conforme', partial: 'partiellement conforme', full: 'totalement conforme' }[status]}`,
   },
   linkList: {
     empty: 'Aucun élément.',

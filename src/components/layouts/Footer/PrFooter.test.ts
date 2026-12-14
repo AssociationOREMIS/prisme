@@ -80,4 +80,17 @@ describe('PrFooter', () => {
     }
     expect(wrapper.find('.pr-footer__legal a').attributes('href')).toBe('/mentions')
   })
+
+  it('shows the accessibility statement first among the legal links', () => {
+    const wrapper = mount(PrFooter, { props: { accessibility: { status: 'partial', href: '/accessibilite' }, legalLinks: [{ label: 'Mentions légales', href: '/mentions' }] } })
+    const links = wrapper.findAll('.pr-footer__legal a')
+    expect(links.map(link => link.text())).toEqual(['Accessibilité : partiellement conforme', 'Mentions légales'])
+    expect(links[0].attributes('href')).toBe('/accessibilite')
+  })
+
+  it('shows the statement as text when the site has no accessibility statement page yet', () => {
+    const wrapper = mount(PrFooter, { props: { accessibility: { status: 'none' } } })
+    expect(wrapper.find('.pr-footer__legal').text()).toBe('Accessibilité : non conforme')
+    expect(wrapper.find('.pr-footer__legal a').exists()).toBe(false)
+  })
 })

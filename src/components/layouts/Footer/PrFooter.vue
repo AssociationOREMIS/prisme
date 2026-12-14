@@ -27,6 +27,18 @@ export interface PrFooterSocial {
   icon: Component
 }
 
+/**
+ * The compliance statement of the site (RGAA): its status, and the accessibility statement it links to.
+ * `none`: « non conforme », `partial`: « partiellement conforme », `full`: « totalement conforme ».
+ */
+export interface PrFooterAccessibility {
+  status: 'none' | 'partial' | 'full'
+  /** Address of the accessibility statement. */
+  href?: string
+  /** Route of the accessibility statement in the app's Vue Router (see `PrLink`). */
+  to?: PrLinkTo
+}
+
 export interface PrFooterProps {
   /** Name of the site, shown after the logo with a thin divider. */
   siteName?: string
@@ -48,6 +60,11 @@ export interface PrFooterProps {
   socials?: PrFooterSocial[]
   /** Links of the bottom line (legal notice, accessibility, privacy), in a navigation landmark. */
   legalLinks?: PrFooterLink[]
+  /**
+   * « Accessibilité : partiellement conforme », first of the legal links, to the accessibility statement:
+   * the mention a public site must show on every page.
+   */
+  accessibility?: PrFooterAccessibility
   /** Text of the bottom line, `© <year> Association OREMIS` by default. */
   copyright?: string
   /**
@@ -71,6 +88,7 @@ const props = withDefaults(defineProps<PrFooterProps>(), {
   columns: () => [],
   socials: () => [],
   legalLinks: () => [],
+  accessibility: undefined,
   copyright: undefined,
   width: 'full',
   flush: false,
@@ -173,8 +191,12 @@ const linkClass = 'pr-footer__link pr:inline-flex pr:min-h-6 pr:items-center pr:
       <p class="pr-footer__copyright pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">
         {{ resolvedCopyright }}
       </p>
-      <nav v-if="legalLinks.length" class="pr-footer__legal" :aria-label="messages.footer.legalNav">
+      <nav v-if="legalLinks.length || accessibility" class="pr-footer__legal" :aria-label="messages.footer.legalNav">
         <ul class="pr:m-0 pr:flex pr:list-none pr:flex-wrap pr:gap-x-[var(--pr-space-5)] pr:gap-y-[var(--pr-space-1)] pr:p-0">
+          <li v-if="accessibility" class="pr-footer__accessibility">
+            <PrLink v-if="accessibility.href || accessibility.to" :href="accessibility.href" :to="accessibility.to" :class="linkClass">{{ messages.footer.accessibility(accessibility.status) }}</PrLink>
+            <span v-else class="pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">{{ messages.footer.accessibility(accessibility.status) }}</span>
+          </li>
           <li v-for="link in legalLinks" :key="linkKey(link)">
             <PrLink :href="link.href" :to="link.to" :class="linkClass">{{ link.label }}</PrLink>
           </li>
