@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import axe from 'axe-core'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { History, LogOut, MapPin } from '@lucide/vue'
 import { PrNavbar, PrNavbarUserMenu } from '../../../../index'
 import '../../navigation.stories.css'
@@ -50,6 +52,22 @@ export const Default: Story = {
       </div>
     `,
   }),
+  // The header (name, email, roles) is no menu item: axe checks the open menu's ARIA (required children,
+  // allowed roles and attributes), then the menu is closed for the page check, which a modal menu's
+  // aria-hidden page would fail.
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /Jean Dupont/ }))
+    const menu = await waitFor(() => within(document.body).getByRole('menu'))
+    const header = document.getElementById(menu.getAttribute('aria-describedby') ?? '')
+    await expect(header).toHaveTextContent('jean.dupont@oremis.fr')
+    await expect(within(menu).getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Mes demandes', 'Déconnexion'])
+
+    const results = await axe.run(menu, { runOnly: { type: 'tag', values: ['cat.aria', 'wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } })
+    await expect(results.violations.map(violation => violation.id)).toEqual([])
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
+  },
 }
 
 export const WithExtraItem: Story = {
