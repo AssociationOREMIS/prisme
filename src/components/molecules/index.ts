@@ -45,6 +45,8 @@ export type { PrPopoverProps } from './Popover'
 
 export { PrRadioGroup } from './RadioGroup'
 export type { PrRadioGroupProps, PrRadioOption } from './RadioGroup'
+export { PrCheckboxGroup } from './CheckboxGroup'
+export type { PrCheckboxGroupProps, PrCheckboxOption } from './CheckboxGroup'
 
 export { PrSelect } from './Select'
 export type { PrSelectOption, PrSelectProps } from './Select'

@@ -300,6 +300,14 @@ Actions disponibles (`prButtonActions`) : `view`, `edit`, `delete`, `remove`, `r
 
 Sans le slot, le champ est dispose comme avant. Un `PrCombobox` a valeur unique a la meme hauteur qu'un `PrInput` ou un `PrSelect` voisin.
 
+### Plusieurs reponses a une question (`PrCheckboxGroup`)
+
+`PrCheckboxGroup` pose des cases a cocher dans un `fieldset` dont la `legend` est la question (RGAA 11.5) : un lecteur d'ecran la lit avec chaque case. `v-model` recoit les valeurs cochees dans l'ordre des options. En Blade, `name="missions[]"` envoie les valeurs cochees en tableau a Laravel, et `default-value` donne celles cochees au depart.
+
+```html
+<pr-checkbox-group name="missions[]" label="Missions qui vous interessent" :options='@json($missions)' :default-value='@json(old('missions', []))' required></pr-checkbox-group>
+```
+
 ### Recherche cote serveur (`PrCombobox`)
 
 ```blade

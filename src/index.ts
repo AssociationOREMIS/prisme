@@ -34,6 +34,7 @@ export { PrPagination } from './components/molecules/Pagination'
 export { PrPopover } from './components/molecules/Popover'
 export { PrProgress } from './components/atoms/Progress'
 export { PrRadioGroup } from './components/molecules/RadioGroup'
+export { PrCheckboxGroup } from './components/molecules/CheckboxGroup'
 export { PrScrollArea } from './components/molecules/ScrollArea'
 export { PrSelect } from './components/molecules/Select'
 export { PrSheet } from './components/molecules/Sheet'
@@ -142,6 +143,8 @@ export type {
   PrPopoverProps,
   PrProgressProps,
   PrRadioGroupProps,
+  PrCheckboxGroupProps,
+  PrCheckboxOption,
   PrRadioOption,
   PrRejectedFile,
   PrScrollAreaProps,

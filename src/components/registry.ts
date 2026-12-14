@@ -93,6 +93,8 @@ import { PrProgress } from './atoms/Progress'
 export type { PrProgressProps } from './atoms/Progress'
 
 import { PrRadioGroup } from './molecules/RadioGroup'
+import { PrCheckboxGroup } from './molecules/CheckboxGroup'
+export type { PrCheckboxGroupProps, PrCheckboxOption } from './molecules/CheckboxGroup'
 export type { PrRadioGroupProps, PrRadioOption } from './molecules/RadioGroup'
 
 import { PrSelect } from './molecules/Select'
@@ -302,6 +304,7 @@ export const componentRegistry = {
   PrPopover,
   PrProgress,
   PrRadioGroup,
+  PrCheckboxGroup,
   PrScrollArea,
   PrSelect,
   PrSheet,
