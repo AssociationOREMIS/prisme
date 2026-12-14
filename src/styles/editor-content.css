@@ -165,6 +165,15 @@
   border-collapse: collapse;
 }
 
+/* The caption (RGAA 5.4), the title of the table: above it, aligned with its first column. */
+.pr-editor-content table caption {
+  caption-side: top;
+  padding-bottom: var(--pr-space-2);
+  text-align: start;
+  font-weight: 600;
+  color: var(--pr-color-heading);
+}
+
 .pr-editor-content table td,
 .pr-editor-content table th {
   border: 1px solid var(--pr-color-border);

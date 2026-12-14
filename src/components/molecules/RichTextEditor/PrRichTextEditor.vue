@@ -35,6 +35,7 @@ import {
   Subscript as SubscriptIcon,
   Superscript as SuperscriptIcon,
   Table2,
+  TableProperties,
   TriangleAlert,
   Undo2,
   Plus,
@@ -64,6 +65,7 @@ import { AccessibleImage, imageWidthAttributes, PR_IMAGE_WIDTHS, type PrImageWid
 import { AccessibleTaskItem, taskText } from '../../../tiptap/accessible-task-item'
 import { AccessibleYoutube } from '../../../tiptap/accessible-youtube'
 import { Callout } from '../../../tiptap/callout'
+import { AccessibleTable, PR_COLUMN_WIDTHS, type PrColumnWidth } from '../../../tiptap/accessible-table'
 import { ScopedTableHeader } from '../../../tiptap/scoped-table-header'
 import { PR_TEXT_COLORS, textColorNamed, type PrTextColorName } from '../../../tiptap/text-colors'
 import { PrButton } from '../../atoms/Button'
@@ -191,6 +193,7 @@ const emojiMenuId = computed(() => `${fieldId.value}-emoji-menu`)
 const colorTriggerId = computed(() => `${fieldId.value}-color-trigger`)
 const colorMenuId = computed(() => `${fieldId.value}-color-menu`)
 const imagePanelTitleId = computed(() => `${fieldId.value}-image-panel-title`)
+const tablePanelTitleId = computed(() => `${fieldId.value}-table-panel-title`)
 const blocksHelpId = computed(() => `${fieldId.value}-blocks-help`)
 const slashMenuId = computed(() => `${fieldId.value}-slash-menu`)
 const blockMenuId = computed(() => `${fieldId.value}-block-menu`)
@@ -670,7 +673,8 @@ const editor = useEditor({
     Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: null, rel: null } }),
     AccessibleImage.configure({ minWidth: 80, maxWidth: PR_IMAGE_WIDTHS.full }),
     AccessibleYoutube.configure({ nocookie: true, width: 640, height: 360, defaultTitle: messages.richTextEditor.youtubeDefaultTitle }),
-    TableKit.configure({ table: { resizable: true }, tableHeader: false }),
+    TableKit.configure({ table: false, tableHeader: false }),
+    AccessibleTable.configure({ resizable: true }),
     ScopedTableHeader,
     Placeholder.configure({ placeholder: props.placeholder ?? (isBlocks ? messages.richTextEditor.blocksPlaceholder : messages.richTextEditor.placeholder) }),
     Highlight,
@@ -927,6 +931,72 @@ function openSelectedImageProperties() {
 
   const width = (Object.keys(PR_IMAGE_WIDTHS) as PrImageWidth[]).find(key => PR_IMAGE_WIDTHS[key] === Number(node.attrs.width)) ?? null
   openImagePanel({ mode: 'edit', position }, typeof node.attrs.alt === 'string' ? node.attrs.alt : null, width)
+}
+
+/*
+ * Table panel: the caption of the table holding the cursor (RGAA 5.4) and the width of its current
+ * column, the keyboard alternative to dragging the column border.
+ */
+const TABLE_COLUMN_WIDTHS: { width: PrColumnWidth | 'auto', label: string }[] = [
+  { width: 'narrow', label: messages.richTextEditor.tableColumnNarrow },
+  { width: 'medium', label: messages.richTextEditor.tableColumnMedium },
+  { width: 'wide', label: messages.richTextEditor.tableColumnWide },
+  { width: 'auto', label: messages.richTextEditor.tableColumnAuto },
+]
+
+const isTablePanelOpen = ref(false)
+const tablePanelRef = ref<HTMLElement | null>(null)
+const tableCaption = ref('')
+const tableColumnWidth = ref<PrColumnWidth | 'auto' | null>(null)
+let tablePanelReturnFocus: HTMLElement | null = null
+
+/** Width of the column holding the cursor, as one of the panel's choices (`null`: another width). */
+function currentColumnWidth(): PrColumnWidth | 'auto' | null {
+  const cell = editor.value?.getAttributes('tableCell').colwidth ?? editor.value?.getAttributes('tableHeader').colwidth
+  const pixels = Array.isArray(cell) ? Number(cell[0]) : 0
+  if (!pixels) return 'auto'
+
+  return (Object.keys(PR_COLUMN_WIDTHS) as PrColumnWidth[]).find(key => PR_COLUMN_WIDTHS[key] === pixels) ?? null
+}
+
+async function openTablePanel() {
+  const instance = editor.value
+  if (!instance?.isActive('table')) return
+
+  const active = document.activeElement
+  tablePanelReturnFocus = active instanceof HTMLElement && toolbarRef.value?.contains(active) ? active : null
+  tableCaption.value = String(instance.getAttributes('table').caption ?? '')
+  tableColumnWidth.value = currentColumnWidth()
+  isTablePanelOpen.value = true
+  await nextTick()
+  tablePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
+}
+
+function closeTablePanel(returnFocus: boolean) {
+  isTablePanelOpen.value = false
+  if (returnFocus && tablePanelReturnFocus?.isConnected) tablePanelReturnFocus.focus()
+  else if (returnFocus) focusEditor()
+  tablePanelReturnFocus = null
+}
+
+function confirmTablePanel() {
+  const width = tableColumnWidth.value
+  const chain = editor.value?.chain().focus().setTableCaption(tableCaption.value)
+  if (width !== null) chain?.setColumnWidth(width === 'auto' ? null : width)
+  chain?.run()
+  closeTablePanel(false)
+}
+
+function onTablePanelKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closeTablePanel(true)
+  }
+  else if (event.key === 'Enter' && (event.target as HTMLElement).matches('input[type="text"]')) {
+    event.preventDefault()
+    confirmTablePanel()
+  }
 }
 
 /**
@@ -1416,6 +1486,10 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
                 :title="messages.richTextEditor.table" :aria-label="messages.richTextEditor.table" @click="insertTable">
           <Table2 :size="16" aria-hidden="true" />
         </button>
+        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('table')"
+                :title="messages.richTextEditor.tableProperties" :aria-label="messages.richTextEditor.tableProperties" @click="openTablePanel">
+          <TableProperties :size="16" aria-hidden="true" />
+        </button>
         <div ref="emojiPickerRef" class="pr-rich-text-editor__emoji-picker pr:relative pr:inline-flex">
           <button :id="emojiTriggerId" ref="emojiTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                   :title="messages.richTextEditor.emoji" :aria-label="messages.richTextEditor.emoji"
@@ -1506,6 +1580,43 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
               {{ imagePanel.mode === 'insert' ? messages.richTextEditor.imageInsert : messages.richTextEditor.imageSave }}
             </PrButton>
             <PrButton size="sm" variant="ghost" @click="closeImagePanel(true)">
+              {{ messages.richTextEditor.cancel }}
+            </PrButton>
+          </div>
+        </div>
+
+        <!-- Caption of the table holding the cursor, and the width of its current column. -->
+        <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- Escape cancels and Enter confirms from the fields inside -->
+        <div
+          v-if="isTablePanelOpen"
+          ref="tablePanelRef"
+          class="pr-rich-text-editor__table-panel pr:grid pr:gap-[var(--pr-space-3)] pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-4)]"
+          role="group"
+          :aria-labelledby="tablePanelTitleId"
+          @keydown="onTablePanelKeydown"
+        >
+          <p :id="tablePanelTitleId" class="pr:m-0 pr:font-semibold">
+            {{ messages.richTextEditor.tablePanelTitle }}
+          </p>
+          <PrInput v-model="tableCaption" :label="messages.richTextEditor.tableCaption" :hint="messages.richTextEditor.tableCaptionHint" type="text" />
+          <div class="pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-2)]" role="group" :aria-label="messages.richTextEditor.tableColumnWidth">
+            <span class="pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold" aria-hidden="true">{{ messages.richTextEditor.tableColumnWidth }}</span>
+            <PrButton
+              v-for="option in TABLE_COLUMN_WIDTHS"
+              :key="option.width"
+              size="sm"
+              :variant="tableColumnWidth === option.width ? 'primary' : 'secondary'"
+              :aria-pressed="tableColumnWidth === option.width"
+              @click="tableColumnWidth = option.width"
+            >
+              {{ option.label }}
+            </PrButton>
+          </div>
+          <div class="pr:flex pr:flex-wrap pr:gap-[var(--pr-space-2)]">
+            <PrButton size="sm" @click="confirmTablePanel">
+              {{ messages.richTextEditor.imageSave }}
+            </PrButton>
+            <PrButton size="sm" variant="ghost" @click="closeTablePanel(true)">
               {{ messages.richTextEditor.cancel }}
             </PrButton>
           </div>

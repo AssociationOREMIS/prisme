@@ -221,6 +221,15 @@ export const prMessagesEn: PrMessages = {
     imageInsert: 'Insert the image',
     imageSave: 'Save',
     cancel: 'Cancel',
+    tableProperties: 'Table caption and columns',
+    tablePanelTitle: 'Table',
+    tableCaption: 'Table caption',
+    tableCaptionHint: 'The title of the table, in a few words. It is shown above it and read first by screen readers.',
+    tableColumnWidth: 'Column width',
+    tableColumnNarrow: 'Narrow',
+    tableColumnMedium: 'Medium',
+    tableColumnWide: 'Wide',
+    tableColumnAuto: 'Automatic',
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images have no alternative text: select them one by one, then use the "Image alternative text and size" button.`
       : '1 image has no alternative text: select it, then use the "Image alternative text and size" button.'),

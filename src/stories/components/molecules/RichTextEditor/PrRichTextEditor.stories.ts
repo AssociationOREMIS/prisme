@@ -254,6 +254,47 @@ export const TextColorPalette: Story = {
   },
 }
 
+// Table caption (RGAA 5.4) and column width from the keyboard: the "Légende et colonnes du tableau"
+// button, active in a table, opens a panel; Escape closes it, Enter in the caption field saves.
+export const TableCaptionAndColumns: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p>Planning</p><table><tbody><tr><th>Jour</th><th>Bénévole</th></tr><tr><td>Lundi</td><td>Camille MARTIN</td></tr></tbody></table>')
+      return { value }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" /><output data-testid="html">{{ value }}</output></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const button = canvas.getByRole('button', { name: 'Légende et colonnes du tableau' })
+    await expect(button).toBeDisabled()
+
+    // The caret in a cell (a click does not move it in a contenteditable, a DOM range does: ProseMirror
+    // follows the document's selection).
+    const cell = await waitFor(() => canvas.getByText('Camille MARTIN'))
+    cell.closest<HTMLElement>('[contenteditable="true"]')!.focus()
+    const range = document.createRange()
+    range.setStart(cell.firstChild!, 3)
+    range.collapse(true)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(range)
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+
+    const caption = await waitFor(() => canvas.getByRole('textbox', { name: 'Légende du tableau' }))
+    await expect(caption).toHaveFocus()
+    await expect(canvas.getByRole('button', { name: 'Automatique' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(canvas.getByRole('button', { name: 'Large' }))
+    await userEvent.type(caption, 'Permanences de la semaine{Enter}')
+
+    await waitFor(() => expect(canvas.getByTestId('html').textContent).toContain('<caption>Permanences de la semaine</caption>'))
+    await expect(canvas.getByTestId('html').textContent).toContain('colwidth="320"')
+    await expect(canvas.queryByRole('textbox', { name: 'Légende du tableau' })).toBeNull()
+    await expect(canvasElement.querySelector('[contenteditable] caption')).toHaveTextContent('Permanences de la semaine')
+  },
+}
+
 // What the editor writes for assistive technologies: alternative text of images, `scope` of table
 // headers, names of checklist boxes, a text prefix in callouts (hidden visually), underlined links.
 export const AccessibleContent: Story = {

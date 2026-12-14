@@ -250,6 +250,17 @@ export interface PrMessages {
     cancel: string
     /** Author-facing warning under the editor, e.g. "1 image sans texte alternatif". */
     imagesMissingAlt: (count: number) => string
+    /** Toolbar button, active in a table: its caption and the width of the current column. */
+    tableProperties: string
+    tablePanelTitle: string
+    tableCaption: string
+    tableCaptionHint: string
+    /** Group of buttons setting the width of the column holding the cursor. */
+    tableColumnWidth: string
+    tableColumnNarrow: string
+    tableColumnMedium: string
+    tableColumnWide: string
+    tableColumnAuto: string
     youtubeTitlePrompt: string
     /** `title` of a YouTube iframe whose author gave none. */
     youtubeDefaultTitle: string
@@ -589,6 +600,15 @@ export const prMessagesFr: PrMessages = {
     imageInsert: 'Insérer l\'image',
     imageSave: 'Enregistrer',
     cancel: 'Annuler',
+    tableProperties: 'Légende et colonnes du tableau',
+    tablePanelTitle: 'Tableau',
+    tableCaption: 'Légende du tableau',
+    tableCaptionHint: 'Le titre du tableau, en quelques mots. Il est affiché au-dessus et lu en premier par les lecteurs d\'écran.',
+    tableColumnWidth: 'Largeur de la colonne',
+    tableColumnNarrow: 'Étroite',
+    tableColumnMedium: 'Moyenne',
+    tableColumnWide: 'Large',
+    tableColumnAuto: 'Automatique',
     imagesMissingAlt: (count) => (count > 1
       ? `${count} images sans texte alternatif : sélectionnez-les une à une puis utilisez le bouton « Texte alternatif et taille de l'image ».`
       : '1 image sans texte alternatif : sélectionnez-la puis utilisez le bouton « Texte alternatif et taille de l\'image ».'),
