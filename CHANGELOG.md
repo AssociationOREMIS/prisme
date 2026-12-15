@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.26 (2026-12-15)
+
+Vingt-sixieme version candidate, sous le tag npm `next`. Un selecteur de couleurs large, `PrColorPicker`, et son usage dans l'editeur sur demande (`colors="extended"`), pour les e-mails ou la communication a besoin de ses propres couleurs. Aucun changement cassant : sans la nouvelle prop, l'editeur garde sa palette fermee. A verifier dans les apps qui passent `colors="extended"` : le nettoyeur HTML doit garder `mark` avec ses attributs `data-color` et `style` (`background-color`).
 
 ### Nouveautes
 
