@@ -580,89 +580,99 @@
  * `rgb(...)` (as hex in older texts): readable on white, they show a lighter shade of the same color
  * in the dark theme, readable on its dark surface (WCAG 1.4.3). `!important` wins over the inline style.
  */
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(185, 28, 28)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #b91c1c" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(185, 28, 28)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #b91c1c" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(185, 28, 28)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #b91c1c" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(185, 28, 28)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #b91c1c" i] {
   color: #fca5a5 !important;
 }
 
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(194, 65, 12)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #c2410c" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(194, 65, 12)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #c2410c" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(194, 65, 12)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #c2410c" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(194, 65, 12)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #c2410c" i] {
   color: #fdba74 !important;
 }
 
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(21, 128, 61)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #15803d" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(21, 128, 61)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #15803d" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(21, 128, 61)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #15803d" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(21, 128, 61)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #15803d" i] {
   color: #86efac !important;
 }
 
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(29, 78, 216)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #1d4ed8" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(29, 78, 216)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #1d4ed8" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(29, 78, 216)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #1d4ed8" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(29, 78, 216)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #1d4ed8" i] {
   color: #93c5fd !important;
 }
 
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(126, 34, 206)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #7e22ce" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(126, 34, 206)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #7e22ce" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(126, 34, 206)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #7e22ce" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(126, 34, 206)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #7e22ce" i] {
   color: #d8b4fe !important;
 }
 
-[data-pr-theme="dark"] .pr-editor-content [style*="color: rgb(75, 85, 99)" i],
-[data-pr-theme="dark"] .pr-editor-content [style*="color: #4b5563" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: rgb(75, 85, 99)" i],
-:host([data-pr-theme="dark"]) .pr-editor-content [style*="color: #4b5563" i] {
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(75, 85, 99)" i],
+[data-pr-theme="dark"] .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #4b5563" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(75, 85, 99)" i],
+:host([data-pr-theme="dark"]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #4b5563" i] {
   color: #d1d5db !important;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(185, 28, 28)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #b91c1c" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(185, 28, 28)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #b91c1c" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(185, 28, 28)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #b91c1c" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(185, 28, 28)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #b91c1c" i] {
     color: #fca5a5 !important;
   }
 
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(194, 65, 12)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #c2410c" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(194, 65, 12)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #c2410c" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(194, 65, 12)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #c2410c" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(194, 65, 12)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #c2410c" i] {
     color: #fdba74 !important;
   }
 
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(21, 128, 61)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #15803d" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(21, 128, 61)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #15803d" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(21, 128, 61)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #15803d" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(21, 128, 61)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #15803d" i] {
     color: #86efac !important;
   }
 
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(29, 78, 216)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #1d4ed8" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(29, 78, 216)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #1d4ed8" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(29, 78, 216)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #1d4ed8" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(29, 78, 216)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #1d4ed8" i] {
     color: #93c5fd !important;
   }
 
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(126, 34, 206)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #7e22ce" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(126, 34, 206)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #7e22ce" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(126, 34, 206)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #7e22ce" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(126, 34, 206)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #7e22ce" i] {
     color: #d8b4fe !important;
   }
 
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: rgb(75, 85, 99)" i],
-  :root:not([data-pr-theme]) .pr-editor-content [style*="color: #4b5563" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: rgb(75, 85, 99)" i],
-  :host(:not([data-pr-theme])) .pr-editor-content [style*="color: #4b5563" i] {
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(75, 85, 99)" i],
+  :root:not([data-pr-theme]) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #4b5563" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: rgb(75, 85, 99)" i],
+  :host(:not([data-pr-theme])) .pr-editor-content:not(.pr-editor-content--paper) [style*="color: #4b5563" i] {
     color: #d1d5db !important;
   }
 
+}
+
+/*
+ * White « paper » (`PrRichTextEditor` with `colors="extended"`): the text as it will be read, an
+ * e-mail on white, whatever the theme. The element carries `data-pr-theme="light"`, so the tokens
+ * inside are the light theme's, and the dark shades above leave its free colors alone.
+ */
+.pr-editor-content--paper {
+  background-color: #ffffff;
+  color-scheme: light;
 }

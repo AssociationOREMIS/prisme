@@ -254,6 +254,32 @@ export const TextColorPalette: Story = {
   },
 }
 
+// colors="extended": any color for the text and the highlight, from the brand, a wide palette, the
+// recent colors or a code, each said readable or not; the text sits on white paper in both themes.
+export const ExtendedColors: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p>Une newsletter en <span style="color: #093272">bleu marine</span>, <mark data-color="#fef9c3" style="background-color: #fef9c3">surlignée</mark>.</p>')
+      return { value }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Message" colors="extended" /><output data-testid="html">{{ value }}</output></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    const editable = canvasElement.querySelector<HTMLElement>('[contenteditable="true"]')!
+    await waitFor(() => expect(editable).toBeTruthy())
+    await userEvent.click(editable)
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Couleur du texte' }))
+    await userEvent.click(await waitFor(() => body.getByRole('button', { name: 'Rose foncé' })))
+    await waitFor(() => expect(canvas.getByTestId('html').textContent).toContain('color: rgb(190, 24, 93)'))
+    await waitFor(() => expect(body.queryByRole('button', { name: 'Rose foncé' })).toBeNull())
+  },
+}
+
 // Table caption (RGAA 5.4) and column width from the keyboard: the "Légende et colonnes du tableau"
 // button, active in a table, opens a panel; Escape closes it, Enter in the caption field saves.
 export const TableCaptionAndColumns: Story = {

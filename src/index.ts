@@ -31,6 +31,7 @@ export { PrNavbar, PrNavbarMenu, PrNavbarUserMenu } from './components/layouts/N
 export { PrNavigationMenu } from './components/molecules/NavigationMenu'
 export { PrNumberInput } from './components/atoms/NumberInput'
 export { PrPagination } from './components/molecules/Pagination'
+export { PrColorPicker } from './components/molecules/ColorPicker'
 export { PrPopover } from './components/molecules/Popover'
 export { PrProgress } from './components/atoms/Progress'
 export { PrRadioGroup } from './components/molecules/RadioGroup'
@@ -140,6 +141,7 @@ export type {
   PrNavigationMenuProps,
   PrNumberInputProps,
   PrPaginationProps,
+  PrColorPickerProps,
   PrPopoverProps,
   PrProgressProps,
   PrRadioGroupProps,
@@ -276,3 +278,22 @@ export type {
   PrIsolatedMountResult,
   PrIsolatedTheme,
 } from './composables/mountPrismeIsolated'
+
+export {
+  contrastRatio,
+  parseColor,
+  PR_MIN_LARGE_TEXT_CONTRAST,
+  PR_MIN_TEXT_CONTRAST,
+  readableOn,
+  relativeLuminance,
+  toHexColor,
+} from './utils/color'
+export type { PrRgb } from './utils/color'
+export {
+  PR_BLACK_WHITE,
+  PR_BRAND_COLORS,
+  PR_PALETTE_HUES,
+  PR_PALETTE_SHADES,
+  PR_RECENT_COLORS_MAX,
+} from './utils/palette'
+export type { PrBrandColorName, PrPaletteColor, PrPaletteHue, PrPaletteShade } from './utils/palette'

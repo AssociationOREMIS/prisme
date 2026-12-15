@@ -61,6 +61,29 @@ export interface PrMessages {
     placeholder: string
     send: string
   }
+  colorPicker: {
+    /** Heading of the brand colors, black and white. */
+    brand: string
+    palette: string
+    recent: string
+    custom: string
+    customCode: string
+    customHint: string
+    customInvalid: string
+    apply: string
+    /** The button that removes the color (`none-label` overrides it). */
+    none: string
+    brandName: (name: 'marine' | 'bleu' | 'ciel' | 'creme' | 'mais' | 'saumon' | 'abricot' | 'black' | 'white') => string
+    hueName: (hue: 'gray' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'cyan' | 'blue' | 'indigo' | 'purple' | 'pink') => string
+    /** A shade of the grid, e.g. « Rouge foncé ». */
+    shadeName: (hue: string, shade: 'lightest' | 'light' | 'medium' | 'dark' | 'darkest') => string
+    /** Added to the name of a swatch too pale or too dark to read against the other color. */
+    lowContrast: string
+    /** Under the picker, read politely to screen readers. `ratio` is already formatted ("4,5"). */
+    contrast: (ratio: string, readable: boolean, minimum: string) => string
+    /** The same, short, beside the sample. */
+    contrastShort: (ratio: string, readable: boolean, minimum: string) => string
+  }
   combobox: {
     typeToSearch: string
     typeAtLeast: (count: number) => string
@@ -206,6 +229,11 @@ export interface PrMessages {
     textColorName: (color: 'red' | 'orange' | 'green' | 'blue' | 'purple' | 'gray') => string
     removeTextColor: string
     removeTextColorShort: string
+    /** `colors="extended"`: the button that opens the highlight colors. */
+    highlightColor: string
+    removeHighlight: string
+    /** Author-facing warning: passages whose color reads below 4.5:1 on white (`colors="extended"`). */
+    lowContrastText: (count: number) => string
     alignLeft: string
     alignCenter: string
     alignRight: string
@@ -438,6 +466,25 @@ export const prMessagesFr: PrMessages = {
     placeholder: 'Écrivez votre message...',
     send: 'Envoyer',
   },
+  colorPicker: {
+    brand: 'Charte OREMIS, noir et blanc',
+    palette: 'Palette',
+    recent: 'Récentes',
+    custom: 'Couleur personnalisée',
+    customCode: 'Code couleur',
+    customHint: 'Par exemple #e6007e.',
+    customInvalid: 'Écrivez # suivi de 6 chiffres ou lettres de a à f, par exemple #e6007e.',
+    apply: 'Appliquer',
+    none: 'Aucune couleur',
+    brandName: name => ({ marine: 'Marine', bleu: 'Bleu OREMIS', ciel: 'Ciel', creme: 'Crème', mais: 'Maïs', saumon: 'Saumon', abricot: 'Abricot', black: 'Noir', white: 'Blanc' })[name],
+    hueName: hue => ({ gray: 'Gris', red: 'Rouge', orange: 'Orange', yellow: 'Jaune', green: 'Vert', teal: 'Sarcelle', cyan: 'Cyan', blue: 'Bleu', indigo: 'Indigo', purple: 'Violet', pink: 'Rose' })[hue],
+    shadeName: (hue, shade) => `${hue} ${({ lightest: 'très clair', light: 'clair', medium: 'moyen', dark: 'foncé', darkest: 'très foncé' })[shade]}`,
+    lowContrast: 'peu lisible',
+    contrast: (ratio, readable, minimum) => (readable
+      ? `Lisible : contraste de ${ratio} pour 1.`
+      : `Peu lisible : contraste de ${ratio} pour 1, il en faut au moins ${minimum} pour 1. Certaines personnes ne pourront pas lire ce texte.`),
+    contrastShort: (ratio, readable, minimum) => (readable ? `Lisible (contraste ${ratio}:1)` : `Peu lisible (contraste ${ratio}:1, au moins ${minimum}:1)`),
+  },
   combobox: {
     typeToSearch: 'Tapez pour rechercher',
     typeAtLeast: (count) => `Tapez au moins ${count} caractères`,
@@ -569,6 +616,11 @@ export const prMessagesFr: PrMessages = {
     textColorName: color => ({ red: 'Rouge', orange: 'Orange', green: 'Vert', blue: 'Bleu', purple: 'Violet', gray: 'Gris' })[color],
     removeTextColor: 'Retirer la couleur du texte',
     removeTextColorShort: 'Retirer la couleur',
+    highlightColor: 'Couleur de surlignage',
+    removeHighlight: 'Retirer le surlignage',
+    lowContrastText: (count) => (count > 1
+      ? `${count} passages sont peu lisibles : leur couleur est trop pâle sur le fond, ou trop proche de celle de leur surlignage. Choisissez une couleur marquée « Lisible ».`
+      : '1 passage est peu lisible : sa couleur est trop pâle sur le fond, ou trop proche de celle de son surlignage. Choisissez une couleur marquée « Lisible ».'),
     alignLeft: 'Aligner à gauche',
     alignCenter: 'Centrer',
     alignRight: 'Aligner à droite',

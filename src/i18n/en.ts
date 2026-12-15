@@ -57,6 +57,25 @@ export const prMessagesEn: PrMessages = {
     placeholder: 'Write your message...',
     send: 'Send',
   },
+  colorPicker: {
+    brand: 'OREMIS brand, black and white',
+    palette: 'Palette',
+    recent: 'Recent',
+    custom: 'Custom colour',
+    customCode: 'Colour code',
+    customHint: 'For example #e6007e.',
+    customInvalid: 'Write # followed by 6 digits or letters from a to f, for example #e6007e.',
+    apply: 'Apply',
+    none: 'No colour',
+    brandName: name => ({ marine: 'Navy', bleu: 'OREMIS blue', ciel: 'Sky', creme: 'Cream', mais: 'Corn', saumon: 'Salmon', abricot: 'Apricot', black: 'Black', white: 'White' })[name],
+    hueName: hue => ({ gray: 'Grey', red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', cyan: 'Cyan', blue: 'Blue', indigo: 'Indigo', purple: 'Purple', pink: 'Pink' })[hue],
+    shadeName: (hue, shade) => `${({ lightest: 'Very light', light: 'Light', medium: 'Medium', dark: 'Dark', darkest: 'Very dark' })[shade]} ${hue.toLowerCase()}`,
+    lowContrast: 'hard to read',
+    contrast: (ratio, readable, minimum) => (readable
+      ? `Readable: contrast of ${ratio} to 1.`
+      : `Hard to read: contrast of ${ratio} to 1, at least ${minimum} to 1 is needed. Some people will not be able to read this text.`),
+    contrastShort: (ratio, readable, minimum) => (readable ? `Readable (contrast ${ratio}:1)` : `Hard to read (contrast ${ratio}:1, at least ${minimum}:1)`),
+  },
   combobox: {
     typeToSearch: 'Type to search',
     typeAtLeast: (count) => `Type at least ${count} characters`,
@@ -183,6 +202,11 @@ export const prMessagesEn: PrMessages = {
     textColorName: color => ({ red: 'Red', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', gray: 'Grey' })[color],
     removeTextColor: 'Remove text colour',
     removeTextColorShort: 'Remove colour',
+    highlightColor: 'Highlight colour',
+    removeHighlight: 'Remove highlight',
+    lowContrastText: (count) => (count > 1
+      ? `${count} passages are hard to read: their colour is too pale on the background, or too close to their highlight. Pick a colour marked "Readable".`
+      : '1 passage is hard to read: its colour is too pale on the background, or too close to its highlight. Pick a colour marked "Readable".'),
     alignLeft: 'Align left',
     alignCenter: 'Centre',
     alignRight: 'Align right',

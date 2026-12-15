@@ -86,6 +86,9 @@ export type { PrNavigationMenuItem, PrNavigationMenuProps } from './molecules/Na
 import { PrPagination } from './molecules/Pagination'
 export type { PrPaginationProps } from './molecules/Pagination'
 
+import { PrColorPicker } from './molecules/ColorPicker'
+export type { PrColorPickerProps } from './molecules/ColorPicker'
+
 import { PrPopover } from './molecules/Popover'
 export type { PrPopoverProps } from './molecules/Popover'
 
@@ -301,6 +304,7 @@ export const componentRegistry = {
   PrNavigationMenu,
   PrNumberInput,
   PrPagination,
+  PrColorPicker,
   PrPopover,
   PrProgress,
   PrRadioGroup,
