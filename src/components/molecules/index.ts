@@ -40,6 +40,9 @@ export type { PrListItemProps } from './ListItem'
 export { PrPagination } from './Pagination'
 export type { PrPaginationProps } from './Pagination'
 
+export { PrColorPicker } from './ColorPicker'
+export type { PrColorPickerProps } from './ColorPicker'
+
 export { PrPopover } from './Popover'
 export type { PrPopoverProps } from './Popover'
 

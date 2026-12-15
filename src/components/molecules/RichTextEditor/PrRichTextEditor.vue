@@ -68,6 +68,9 @@ import { Callout } from '../../../tiptap/callout'
 import { AccessibleTable, PR_COLUMN_WIDTHS, type PrColumnWidth } from '../../../tiptap/accessible-table'
 import { ScopedTableHeader } from '../../../tiptap/scoped-table-header'
 import { PR_TEXT_COLORS, textColorNamed, type PrTextColorName } from '../../../tiptap/text-colors'
+import { toHexColor } from '../../../utils/color'
+import { PrColorPicker } from '../ColorPicker'
+import { PrPopover } from '../Popover'
 import { PrButton } from '../../atoms/Button'
 import { PrCheckbox } from '../../atoms/Checkbox'
 import { PrInput } from '../../atoms/Input'
@@ -113,6 +116,14 @@ export interface PrRichTextEditorProps {
    * leaves only the "/" menu, the handle and the toolbar over selected text.
    */
   formattingToolbar?: boolean
+  /**
+   * `restricted` (default): six text colors readable on both themes, a yellow highlight.
+   * `extended`: `PrColorPicker` for the text and the highlight (the brand, a wide palette, recent and
+   * custom colors), each telling whether the text stays readable, and the checker reporting the
+   * passages that do not. The text is then shown on white « paper » in both themes, as it will be
+   * read (an e-mail): free colors have no dark theme shade. Read once.
+   */
+  colors?: 'restricted' | 'extended'
 }
 
 const props = withDefaults(defineProps<PrRichTextEditorProps>(), {
@@ -130,6 +141,7 @@ const props = withDefaults(defineProps<PrRichTextEditorProps>(), {
   extensions: () => [],
   slashItems: () => [],
   formattingToolbar: true,
+  colors: 'restricted',
 })
 
 const messages = usePrMessages()
@@ -201,6 +213,7 @@ const blockMenuId = computed(() => `${fieldId.value}-block-menu`)
 const sourceFieldId = computed(() => `${fieldId.value}-source`)
 // Read once, like the extensions: switching variants would mean another editor.
 const isBlocks = props.variant === 'blocks'
+const isExtendedColors = props.colors === 'extended'
 // The error, then the hint: the hint stays shown with the error (RGAA 11.10). In the blocks
 // variant, the help line (the "/" menu, Alt+arrows) comes last.
 const describedBy = computed(() => [
@@ -241,7 +254,7 @@ const colorPopoverShift = ref(0)
 const toolbarRef = ref<HTMLElement | null>(null)
 // Accessibility issues of the text (images without `alt`, skipped heading levels, tables without
 // header cells): author-facing warnings under the editor (EN 301 549 11.8.4).
-const issues = ref<PrContentIssues>({ imagesMissingAlt: 0, skippedHeadings: 0, tablesWithoutHeaders: 0 })
+const issues = ref<PrContentIssues>({ imagesMissingAlt: 0, skippedHeadings: 0, tablesWithoutHeaders: 0, lowContrastText: 0 })
 
 const emojiPickerEmojis = computed(() => EMOJI_PICKER_ITEMS
   .map(name => defaultEmojis.find(emoji => emoji.name === name))
@@ -289,7 +302,7 @@ async function handleImageUpload(file: File): Promise<string | null> {
 }
 
 function checkContent(instance: Editor) {
-  issues.value = contentIssues(instance.state.doc, AccessibleImage.name)
+  issues.value = contentIssues(instance.state.doc, AccessibleImage.name, { checkContrast: isExtendedColors })
 }
 
 /*
@@ -675,7 +688,7 @@ const editor = useEditor({
     AccessibleTable.configure({ resizable: true }),
     ScopedTableHeader,
     Placeholder.configure({ placeholder: props.placeholder ?? (isBlocks ? messages.richTextEditor.blocksPlaceholder : messages.richTextEditor.placeholder) }),
-    Highlight,
+    isExtendedColors ? Highlight.configure({ multicolor: true }) : Highlight,
     TextStyleKit.configure({ fontFamily: false, fontSize: false, lineHeight: false, backgroundColor: false }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
     TaskList,
@@ -1200,6 +1213,40 @@ function setTextColor(color: PrTextColorName) {
   isColorMenuOpen.value = false
 }
 
+/*
+ * `colors="extended"`: the text and highlight colors in a `PrColorPicker`, in a popover. A pick
+ * applies to the selection the editor kept while the popover had the focus, and the popover gives
+ * the focus back to its button, as any menu button does.
+ */
+const isTextColorPickerOpen = ref(false)
+const isHighlightPickerOpen = ref(false)
+// An uncolored highlight: the yellow of `editor-content.css` (`--pr-yellow-200`).
+const PLAIN_HIGHLIGHT = '#ffe38a'
+// The light theme's text (`--pr-neutral-900`), the one on the white « paper ».
+const PAPER_TEXT = '#0f172a'
+
+function currentTextColorValue(): string | null {
+  return toHexColor(editor.value?.getAttributes('textStyle').color as string | undefined)
+}
+
+function currentHighlightColor(): string | null {
+  if (!editor.value?.isActive('highlight')) return null
+
+  return toHexColor(editor.value.getAttributes('highlight').color as string | undefined) ?? PLAIN_HIGHLIGHT
+}
+
+function pickTextColor(value: string | null) {
+  if (value) editor.value?.chain().setColor(value).run()
+  else editor.value?.chain().unsetColor().run()
+  isTextColorPickerOpen.value = false
+}
+
+function pickHighlightColor(value: string | null) {
+  if (value) editor.value?.chain().setHighlight({ color: value }).run()
+  else editor.value?.chain().unsetHighlight().run()
+  isHighlightPickerOpen.value = false
+}
+
 function insertEmoji(name: string) {
   editor.value?.chain().focus().setEmoji(name).run()
   isEmojiPickerOpen.value = false
@@ -1393,30 +1440,69 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
                 :disabled="!editor || disabled" :title="messages.richTextEditor.link" :aria-label="messages.richTextEditor.link" @click="promptForLink">
           <LinkIcon :size="16" aria-hidden="true" />
         </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('highlight') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('highlight'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
-          <Highlighter :size="16" aria-hidden="true" />
-        </button>
-        <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
-        <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
-          <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                  :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
-                  aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
-                  @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
-            <Palette :size="16" aria-hidden="true" />
+        <!-- colors="extended": the highlight and the text color in a PrColorPicker, each in a popover. -->
+        <template v-if="isExtendedColors">
+          <PrPopover v-model:open="isHighlightPickerOpen" :title="messages.richTextEditor.highlightColor" :heading-level="3">
+            <template #trigger>
+              <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative', editor?.isActive('highlight') ? toolbarButtonActiveClass : '']"
+                      :disabled="!editor || disabled" :title="messages.richTextEditor.highlightColor" :aria-label="messages.richTextEditor.highlightColor">
+                <Highlighter :size="16" aria-hidden="true" />
+                <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentHighlightColor() ?? 'transparent' }" aria-hidden="true" />
+              </button>
+            </template>
+            <PrColorPicker
+              :model-value="currentHighlightColor()"
+              :label="messages.richTextEditor.highlightColor"
+              mode="background"
+              :against="currentTextColorValue() ?? PAPER_TEXT"
+              :none-label="messages.richTextEditor.removeHighlight"
+              @pick="pickHighlightColor"
+            />
+          </PrPopover>
+          <PrPopover v-model:open="isTextColorPickerOpen" :title="messages.richTextEditor.textColor" :heading-level="3">
+            <template #trigger>
+              <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative']" :disabled="!editor || disabled"
+                      :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor">
+                <Palette :size="16" aria-hidden="true" />
+                <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentTextColorValue() ?? 'transparent' }" aria-hidden="true" />
+              </button>
+            </template>
+            <PrColorPicker
+              :model-value="currentTextColorValue()"
+              :label="messages.richTextEditor.textColor"
+              mode="text"
+              :against="currentHighlightColor() ?? '#ffffff'"
+              :none-label="messages.richTextEditor.removeTextColor"
+              @pick="pickTextColor"
+            />
+          </PrPopover>
+        </template>
+        <template v-else>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('highlight') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('highlight'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
+            <Highlighter :size="16" aria-hidden="true" />
           </button>
-          <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
-          <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
-               role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
-            <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
-                    class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
-                    @click="setTextColor(color.name)">
-              <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
-              <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
-              <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+          <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
+          <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
+            <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                    :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
+                    aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
+                    @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
+              <Palette :size="16" aria-hidden="true" />
             </button>
+            <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
+            <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
+                 role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
+              <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
+                      class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
+                      @click="setTextColor(color.name)">
+                <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
+                <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
+                <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        </template>
         <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
                 :title="messages.richTextEditor.removeTextColorShort" :aria-label="messages.richTextEditor.removeTextColor" @click="unsetTextColor">
           <Eraser :size="16" aria-hidden="true" />
@@ -1630,6 +1716,8 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
             :id="fieldId"
             :editor="editor"
             class="pr-rich-text-editor__content pr-editor-content"
+            :class="{ 'pr-editor-content--paper': isExtendedColors }"
+            :data-pr-theme="isExtendedColors ? 'light' : undefined"
           />
           <PrRichTextEditorBlockHandle
             v-if="isBlocks && editor"
@@ -1702,7 +1790,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           tabindex="0"
         >
           <!-- eslint-disable-next-line vue/no-v-html -- the editor's own HTML, already cleaned by its schema -->
-          <div class="pr-editor-content" v-html="previewHtml" />
+          <div class="pr-editor-content" :class="{ 'pr-editor-content--paper': isExtendedColors }" :data-pr-theme="isExtendedColors ? 'light' : undefined" v-html="previewHtml" />
         </div>
         <div
           v-show="currentView === 'source'"
@@ -1752,6 +1840,9 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
       </p>
       <p v-if="issues.tablesWithoutHeaders > 0" class="pr-rich-text-editor__tables-without-headers pr-rich-text-editor__issue" :class="issueClass">
         {{ messages.richTextEditor.tablesWithoutHeaders(issues.tablesWithoutHeaders) }}
+      </p>
+      <p v-if="issues.lowContrastText > 0" class="pr-rich-text-editor__low-contrast pr-rich-text-editor__issue" :class="issueClass">
+        {{ messages.richTextEditor.lowContrastText(issues.lowContrastText) }}
       </p>
 
       <p v-if="editor" class="pr-rich-text-editor__count pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text-muted)]">

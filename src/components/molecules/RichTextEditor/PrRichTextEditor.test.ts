@@ -14,7 +14,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PrRichTextEditor from './PrRichTextEditor.vue'
 
 async function waitForEditor(wrapper: VueWrapper<InstanceType<typeof PrRichTextEditor>>) {
@@ -539,5 +539,79 @@ describe('prRichTextEditor', () => {
     await flushPromises()
     expect(wrapper.find('.pr-rich-text-editor__skipped-headings').exists()).toBe(false)
     expect(wrapper.find('.pr-rich-text-editor__tables-without-headers').exists()).toBe(false)
+  })
+})
+
+describe('prRichTextEditor colors="extended"', () => {
+  // The popovers are positioned by Floating UI, which watches their size.
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function mountExtended(content = '<p>Bonjour</p>') {
+    const wrapper = mount(PrRichTextEditor, { props: { modelValue: content, colors: 'extended' }, attachTo: document.body })
+    const editor = await waitForEditor(wrapper)
+    editor.commands.selectAll()
+    await flushPromises()
+
+    return { wrapper, editor }
+  }
+
+  function popoverSwatch(color: string) {
+    const swatch = document.body.querySelector<HTMLButtonElement>(`.pr-popover .pr-color-picker__swatch[data-color="${color}"]`)
+    if (!swatch) throw new Error(`no swatch ${color}`)
+    return swatch
+  }
+
+  it('colors the text with any color of the picker', async () => {
+    const { wrapper, editor } = await mountExtended()
+
+    await wrapper.find('button[aria-label="Couleur du texte"]').trigger('click')
+    await flushPromises()
+    popoverSwatch('#be185d').click()
+    await flushPromises()
+
+    expect(editor.getHTML()).toContain('color: rgb(190, 24, 93)')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toContain('color: rgb(190, 24, 93)')
+  })
+
+  it('highlights in any color, and removes the highlight', async () => {
+    const { wrapper, editor } = await mountExtended()
+
+    await wrapper.find('button[aria-label="Couleur de surlignage"]').trigger('click')
+    await flushPromises()
+    popoverSwatch('#dbeafe').click()
+    await flushPromises()
+    expect(editor.getHTML()).toContain('background-color: rgb(219, 234, 254)')
+
+    editor.commands.selectAll()
+    await wrapper.find('button[aria-label="Couleur de surlignage"]').trigger('click')
+    await flushPromises()
+    const remove = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.pr-popover button')).find(button => button.textContent?.trim() === 'Retirer le surlignage')
+    remove?.click()
+    await flushPromises()
+    expect(editor.getHTML()).not.toContain('<mark')
+  })
+
+  it('shows the text on white paper, and reports passages hard to read', async () => {
+    const { wrapper } = await mountExtended('<p><span style="color: #fde047">Jaune pâle</span></p>')
+
+    const content = wrapper.find('.pr-rich-text-editor__content')
+    expect(content.classes()).toContain('pr-editor-content--paper')
+    expect(content.attributes('data-pr-theme')).toBe('light')
+    expect(wrapper.find('.pr-rich-text-editor__low-contrast').text()).toContain('1 passage est peu lisible')
+  })
+
+  it('keeps the closed palette and no warning by default', async () => {
+    const wrapper = mount(PrRichTextEditor, { props: { modelValue: '<p><span style="color: #fde047">Jaune pâle</span></p>' } })
+    await waitForEditor(wrapper)
+    await flushPromises()
+
+    expect(wrapper.find('.pr-rich-text-editor__content').classes()).not.toContain('pr-editor-content--paper')
+    expect(wrapper.find('.pr-rich-text-editor__low-contrast').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Couleur de surlignage"]').exists()).toBe(false)
   })
 })
