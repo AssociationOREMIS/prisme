@@ -81,6 +81,8 @@ export interface PrMessages {
     lowContrast: string
     /** Under the picker, read politely to screen readers. `ratio` is already formatted ("4,5"). */
     contrast: (ratio: string, readable: boolean, minimum: string) => string
+    /** The same, short, beside the sample. */
+    contrastShort: (ratio: string, readable: boolean, minimum: string) => string
   }
   combobox: {
     typeToSearch: string
@@ -470,7 +472,7 @@ export const prMessagesFr: PrMessages = {
     recent: 'Récentes',
     custom: 'Couleur personnalisée',
     customCode: 'Code couleur',
-    customHint: 'Par exemple #e6007e, ou choisissez-la avec le carré de couleur.',
+    customHint: 'Par exemple #e6007e.',
     customInvalid: 'Écrivez # suivi de 6 chiffres ou lettres de a à f, par exemple #e6007e.',
     apply: 'Appliquer',
     none: 'Aucune couleur',
@@ -481,6 +483,7 @@ export const prMessagesFr: PrMessages = {
     contrast: (ratio, readable, minimum) => (readable
       ? `Lisible : contraste de ${ratio} pour 1.`
       : `Peu lisible : contraste de ${ratio} pour 1, il en faut au moins ${minimum} pour 1. Certaines personnes ne pourront pas lire ce texte.`),
+    contrastShort: (ratio, readable, minimum) => (readable ? `Lisible (contraste ${ratio}:1)` : `Peu lisible (contraste ${ratio}:1, au moins ${minimum}:1)`),
   },
   combobox: {
     typeToSearch: 'Tapez pour rechercher',

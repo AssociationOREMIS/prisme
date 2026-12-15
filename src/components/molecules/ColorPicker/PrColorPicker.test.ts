@@ -46,6 +46,7 @@ describe('PrColorPicker', () => {
     const wrapper = mount(PrColorPicker, { props: { label: 'Couleur', modelValue: '#fde047' } })
 
     expect(wrapper.text()).toContain('Peu lisible : contraste de 1,3 pour 1, il en faut au moins 4,5 pour 1.')
+    expect(wrapper.find('.pr-color-picker__contrast').text()).toBe('Peu lisible (contraste 1,3:1, au moins 4,5:1)')
   })
 
   it('measures a background against its text', () => {

@@ -83,6 +83,14 @@ function formatRatio(ratio: number): string {
   return ratio.toLocaleString(messages.locale, { maximumFractionDigits: 1 })
 }
 
+/** Short, on the fixed height under the sample: the long sentence is read to screen readers. */
+function contrastShort(color: string | null): string {
+  const ratio = ratioOf(color)
+  if (ratio === null) return ''
+
+  return messages.colorPicker.contrastShort(formatRatio(ratio), ratio >= props.minContrast, formatRatio(props.minContrast))
+}
+
 function contrastText(color: string | null): string {
   const ratio = ratioOf(color)
   if (ratio === null) return ''
@@ -200,8 +208,8 @@ function onGroupKeydown(event: KeyboardEvent, columns: number) {
          would report it as a fault of the page. -->
     <div class="pr-color-picker__sample pr:flex pr:items-center pr:gap-[var(--pr-space-3)]">
       <span class="pr-color-picker__sample-box pr:inline-grid pr:h-10 pr:min-w-14 pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:px-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-lg)] pr:font-bold pr:before:content-['Aa']" :style="sampleStyle" aria-hidden="true" />
-      <p class="pr-color-picker__contrast pr:m-0 pr:flex-1 pr:text-[color:var(--pr-color-text-muted)]" :class="sampleColor && !isReadable(sampleColor) ? 'pr:text-[color:var(--pr-color-warning)]! pr:font-semibold' : ''" aria-hidden="true">
-        {{ contrastText(sampleColor) }}
+      <p class="pr-color-picker__contrast pr:m-0 pr:min-h-[2.6em] pr:flex-1 pr:content-center pr:leading-[1.3] pr:text-[color:var(--pr-color-text-muted)]" :class="sampleColor && !isReadable(sampleColor) ? 'pr:text-[color:var(--pr-color-warning)]! pr:font-semibold' : ''" aria-hidden="true">
+        {{ contrastShort(sampleColor) }}
       </p>
     </div>
     <!-- What was chosen, read once: the sample above follows the mouse and would chatter. -->

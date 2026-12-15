@@ -12,6 +12,11 @@ Vingt-sixieme version candidate, sous le tag npm `next`. Un selecteur de couleur
 - **Utilitaires de couleur** exportes par `@oremis/prisme` : `parseColor`, `toHexColor`, `contrastRatio`, `relativeLuminance`, `readableOn`, `PR_MIN_TEXT_CONTRAST`, `PR_MIN_LARGE_TEXT_CONTRAST`, et la palette `PR_BRAND_COLORS`, `PR_PALETTE_HUES`, `PR_PALETTE_SHADES`, `PR_BLACK_WHITE`.
 - **`PrRichTextEditor` : `colors="extended"`.** Les boutons « Couleur du texte » et « Couleur de surlignage » ouvrent un `PrColorPicker` dans un popover ; le surlignage devient multicolore. Une barre sous chaque bouton montre la couleur en cours. Le texte s'affiche sur un « papier » blanc dans les deux themes, comme il sera lu dans un e-mail (une couleur libre n'a pas de nuance pour le theme sombre). Le verificateur signale en plus les passages peu lisibles (texte sur son surlignage, ou sur le blanc). Nouvelle option `checkContrast` de `contentIssues(doc, imageType, options)`, nouveau compteur `lowContrastText` de `PrContentIssues` (a 0 sans l'option), messages `richTextEditor.highlightColor`, `removeHighlight` et `lowContrastText`.
 
+### Corrections
+
+- **`PrPopover` jamais plus haut que l'ecran** : au-dela de la place disponible, son contenu defile. Un popover trop haut depassait de l'ecran et passait d'un cote a l'autre de son bouton quand son contenu changeait, sous le pointeur (un clic tombait a cote).
+- **`PrRichTextEditor` : pas de barre de mise en forme sur un bloc selectionne en entier** (un bloc d'une app, un separateur) : il n'a pas de texte a mettre en gras.
+
 ## 1.0.0-rc.25 (2026-12-14)
 
 Vingt-cinquieme version candidate, sous le tag npm `next`. Le reste de l'audit d'accessibilite de la rc.7 : legendes des tableaux et des images, palette de couleurs contrastees et verificateur plus complet dans l'editeur, liens du resume d'erreurs vers les champs, `PrCheckboxGroup`, infobulles de la sidebar reduite, mention de conformite dans `PrFooter`. Les champs d'une meme ligne ont la meme hauteur, les portails restent styles dans `mountPrismeIsolated()`, `PrNumberInput` se pilote au clavier, et des tests d'interaction couvrent tous les composants interactifs. Aucun changement cassant. A verifier dans les apps qui enregistrent le HTML de l'editeur : le nettoyeur doit garder `caption`, `figure`, `figcaption` et la propriete `color` (en `rgb(...)`).

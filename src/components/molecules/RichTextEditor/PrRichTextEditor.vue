@@ -58,6 +58,7 @@ import { Typography } from '@tiptap/extension-typography'
 import { StarterKit } from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
+import { NodeSelection } from '@tiptap/pm/state'
 import type { SuggestionFloatingUiOptions, SuggestionProps } from '@tiptap/suggestion'
 import { common, createLowlight } from 'lowlight'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance, type Ref } from 'vue'
@@ -503,6 +504,8 @@ function shouldShowSelectionToolbar({ editor: instance, view, from, to }: { edit
     && instance.isEditable
     && (view.hasFocus() || Boolean(toolbar?.contains(document.activeElement)))
     && !instance.isActive(AccessibleImage.name) && !instance.isActive('youtube') && !instance.isActive('table')
+    // A block selected as a whole (an app's own block, a separator): nothing in it to put in bold.
+    && !(instance.state.selection instanceof NodeSelection && instance.state.selection.node.isAtom)
 }
 
 function selectionToolbarItems(): HTMLElement[] {

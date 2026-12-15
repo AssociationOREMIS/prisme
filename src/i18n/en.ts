@@ -63,7 +63,7 @@ export const prMessagesEn: PrMessages = {
     recent: 'Recent',
     custom: 'Custom colour',
     customCode: 'Colour code',
-    customHint: 'For example #e6007e, or pick it with the colour square.',
+    customHint: 'For example #e6007e.',
     customInvalid: 'Write # followed by 6 digits or letters from a to f, for example #e6007e.',
     apply: 'Apply',
     none: 'No colour',
@@ -74,6 +74,7 @@ export const prMessagesEn: PrMessages = {
     contrast: (ratio, readable, minimum) => (readable
       ? `Readable: contrast of ${ratio} to 1.`
       : `Hard to read: contrast of ${ratio} to 1, at least ${minimum} to 1 is needed. Some people will not be able to read this text.`),
+    contrastShort: (ratio, readable, minimum) => (readable ? `Readable (contrast ${ratio}:1)` : `Hard to read (contrast ${ratio}:1, at least ${minimum}:1)`),
   },
   combobox: {
     typeToSearch: 'Type to search',
