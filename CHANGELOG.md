@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.27 (2026-12-18)
+
+Vingt-septieme version candidate, sous le tag npm `next`. Les briques d'un examen « etude de cas » corrige par un examinateur : un dossier a consulter a cote du travail (`PrWorkspace`), des images en grand (`PrImageViewer`, `PrDialog` `size="full"`), un lecteur video et audio avec reperes (`PrMediaPlayer`), un texte a surligner (`PrAnnotatedText`, entree `./editor`), des zones sur une image (`PrImageAnnotator`), un tableau a remplir (`PrEditableTable`), une frise (`PrSortableList` `max`), un chrono (`PrCountdown`), l'enregistrement automatique (`usePrAutosave`, `PrSaveStatus`) et la grille d'evaluation, par niveaux ou en points (`PrRubric`). Aucun changement cassant. A verifier dans les apps : les attributs poses sur un `PrDialog` (classe, ecouteurs) arrivent maintenant sur la fenetre elle-meme, ils etaient perdus avant.
 
 ### Nouveautes
 
