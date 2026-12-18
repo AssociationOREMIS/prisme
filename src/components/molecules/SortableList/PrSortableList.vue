@@ -1,16 +1,20 @@
 <script setup lang="ts" generic="T">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
-import { ChevronDown, ChevronUp, GripVertical } from '@lucide/vue'
+import { Ban, ChevronDown, ChevronUp, GripVertical } from '@lucide/vue'
 import { usePrMessages } from '../../../i18n/context'
 import {
   cancelDrag,
   currentPosition,
   dragState,
   finishDrag,
+  flashRefused,
+  isFull,
   joinGroup,
   leaveGroup,
   listsInGroup,
+  markRefused,
   moveTo,
+  refusedList,
   startDrag,
   step,
   type PrSortableListChange,
@@ -42,6 +46,13 @@ export interface PrSortableListProps<T> {
    * (a position field, a « Déplacer vers » menu).
    */
   moveButtons?: boolean
+  /**
+   * Most items the list takes: a full list refuses an item from another list of its group (pointer,
+   * keyboard, buttons), says so and shows it. A box of a timeline that takes one event: `:max="1"`.
+   */
+  max?: number
+  /** Shown in a full list that refuses an item. Defaults to « Cette case est pleine ». */
+  fullText?: string
 }
 
 const props = withDefaults(defineProps<PrSortableListProps<T>>(), {
@@ -56,6 +67,8 @@ const props = withDefaults(defineProps<PrSortableListProps<T>>(), {
   ariaLabel: undefined,
   emptyText: undefined,
   moveButtons: true,
+  max: undefined,
+  fullText: undefined,
 })
 
 const emit = defineEmits<{
@@ -106,6 +119,7 @@ const handle: SortableListHandle = {
   name: () => props.ariaLabel,
   element: () => root.value,
   items: () => items.value,
+  max: () => props.max,
   keyOf: (item) => keyOf(item as T),
   setItems: (next) => {
     items.value = next as T[]
@@ -141,6 +155,8 @@ const draggedKey = computed(() => (dragState.value?.current === handle ? dragSta
 const dragMode = computed(() => dragState.value?.mode)
 /** A move is under way in this list's group: an empty list shows where to drop. */
 const receiving = computed(() => dragState.value !== null && listsInGroup(dragState.value.current).includes(handle))
+/** This list is full and has just refused the item, or the pointer holds it over the list. */
+const refusing = computed(() => refusedList.value === handle)
 
 function announceIn(state: ReturnType<typeof finishDrag>, text: (label: string, position: number, total: number) => string): void {
   if (!state) {
@@ -149,6 +165,11 @@ function announceIn(state: ReturnType<typeof finishDrag>, text: (label: string, 
   const listItems = state.current.items()
   const index = listItems.findIndex((item) => state.current.keyOf(item) === state.key)
   state.current.announce(text(labelOf(state.item as T), index + 1, listItems.length))
+}
+
+const stepMessages = {
+  moved: (position: number, total: number, list?: string) => messages.sortableList.moved(position, total, list),
+  full: (list?: string) => messages.sortableList.full(list),
 }
 
 // Keyboard: Space or Enter picks the item up, the arrows move it, Space or Enter drops it, Escape puts it back.
@@ -173,7 +194,7 @@ function onKeydown(event: KeyboardEvent, item: T): void {
     case 'ArrowUp':
     case 'ArrowDown':
       event.preventDefault()
-      step(event.key === 'ArrowUp' ? -1 : 1, messages.sortableList)
+      step(event.key === 'ArrowUp' ? -1 : 1, stepMessages)
       break
     case ' ':
     case 'Enter':
@@ -190,7 +211,10 @@ function onKeydown(event: KeyboardEvent, item: T): void {
   }
 }
 
-/** An item can go up (or down) within its list, or into the previous (or next) list of its group. */
+/**
+ * An item can go up (or down) within its list, or into the previous (or next) list of its group.
+ * A full list there still leaves the button on: pressed, it says why the item stays.
+ */
 function canMove(index: number, direction: -1 | 1): boolean {
   const target = index + direction
   if (target >= 0 && target < items.value.length) {
@@ -208,9 +232,14 @@ function moveByButton(item: T, index: number, direction: -1 | 1): void {
   }
   const key = keyOf(item)
   startDrag(handle, item, 'keyboard')
-  step(direction, messages.sortableList)
+  const { status, skipped } = step(direction, stepMessages)
+  if (status === 'refused') {
+    cancelDrag()
+    return
+  }
   const state = finishDrag()
-  announceIn(state, messages.sortableList.dropped)
+  // Past a full list, the announcement still names it: the item did not land where expected.
+  announceIn(state, (label, position, total) => [skipped, messages.sortableList.dropped(label, position, total)].filter(Boolean).join(' '))
   const list = state?.current.element()
   const button = direction < 0 ? 'up' : 'down'
   void nextTick(() => {
@@ -323,6 +352,12 @@ function reposition(): void {
     const rect = candidate.element()?.getBoundingClientRect()
     return rect && pointer.x >= rect.left && pointer.x <= rect.right && pointer.y >= rect.top - 8 && pointer.y <= rect.bottom + 8
   })
+  if (target && target !== state.current && isFull(target, state.key)) {
+    // The item waits where it was; let go here, it goes back to its place.
+    markRefused(target)
+    return
+  }
+  markRefused(null)
   if (target) {
     moveTo(target, target.dropIndex(pointer.y, state.key))
   }
@@ -362,8 +397,14 @@ function autoScroll(): void {
 
 function onPointerUp(): void {
   const wasDragging = dragState.value?.mode === 'pointer'
+  const refused = wasDragging ? refusedList.value : null
   stopPointerDrag()
-  if (wasDragging) {
+  if (refused) {
+    // Dropped on a full list: every list goes back as it was, and the full one says why.
+    cancelDrag()
+    flashRefused(refused)
+    refused.announce(messages.sortableList.full(refused.name()))
+  } else if (wasDragging) {
     finishDrag()
   }
 }
@@ -372,6 +413,7 @@ function onPointerCancel(): void {
   const wasDragging = dragState.value?.mode === 'pointer'
   stopPointerDrag()
   if (wasDragging) {
+    markRefused(null)
     cancelDrag()
   }
 }
@@ -412,7 +454,12 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
 </script>
 
 <template>
-  <div ref="root" class="pr-sortable-list pr:flex pr:flex-col">
+  <div
+    ref="root"
+    class="pr-sortable-list pr:flex pr:flex-col pr:rounded-[var(--pr-radius-lg)]"
+    :class="{ 'pr-sortable-list--refusing pr:outline-2 pr:outline-offset-4 pr:outline-dashed pr:outline-[var(--pr-color-danger)]': refusing }"
+    :data-full="max !== undefined && items.length >= max ? 'true' : undefined"
+  >
     <ul ref="list" class="pr-sortable-list__items pr:m-0 pr:flex pr:list-none pr:flex-col pr:gap-[var(--pr-space-2)] pr:p-0" :aria-label="ariaLabel">
       <li
         v-for="(item, index) in items"
@@ -464,6 +511,15 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
     >
       <slot name="empty">{{ emptyText ?? messages.sortableList.empty }}</slot>
     </div>
+
+    <!-- Said in words with an icon, not by the red outline alone; read out through the status region. -->
+    <p
+      v-if="refusing"
+      class="pr-sortable-list__full pr:m-0 pr:mt-[var(--pr-space-2)] pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:text-[color:var(--pr-color-danger)]"
+      aria-hidden="true"
+    >
+      <Ban :size="16" class="pr:shrink-0" />{{ fullText ?? messages.sortableList.full() }}
+    </p>
 
     <span :id="instructionsId" class="pr:sr-only">{{ messages.sortableList.instructions }}</span>
     <p class="pr:sr-only" role="status">{{ announcement }}</p>

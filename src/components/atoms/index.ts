@@ -82,3 +82,6 @@ export type { PrImageProps } from './Image'
 
 export { PrReveal } from './Reveal'
 export type { PrRevealProps } from './Reveal'
+
+export { PrCountdown } from './Countdown'
+export type { PrCountdownProps, PrCountdownTone } from './Countdown'

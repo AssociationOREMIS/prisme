@@ -47,6 +47,18 @@
   --pr-red-800: #991b1b;
   --pr-red-900: #7f1d1d;
 
+  /* A category color, not a state: a type of content to tell apart (PrBadge variant="purple"). */
+  --pr-purple-50: #faf5ff;
+  --pr-purple-100: #f3e8ff;
+  --pr-purple-200: #e9d5ff;
+  --pr-purple-300: #d8b4fe;
+  --pr-purple-400: #c084fc;
+  --pr-purple-500: #a855f7;
+  --pr-purple-600: #9333ea;
+  --pr-purple-700: #7e22ce;
+  --pr-purple-800: #6b21a8;
+  --pr-purple-900: #581c87;
+
   --pr-neutral-0: #ffffff;
   --pr-neutral-50: #f8fafc;
   --pr-neutral-100: #f1f5f9;

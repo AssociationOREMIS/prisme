@@ -1,4 +1,5 @@
 import type { App, Plugin } from 'vue'
+import { PrAnnotatedText } from './components/molecules/AnnotatedText'
 import { PrRichTextEditor } from './components/molecules/RichTextEditor'
 
 /**
@@ -16,6 +17,32 @@ import { PrRichTextEditor } from './components/molecules/RichTextEditor'
 export { PrRichTextEditor }
 export type { PrRichTextEditorProps, PrRichTextEditorSlashItem } from './components/molecules/RichTextEditor'
 export type { PrRichTextEditorBlock } from './i18n/messages'
+
+// A text to read, highlight and comment (a case study's document, an examiner's notes on a copy).
+export { PrAnnotatedText }
+export type { PrAnnotatedTextListItem, PrAnnotatedTextProps, PrAnnotationTag } from './components/molecules/AnnotatedText'
+export {
+  anchorAnnotation,
+  anchorQuote,
+  annotationTextIndex,
+  describeTextRange,
+  PR_ANNOTATION_COLORS,
+  PR_ANNOTATION_UNDERLINES,
+  PrAnnotations,
+  PrReadingGuard,
+  resolveAnnotations,
+  sentenceRanges,
+} from './tiptap/annotations'
+export type {
+  PrAnnotation,
+  PrAnnotationColor,
+  PrAnnotationDecoration,
+  PrAnnotationQuote,
+  PrAnnotationUnderline,
+  PrResolvedAnnotation,
+  PrTextIndex,
+  PrTextRange,
+} from './tiptap/annotations'
 
 // The helpers of the blocks variant (`variant="blocks"`), for an app's own slash items and blocks.
 export {
@@ -49,12 +76,13 @@ export { PR_TEXT_COLORS, textColorNamed } from './tiptap/text-colors'
 export type { PrTextColorName } from './tiptap/text-colors'
 
 /**
- * Registers `PrRichTextEditor` globally, the editor counterpart of
+ * Registers `PrRichTextEditor` and `PrAnnotatedText` globally, the editor counterpart of
  * `app.use(Prisme)`: `app.use(Prisme).use(PrismeEditor)` makes
  * `<pr-rich-text-editor>` usable in plain HTML/Blade.
  */
 export const PrismeEditor: Plugin = {
   install(app: App) {
     app.component('PrRichTextEditor', PrRichTextEditor)
+    app.component('PrAnnotatedText', PrAnnotatedText)
   },
 }

@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { CircleCheck, CircleX, FileUp, RotateCw, X } from '@lucide/vue'
-import { computed, nextTick, reactive, ref, useId, watch } from 'vue'
+import { CircleX, FileUp } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, useId, watch } from 'vue'
 import { PrLabel } from '../../atoms/Label'
-import { PrProgress } from '../../atoms/Progress'
+import { PrSortableList } from '../SortableList'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { warnWithoutName } from '../../accessibleName'
 import { acceptLabel } from './acceptLabel'
+import { isPreviewable } from './fileKind'
+import FileUploadEntry from './FileUploadEntry.vue'
 
 export interface PrRejectedFile {
   file: File
@@ -39,7 +41,7 @@ export interface PrFileUploadProps {
   /**
    * When provided, each accepted file is uploaded through this function as soon
    * as it's added (call `onProgress` with 0-100 as the transfer advances). Per-file
-   * status/progress/error then render inline in the file list — without it,
+   * status/progress/error then render inline in the file list. Without it,
    * PrFileUpload only ever collects File[] for a native/manual form submission.
    */
   upload?: (file: File, onProgress: (percent: number) => void) => Promise<void>
@@ -48,6 +50,27 @@ export interface PrFileUploadProps {
    * for an app that shows them itself from the `reject` event.
    */
   hideRejected?: boolean
+  /**
+   * A thumbnail before each image (made in the browser, nothing is sent), an icon of its type
+   * before any other file (PDF, video...).
+   */
+  previews?: boolean
+  /**
+   * The files can be put in another order: with a grip (keyboard, mouse, touch) and « Monter » /
+   * « Descendre » buttons, as PrSortableList. The v-model, and the files a form posts, follow it.
+   */
+  sortable?: boolean
+}
+
+/** What the `file` slot receives, to add the app's own fields under each file. */
+export interface PrFileUploadFileSlotProps {
+  file: File
+  /** Position of the file in the list, from 0: the index of its fields in a form (`images[0][alt]`). */
+  index: number
+  /** Stays the same when the file moves: for an id or a `key`. */
+  fileKey: string
+  /** Id of the file's name, which already names the group of fields (`aria-labelledby`). */
+  nameId: string
 }
 
 const props = withDefaults(defineProps<PrFileUploadProps>(), {
@@ -66,7 +89,14 @@ const props = withDefaults(defineProps<PrFileUploadProps>(), {
   id: undefined,
   upload: undefined,
   hideRejected: false,
+  previews: false,
+  sortable: false,
 })
+
+const slots = defineSlots<{
+  /** Rendered under each file, in a group named by the file's name: the app's own fields. */
+  file?: (props: PrFileUploadFileSlotProps) => unknown
+}>()
 
 warnWithoutName('PrFileUpload', props.label)
 
@@ -298,6 +328,79 @@ function removeFile(index: number) {
 }
 
 const hasFiles = computed(() => currentFiles.value.length > 0)
+
+// A key per File object, kept when the file moves in the list (PrSortableList and the slot's ids).
+let nextFileKey = 0
+const fileKeys = new WeakMap<File, string>()
+function fileKey(file: File): string {
+  let key = fileKeys.get(file)
+  if (key === undefined) {
+    key = `f${nextFileKey++}`
+    fileKeys.set(file, key)
+  }
+  return key
+}
+const fileName = (file: File) => file.name
+const nameIdOf = (file: File) => `${fieldId.value}-file-${fileKey(file)}`
+
+// The gallery layout (thumbnails, new order, or the app's fields): 44px buttons (WCAG 2.5.5).
+const isGallery = () => props.previews || props.sortable || Boolean(slots.file)
+
+function onReorder(files: File[]) {
+  setFiles(files)
+}
+
+// Thumbnails: an object URL per image, freed as soon as its file leaves the list (or previews are
+// turned off), and all of them when the component goes, so the browser lets go of the files.
+const previewUrls = shallowReactive(new Map<File, string>())
+// Images the browser could not read (a HEIC, a damaged file): they get the type icon instead.
+const unreadableImages = new WeakSet<File>()
+
+function canMakeObjectUrl(): boolean {
+  return typeof window !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+}
+
+function freePreview(file: File) {
+  const url = previewUrls.get(file)
+  if (url === undefined) return
+  URL.revokeObjectURL(url)
+  previewUrls.delete(file)
+}
+
+function syncPreviews(files: File[]) {
+  const kept = new Set(files)
+  for (const file of [...previewUrls.keys()]) {
+    if (!kept.has(file)) freePreview(file)
+  }
+  if (!canMakeObjectUrl()) return
+  for (const file of files) {
+    if (!previewUrls.has(file) && isPreviewable(file) && !unreadableImages.has(file)) {
+      previewUrls.set(file, URL.createObjectURL(file))
+    }
+  }
+}
+
+watch(() => (props.previews ? [...currentFiles.value] : []), syncPreviews, { immediate: true })
+
+function onPreviewError(file: File) {
+  unreadableImages.add(file)
+  freePreview(file)
+}
+
+onBeforeUnmount(() => {
+  for (const file of [...previewUrls.keys()]) freePreview(file)
+})
+
+// The rows of the sortable list, styled from here: a card around each file, 44px grip and move
+// buttons, and below 28rem the file and its fields on their own line under the buttons, so
+// nothing is squeezed at 320px.
+const sortableClass = [
+  'pr-file-upload__list pr:@container',
+  'pr:[&_[data-pr-sortable-key]]:flex-wrap pr:[&_[data-pr-sortable-key]]:items-start pr:[&_[data-pr-sortable-key]]:border pr:[&_[data-pr-sortable-key]]:border-[var(--pr-color-border)] pr:[&_[data-pr-sortable-key]]:p-[var(--pr-space-2)]',
+  'pr:[&_[data-pr-sortable-key]>button]:size-11',
+  'pr:[&_[data-pr-sortable-key]>div]:order-last pr:[&_[data-pr-sortable-key]>div]:basis-full pr:[&_[data-pr-sortable-key]>button:nth-of-type(2)]:ms-auto',
+  'pr:@md:[&_[data-pr-sortable-key]]:flex-nowrap pr:@md:[&_[data-pr-sortable-key]>div]:order-none pr:@md:[&_[data-pr-sortable-key]>div]:basis-auto pr:@md:[&_[data-pr-sortable-key]>button:nth-of-type(2)]:ms-0',
+].join(' ')
 </script>
 
 <template>
@@ -359,55 +462,79 @@ const hasFiles = computed(() => currentFiles.value.length > 0)
         </p>
       </div>
     </div>
-    <ul v-if="hasFiles" class="pr-file-upload__list pr:m-0 pr:grid pr:gap-[var(--pr-space-2)] pr:p-0 pr:list-none">
+    <PrSortableList
+      v-if="hasFiles && sortable"
+      :class="sortableClass"
+      :model-value="currentFiles"
+      :item-key="fileKey"
+      :item-label="fileName"
+      :aria-label="messages.fileUpload.fileList(label)"
+      :disabled="disabled"
+      @update:model-value="onReorder"
+    >
+      <template #default="{ item: file, index }">
+        <div class="pr-file-upload__item pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-3)]">
+          <div class="pr-file-upload__row pr:flex pr:items-center pr:gap-[var(--pr-space-3)]">
+            <FileUploadEntry
+              :file="file"
+              :size="formatSize(file.size)"
+              :state="stateFor(file)"
+              :uploading="Boolean(upload)"
+              :preview="previews"
+              :preview-url="previewUrls.get(file)"
+              large
+              :name-id="nameIdOf(file)"
+              @retry="startUpload(file)"
+              @remove="removeFile(index)"
+              @preview-error="onPreviewError(file)"
+            />
+          </div>
+          <div v-if="$slots.file" class="pr-file-upload__fields pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-3)]" role="group" :aria-labelledby="nameIdOf(file)">
+            <slot name="file" :file="file" :index="index" :file-key="fileKey(file)" :name-id="nameIdOf(file)" />
+          </div>
+        </div>
+      </template>
+    </PrSortableList>
+    <ul v-else-if="hasFiles" class="pr-file-upload__list pr:m-0 pr:grid pr:gap-[var(--pr-space-2)] pr:p-0 pr:list-none">
       <li
         v-for="(file, index) in currentFiles"
-        :key="`${file.name}-${index}`"
-        class="pr-file-upload__item pr:flex pr:items-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)]"
+        :key="fileKey(file)"
+        class="pr-file-upload__item pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)]"
+        :class="$slots.file ? 'pr:grid pr:grid-cols-[minmax(0,1fr)]' : 'pr:flex pr:items-center'"
       >
-        <div class="pr:min-w-0 pr:grow">
-          <p class="pr:m-0 pr:truncate pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]">
-            {{ file.name }}
-          </p>
-          <p class="pr:m-0 pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
-            {{ formatSize(file.size) }}
-          </p>
-          <PrProgress
-            v-if="upload && stateFor(file).status === 'uploading'"
-            :aria-label="messages.fileUpload.uploading(file.name)"
-            class="pr-file-upload__progress pr:mt-[var(--pr-space-1)]"
-            :model-value="stateFor(file).progress"
-          />
-          <p v-else-if="upload && stateFor(file).status === 'error'" class="pr-file-upload__item-error pr:m-0 pr:mt-[var(--pr-space-1)] pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-danger)]">
-            <CircleX :size="12" aria-hidden="true" />
-            {{ stateFor(file).error }}
-          </p>
-        </div>
-        <template v-if="upload && stateFor(file).status === 'success'">
-          <CircleCheck
-            class="pr:shrink-0 pr:text-[color:var(--pr-color-success)]"
-            :size="16"
-            aria-hidden="true"
-          />
-          <span class="pr:sr-only">{{ messages.fileUpload.uploaded }}</span>
+        <template v-if="$slots.file">
+          <div class="pr-file-upload__row pr:flex pr:items-center pr:gap-[var(--pr-space-3)]">
+            <FileUploadEntry
+              :file="file"
+              :size="formatSize(file.size)"
+              :state="stateFor(file)"
+              :uploading="Boolean(upload)"
+              :preview="previews"
+              :preview-url="previewUrls.get(file)"
+              large
+              :name-id="nameIdOf(file)"
+              @retry="startUpload(file)"
+              @remove="removeFile(index)"
+              @preview-error="onPreviewError(file)"
+            />
+          </div>
+          <div class="pr-file-upload__fields pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-3)]" role="group" :aria-labelledby="nameIdOf(file)">
+            <slot name="file" :file="file" :index="index" :file-key="fileKey(file)" :name-id="nameIdOf(file)" />
+          </div>
         </template>
-        <button
-          v-if="upload && stateFor(file).status === 'error'"
-          type="button"
-          class="pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:rounded-[var(--pr-radius-sm)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
-          :aria-label="messages.fileUpload.retry(file.name)"
-          @click="startUpload(file)"
-        >
-          <RotateCw :size="16" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="pr-file-upload__remove pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:rounded-[var(--pr-radius-sm)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
-          :aria-label="messages.fileUpload.remove(file.name)"
-          @click="removeFile(index)"
-        >
-          <X :size="16" aria-hidden="true" />
-        </button>
+        <FileUploadEntry
+          v-else
+          :file="file"
+          :size="formatSize(file.size)"
+          :state="stateFor(file)"
+          :uploading="Boolean(upload)"
+          :preview="previews"
+          :preview-url="previewUrls.get(file)"
+          :large="isGallery()"
+          @retry="startUpload(file)"
+          @remove="removeFile(index)"
+          @preview-error="onPreviewError(file)"
+        />
       </li>
     </ul>
     <ul v-if="rejectedFiles.length && !hideRejected" class="pr-file-upload__rejected pr:m-0 pr:grid pr:list-none pr:gap-[var(--pr-space-1)] pr:p-0">

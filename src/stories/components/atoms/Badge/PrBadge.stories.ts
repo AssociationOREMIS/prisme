@@ -9,7 +9,7 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['neutral', 'primary', 'success', 'warning', 'danger', 'info'],
+      options: ['neutral', 'primary', 'success', 'warning', 'danger', 'info', 'purple'],
     },
     shape: {
       control: 'select',
@@ -45,6 +45,7 @@ export const Variants: Story = {
         <PrBadge variant="warning">Warning</PrBadge>
         <PrBadge variant="danger">Danger</PrBadge>
         <PrBadge variant="info">Info</PrBadge>
+        <PrBadge variant="purple">Purple</PrBadge>
       </div>
     `,
   }),
@@ -72,6 +73,23 @@ export const Tags: Story = {
         <PrBadge shape="tag" variant="warning">API</PrBadge>
         <PrBadge shape="tag" variant="danger">Changement important</PrBadge>
         <PrBadge shape="tag" variant="info">Accessibilité</PrBadge>
+        <PrBadge shape="tag" variant="purple">Étude de cas</PrBadge>
+      </div>
+    `,
+  }),
+}
+
+// `purple` is a category, not a state: a new type of content told apart from the others, in both
+// themes (text at 4.5:1 at least on its tint and on the surface, checked by contrast.test.ts).
+export const Category: Story = {
+  render: () => ({
+    components: { PrBadge },
+    template: `
+      <div class="story-stack">
+        <PrBadge variant="info">QCM</PrBadge>
+        <PrBadge variant="primary">Examen pratique</PrBadge>
+        <PrBadge variant="purple">Étude de cas</PrBadge>
+        <PrBadge shape="tag" variant="purple">Étude de cas</PrBadge>
       </div>
     `,
   }),

@@ -1,0 +1,219 @@
+/**
+ * `PrAnnotatedText`: the text to read (rendered by ProseMirror at runtime, hence plain CSS rather
+ * than utility classes) and its highlights, drawn as decorations (`src/tiptap/annotations.ts`).
+ *
+ * A highlight is never told by its color alone (RGAA 3.1): each tag also has its own underline
+ * (solid, dashed, dotted, double, wavy), its name in the key above the text, in the menu and in
+ * the list, and is read by screen readers (`aria-description`). The colors are checked by
+ * `annotated-text.test.ts`: the text at 4.5:1 on its background, the underline at 3:1 on the
+ * background and on the page, in the light and the dark theme.
+ */
+
+.pr-annotated-text {
+  --pr-annotation-yellow-bg: var(--pr-yellow-100);
+  --pr-annotation-yellow-line: var(--pr-yellow-700);
+  --pr-annotation-green-bg: var(--pr-green-100);
+  --pr-annotation-green-line: var(--pr-green-700);
+  --pr-annotation-blue-bg: var(--pr-blue-100);
+  --pr-annotation-blue-line: var(--pr-blue-700);
+  --pr-annotation-purple-bg: var(--pr-purple-100);
+  --pr-annotation-purple-line: var(--pr-purple-700);
+  --pr-annotation-red-bg: var(--pr-red-100);
+  --pr-annotation-red-line: var(--pr-red-700);
+  --pr-annotation-gray-bg: var(--pr-neutral-200);
+  --pr-annotation-gray-line: var(--pr-neutral-600);
+}
+
+[data-pr-theme="dark"] .pr-annotated-text,
+:host([data-pr-theme="dark"]) .pr-annotated-text {
+  --pr-annotation-yellow-bg: var(--pr-yellow-900);
+  --pr-annotation-yellow-line: var(--pr-yellow-300);
+  --pr-annotation-green-bg: var(--pr-green-900);
+  --pr-annotation-green-line: var(--pr-green-300);
+  --pr-annotation-blue-bg: var(--pr-blue-800);
+  --pr-annotation-blue-line: var(--pr-blue-300);
+  --pr-annotation-purple-bg: var(--pr-purple-900);
+  --pr-annotation-purple-line: var(--pr-purple-300);
+  --pr-annotation-red-bg: var(--pr-red-900);
+  --pr-annotation-red-line: var(--pr-red-300);
+  --pr-annotation-gray-bg: var(--pr-neutral-700);
+  --pr-annotation-gray-line: var(--pr-neutral-300);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-pr-theme]) .pr-annotated-text,
+  :host(:not([data-pr-theme])) .pr-annotated-text {
+    --pr-annotation-yellow-bg: var(--pr-yellow-900);
+    --pr-annotation-yellow-line: var(--pr-yellow-300);
+    --pr-annotation-green-bg: var(--pr-green-900);
+    --pr-annotation-green-line: var(--pr-green-300);
+    --pr-annotation-blue-bg: var(--pr-blue-800);
+    --pr-annotation-blue-line: var(--pr-blue-300);
+    --pr-annotation-purple-bg: var(--pr-purple-900);
+    --pr-annotation-purple-line: var(--pr-purple-300);
+    --pr-annotation-red-bg: var(--pr-red-900);
+    --pr-annotation-red-line: var(--pr-red-300);
+    --pr-annotation-gray-bg: var(--pr-neutral-700);
+    --pr-annotation-gray-line: var(--pr-neutral-300);
+  }
+}
+
+.pr-annotated-text .ProseMirror {
+  position: relative;
+  padding: var(--pr-space-4) var(--pr-space-5);
+  border-radius: var(--pr-radius-md);
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  caret-color: var(--pr-color-text);
+  outline: none;
+}
+
+.pr-annotated-text .ProseMirror:focus-visible {
+  outline: 2px solid var(--pr-color-focus);
+  outline-offset: 2px;
+}
+
+.pr-annotated-text .ProseMirror [contenteditable="false"] {
+  white-space: normal;
+}
+
+.pr-annotated-text .ProseMirror pre {
+  white-space: pre-wrap;
+}
+
+.pr-annotated-text img.ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+@media (max-width: 30rem) {
+  .pr-annotated-text .ProseMirror {
+    padding: var(--pr-space-3);
+  }
+}
+
+/* Over `.pr-editor-content mark` (the highlight of an editor's own text). */
+.pr-annotated-text .pr-annotation {
+  --pr-annotation-bg: var(--pr-annotation-yellow-bg);
+  --pr-annotation-line: var(--pr-annotation-yellow-line);
+
+  padding: 0;
+  border-radius: 2px;
+  background: var(--pr-annotation-bg);
+  color: var(--pr-color-text);
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--pr-annotation-line);
+  text-decoration-thickness: 2px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.22em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: pointer;
+}
+
+.pr-annotated-text .pr-annotation[data-color="yellow"] {
+  --pr-annotation-bg: var(--pr-annotation-yellow-bg);
+  --pr-annotation-line: var(--pr-annotation-yellow-line);
+}
+
+.pr-annotated-text .pr-annotation[data-color="green"] {
+  --pr-annotation-bg: var(--pr-annotation-green-bg);
+  --pr-annotation-line: var(--pr-annotation-green-line);
+}
+
+.pr-annotated-text .pr-annotation[data-color="blue"] {
+  --pr-annotation-bg: var(--pr-annotation-blue-bg);
+  --pr-annotation-line: var(--pr-annotation-blue-line);
+}
+
+.pr-annotated-text .pr-annotation[data-color="purple"] {
+  --pr-annotation-bg: var(--pr-annotation-purple-bg);
+  --pr-annotation-line: var(--pr-annotation-purple-line);
+}
+
+.pr-annotated-text .pr-annotation[data-color="red"] {
+  --pr-annotation-bg: var(--pr-annotation-red-bg);
+  --pr-annotation-line: var(--pr-annotation-red-line);
+}
+
+.pr-annotated-text .pr-annotation[data-color="gray"] {
+  --pr-annotation-bg: var(--pr-annotation-gray-bg);
+  --pr-annotation-line: var(--pr-annotation-gray-line);
+}
+
+.pr-annotated-text .pr-annotation[data-underline="dashed"] {
+  text-decoration-style: dashed;
+}
+
+.pr-annotated-text .pr-annotation[data-underline="dotted"] {
+  text-decoration-style: dotted;
+  text-decoration-thickness: 3px;
+}
+
+.pr-annotated-text .pr-annotation[data-underline="double"] {
+  text-decoration-style: double;
+  text-decoration-thickness: 3px;
+}
+
+.pr-annotated-text .pr-annotation[data-underline="wavy"] {
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1.5px;
+}
+
+/* A highlight inside another one: its underline sits lower, so both stay visible. */
+.pr-annotated-text .pr-annotation .pr-annotation {
+  text-underline-offset: 0.5em;
+}
+
+.pr-annotated-text .pr-annotation[data-active] {
+  outline: 2px solid var(--pr-color-focus);
+  outline-offset: 1px;
+}
+
+/* The number of the highlight in the list, after its last character. Not read: the list says it. */
+.pr-annotated-text .pr-annotation-end::after {
+  content: attr(data-marker);
+  content: attr(data-marker) / "";
+  margin-inline-start: 0.15em;
+  font-size: 0.7em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: super;
+  color: var(--pr-color-text);
+}
+
+/* The passage being annotated, while the focus is in its menu: looks like a selection. */
+.pr-annotated-text .pr-annotation-pending {
+  background: Highlight;
+  color: HighlightText;
+}
+
+/* A sample of each tag, in the key above the text and in the menus. */
+.pr-annotated-text .pr-annotation-swatch {
+  cursor: inherit;
+}
+
+@media (forced-colors: active) {
+  .pr-annotated-text .pr-annotation {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+    text-decoration-color: MarkText;
+  }
+
+  .pr-annotated-text .pr-annotation[data-active] {
+    outline-color: Highlight;
+  }
+
+  .pr-annotated-text .pr-annotation-pending {
+    forced-color-adjust: none;
+  }
+}

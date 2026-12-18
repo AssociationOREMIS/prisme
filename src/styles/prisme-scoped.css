@@ -23,6 +23,7 @@
 @import "./forced-colors.css";
 @import "./editor-content.css";
 @import "../components/molecules/RichTextEditor/rich-text-editor.css";
+@import "../components/molecules/AnnotatedText/annotated-text.css";
 
 @source "../components";
 

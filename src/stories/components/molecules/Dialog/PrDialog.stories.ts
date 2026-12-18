@@ -12,7 +12,7 @@ const meta = {
   argTypes: {
     size: {
       control: 'select',
-      options: ['sm', 'md', 'lg', 'xl'],
+      options: ['sm', 'md', 'lg', 'xl', 'full'],
     },
   },
   args: {
@@ -83,4 +83,40 @@ export const LongScrollableContent: Story = {
       </PrDialog>
     `,
   }),
+}
+
+// The whole screen of a phone, nearly all of a wider one: a document or an image to look at closely.
+export const FullSize: Story = {
+  args: { size: 'full', title: 'Dossier de l\'etude de cas', description: undefined },
+  render: (args) => ({
+    components: { PrButton, PrDialog },
+    setup() {
+      const paragraphs = Array.from({ length: 30 }, (_, i) => i + 1)
+      return { args, paragraphs }
+    },
+    template: `
+      <PrDialog v-bind="args">
+        <template #trigger>
+          <PrButton>Ouvrir en plein ecran</PrButton>
+        </template>
+        <div class="story-column">
+          <p v-for="n in paragraphs" :key="n" class="story-muted">
+            Paragraphe {{ n }} : le corps defile, l'en-tete reste en place.
+          </p>
+        </div>
+      </PrDialog>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Ouvrir en plein ecran' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Dossier de l\'etude de cas' })
+    const rect = dialog.getBoundingClientRect()
+    // Nearly the whole window, whatever its width.
+    await expect(rect.height).toBeGreaterThan(window.innerHeight * 0.8)
+    await expect(rect.width).toBeGreaterThan(window.innerWidth * 0.8)
+    const body = dialog.querySelector<HTMLElement>('.pr-dialog__body')!
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  },
 }

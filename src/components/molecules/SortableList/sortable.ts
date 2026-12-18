@@ -9,6 +9,8 @@ export interface SortableListHandle {
   /** The whole list, empty area included: what the pointer has to be over to drop in it. */
   element: () => HTMLElement | null
   items: () => unknown[]
+  /** Most items the list takes (`max`), `undefined` without a limit. */
+  max: () => number | undefined
   keyOf: (item: unknown) => string
   setItems: (items: unknown[]) => void
   emitChange: (change: PrSortableListChange<unknown>) => void
@@ -44,6 +46,38 @@ const groups = new Map<string, Set<SortableListHandle>>()
 /** The move in progress, shared by every list on the page: only one item moves at a time. */
 export const dragState = shallowRef<DragState | null>(null)
 
+/** A full list that has just refused the item (or that the pointer is over): it shows why. */
+export const refusedList = shallowRef<SortableListHandle | null>(null)
+
+let refusedTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Show for a moment that `list` refused the item: a keyboard step, a button, a drop. */
+export function flashRefused(list: SortableListHandle, duration = 2500): void {
+  clearTimeout(refusedTimer)
+  refusedList.value = list
+  refusedTimer = setTimeout(() => {
+    if (refusedList.value === list) {
+      refusedList.value = null
+    }
+  }, duration)
+}
+
+/** Point at the full list under the pointer, or at none, while an item is dragged. */
+export function markRefused(list: SortableListHandle | null): void {
+  clearTimeout(refusedTimer)
+  refusedList.value = list
+}
+
+/** The list has no room for the item `key` (an item already in it does not count against it). */
+export function isFull(list: SortableListHandle, key: string): boolean {
+  const max = list.max()
+  if (max === undefined) {
+    return false
+  }
+
+  return list.items().filter((item) => list.keyOf(item) !== key).length >= max
+}
+
 export function joinGroup(handle: SortableListHandle): void {
   const group = handle.group()
   if (group === undefined) {
@@ -64,6 +98,9 @@ export function leaveGroup(handle: SortableListHandle): void {
   }
   if (dragState.value?.current === handle || dragState.value?.origin === handle) {
     dragState.value = null
+  }
+  if (refusedList.value === handle) {
+    refusedList.value = null
   }
 }
 
@@ -96,11 +133,14 @@ export function startDrag(handle: SortableListHandle, item: unknown, mode: DragS
 const sameOrder = (list: SortableListHandle, a: unknown[], b: unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => list.keyOf(item) === list.keyOf(b[index]))
 
-/** Put the dragged item at `index` of `target` (counted without the item itself). */
-export function moveTo(target: SortableListHandle, index: number): void {
+/**
+ * Put the dragged item at `index` of `target` (counted without the item itself). A full list
+ * (`max`) refuses an item from another list: nothing moves and `false` comes back.
+ */
+export function moveTo(target: SortableListHandle, index: number): boolean {
   const state = dragState.value
   if (!state) {
-    return
+    return false
   }
 
   const without = (list: SortableListHandle) => list.items().filter((item) => list.keyOf(item) !== state.key)
@@ -111,7 +151,10 @@ export function moveTo(target: SortableListHandle, index: number): void {
     if (!sameOrder(target, next, target.items())) {
       target.setItems(next)
     }
-    return
+    return true
+  }
+  if (isFull(target, state.key)) {
+    return false
   }
 
   state.current.setItems(without(state.current))
@@ -119,6 +162,7 @@ export function moveTo(target: SortableListHandle, index: number): void {
   next.splice(index, 0, state.item)
   target.setItems(next)
   dragState.value = { ...state, current: target }
+  return true
 }
 
 /** Position of the dragged item in its current list: [index, total]. */
@@ -126,11 +170,21 @@ export function currentPosition(): [number, number] {
   return dragState.value ? currentPositionOf(dragState.value) : [-1, 0]
 }
 
-/** One step up or down from the keyboard; past the ends, into the previous or next list of the group. */
-export function step(direction: -1 | 1, messages: { moved: (position: number, total: number, list?: string) => string }): void {
+export interface SortableStepMessages {
+  moved: (position: number, total: number, list?: string) => string
+  /** `list`: the `aria-label` of the full list. */
+  full: (list?: string) => string
+}
+
+/**
+ * One step up or down from the keyboard; past the ends, into the previous or next list of the
+ * group. A full list (`max`) is skipped for the next one with room (`skipped`: what was said
+ * about it); when none has room, the item stays where it is and `'refused'` comes back.
+ */
+export function step(direction: -1 | 1, messages: SortableStepMessages): { status: 'moved' | 'refused' | 'none', skipped?: string } {
   const state = dragState.value
   if (!state) {
-    return
+    return { status: 'none' }
   }
 
   const [index, total] = currentPosition()
@@ -141,16 +195,29 @@ export function step(direction: -1 | 1, messages: { moved: (position: number, to
     state.current.announce(messages.moved(target + 1, total))
   } else {
     const lists = listsInGroup(state.current)
-    const next = lists[lists.indexOf(state.current) + direction]
+    const ahead = direction < 0
+      ? lists.slice(0, lists.indexOf(state.current)).reverse()
+      : lists.slice(lists.indexOf(state.current) + 1)
+    if (!ahead.length) {
+      return { status: 'none' }
+    }
+    const full = ahead[0]!
+    const next = ahead.find((list) => !isFull(list, state.key))
     if (!next) {
-      return
+      flashRefused(full)
+      state.current.announce(messages.full(full.name()))
+      return { status: 'refused' }
     }
     moveTo(next, direction < 0 ? next.items().length : 0)
     const [newIndex, newTotal] = currentPosition()
-    next.announce(messages.moved(newIndex + 1, newTotal, next.name()))
+    const skipped = next === full ? undefined : messages.full(full.name())
+    next.announce([skipped, messages.moved(newIndex + 1, newTotal, next.name())].filter(Boolean).join(' '))
+    dragState.value?.current.focusHandle(state.key)
+    return { status: 'moved', skipped }
   }
 
   dragState.value?.current.focusHandle(state.key)
+  return { status: 'moved' }
 }
 
 /** End the move where the item is, and tell the list it landed in. */

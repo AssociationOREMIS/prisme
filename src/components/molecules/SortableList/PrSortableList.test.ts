@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PrSortableList } from '.'
-import { dragState } from './sortable'
+import { dragState, refusedList } from './sortable'
 
 interface Lesson {
   id: number
@@ -21,6 +21,7 @@ const wrappers: VueWrapper[] = []
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount())
   dragState.value = null
+  refusedList.value = null
   document.body.innerHTML = ''
   vi.useRealTimers()
 })
@@ -181,6 +182,143 @@ describe('PrSortableList', () => {
     await nextTick()
     expect(document.querySelector('.pr-sortable-list__overlay')).toBeNull()
     expect(changes).toEqual([{ item: { id: 1, title: 'Les formes' }, from: 'm1', to: 'm1', oldIndex: 0, newIndex: 2 }])
+    vi.unstubAllGlobals()
+  })
+})
+
+/** A timeline: a pool of events and boxes (dates) that take one event each. */
+function mountTimeline() {
+  const pool = ref<Lesson[]>([{ id: 1, title: 'Signalement' }, { id: 2, title: 'Entretien' }])
+  const first = ref<Lesson[]>([{ id: 3, title: 'Premier incident' }])
+  const second = ref<Lesson[]>([])
+  const changes: unknown[] = []
+  const wrapper = mount(defineComponent({
+    components: { PrSortableList },
+    setup: () => ({ pool, first, second, changes }),
+    template: `
+      <PrSortableList v-model="pool" group="timeline" list-id="pool" aria-label="Événements" @change="changes.push($event)">
+        <template #default="{ item }"><span>{{ item.title }}</span></template>
+      </PrSortableList>
+      <PrSortableList v-model="first" group="timeline" list-id="d1" aria-label="Septembre" :max="1" @change="changes.push($event)">
+        <template #default="{ item }"><span>{{ item.title }}</span></template>
+      </PrSortableList>
+      <PrSortableList v-model="second" group="timeline" list-id="d2" aria-label="Octobre" :max="1" @change="changes.push($event)">
+        <template #default="{ item }"><span>{{ item.title }}</span></template>
+      </PrSortableList>
+    `,
+  }), { attachTo: document.body })
+  wrappers.push(wrapper)
+
+  return { wrapper, pool, first, second, changes }
+}
+
+describe('PrSortableList max', () => {
+  it('skips a full box with the keyboard and says it is full', async () => {
+    const { wrapper, pool, first, second } = mountTimeline()
+
+    await press(wrapper, 'Entretien', ' ')
+    await press(wrapper, 'Entretien', 'ArrowDown')
+
+    expect(titles(pool.value)).toEqual(['Signalement'])
+    expect(titles(first.value)).toEqual(['Premier incident'])
+    expect(titles(second.value)).toEqual(['Entretien'])
+    expect(live(wrapper)).toContain('Septembre : cette case est pleine. Octobre, position 1 sur 1.')
+  })
+
+  it('keeps the item in place when every box ahead is full', async () => {
+    const { wrapper, pool, first, second } = mountTimeline()
+    second.value = [{ id: 5, title: 'Sanction' }]
+    await nextTick()
+
+    await press(wrapper, 'Entretien', ' ')
+    await press(wrapper, 'Entretien', 'ArrowDown')
+
+    expect(titles(pool.value)).toEqual(['Signalement', 'Entretien'])
+    expect(titles(first.value)).toEqual(['Premier incident'])
+    expect(live(wrapper)).toContain('Septembre : cette case est pleine.')
+    // Shown in words beside the red outline, not by color alone.
+    const box = wrapper.findAll('.pr-sortable-list')[1]!
+    expect(box.classes()).toContain('pr-sortable-list--refusing')
+    expect(box.find('.pr-sortable-list__full').text()).toBe('Cette case est pleine')
+    expect(dragState.value?.key).toBe('2')
+  })
+
+  it('refuses a move button into a full box, and the button keeps the focus', async () => {
+    const { wrapper, pool, first, second, changes } = mountTimeline()
+    second.value = [{ id: 5, title: 'Sanction' }]
+    await nextTick()
+
+    const button = wrapper.find('button[aria-label="Descendre Entretien"]')
+    expect(button.attributes('aria-disabled')).toBe('false')
+    ;(button.element as HTMLElement).focus()
+    await button.trigger('click')
+    await nextTick()
+
+    expect(titles(pool.value)).toEqual(['Signalement', 'Entretien'])
+    expect(titles(first.value)).toEqual(['Premier incident'])
+    expect(changes).toEqual([])
+    expect(dragState.value).toBeNull()
+    expect(live(wrapper)).toContain('Septembre : cette case est pleine.')
+    expect(document.activeElement).toBe(button.element)
+  })
+
+  it('takes an item moved inside a full box, and gives one back to the pool', async () => {
+    const { wrapper, pool, first } = mountTimeline()
+
+    await wrapper.find('button[aria-label="Monter Premier incident"]').trigger('click')
+    await nextTick()
+
+    expect(titles(pool.value)).toEqual(['Signalement', 'Entretien', 'Premier incident'])
+    expect(first.value).toEqual([])
+  })
+
+  it('sends a pointer drop on a full box back to its place', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const { wrapper, pool, first, changes } = mountTimeline()
+
+    const lists = wrapper.findAll('.pr-sortable-list')
+    lists[0]!.element.getBoundingClientRect = () => new DOMRect(0, 0, 300, 80)
+    lists[1]!.element.getBoundingClientRect = () => new DOMRect(0, 200, 300, 40)
+    lists[2]!.element.getBoundingClientRect = () => new DOMRect(0, 400, 300, 40)
+    lists[0]!.findAll('li').forEach((row, index) => {
+      row.element.getBoundingClientRect = () => new DOMRect(0, index * 40, 300, 40)
+    })
+
+    grip(wrapper, 'Signalement').element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 210 }))
+    await nextTick()
+
+    expect(titles(first.value)).toEqual(['Premier incident'])
+    expect(lists[1]!.classes()).toContain('pr-sortable-list--refusing')
+
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await nextTick()
+
+    expect(titles(pool.value)).toEqual(['Signalement', 'Entretien'])
+    expect(titles(first.value)).toEqual(['Premier incident'])
+    expect(changes).toEqual([])
+    expect(live(wrapper)).toContain('Septembre : cette case est pleine.')
+    vi.unstubAllGlobals()
+  })
+
+  it('drops with the pointer into a box with room', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const { wrapper, pool, second, changes } = mountTimeline()
+
+    const lists = wrapper.findAll('.pr-sortable-list')
+    lists[0]!.element.getBoundingClientRect = () => new DOMRect(0, 0, 300, 80)
+    lists[1]!.element.getBoundingClientRect = () => new DOMRect(0, 200, 300, 40)
+    lists[2]!.element.getBoundingClientRect = () => new DOMRect(0, 400, 300, 40)
+
+    grip(wrapper, 'Signalement').element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 410 }))
+    await nextTick()
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await nextTick()
+
+    expect(titles(pool.value)).toEqual(['Entretien'])
+    expect(titles(second.value)).toEqual(['Signalement'])
+    expect(changes).toEqual([{ item: { id: 1, title: 'Signalement' }, from: 'pool', to: 'd2', oldIndex: 0, newIndex: 0 }])
     vi.unstubAllGlobals()
   })
 })

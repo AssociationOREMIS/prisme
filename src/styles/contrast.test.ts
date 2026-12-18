@@ -83,6 +83,10 @@ const TEXT: Array<[string, string]> = [
   ['--pr-neutral-0', '--pr-color-danger-solid'],
   ['--pr-neutral-0', '--pr-color-danger-solid-hover'],
   ['--pr-color-warning', '--pr-color-warning-soft'],
+  // A category badge (PrBadge variant="purple"): a pill on the surface, a tag on its soft tint.
+  ['--pr-color-purple', '--pr-color-purple-soft'],
+  ['--pr-color-purple', '--pr-color-surface'],
+  ['--pr-color-purple', '--pr-color-surface-subtle'],
   // The active tab, compact links, a badge.
   ['--pr-color-primary', '--pr-color-surface'],
   ['--pr-color-primary', '--pr-color-primary-soft'],

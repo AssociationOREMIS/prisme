@@ -24,3 +24,6 @@ export type { PrSectionProps } from './Section'
 
 export { PrSplit } from './Split'
 export type { PrSplitProps } from './Split'
+
+export { PrWorkspace } from './Workspace'
+export type { PrWorkspaceProps } from './Workspace'

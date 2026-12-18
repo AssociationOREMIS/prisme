@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
+import { PrButton } from '../../../../components/atoms/Button'
+import { PrInput } from '../../../../components/atoms/Input'
 import { PrFileUpload } from '../../../../components/molecules/FileUpload'
 import '../../../stories.css'
 
@@ -210,6 +212,170 @@ export const WithUpload: Story = {
       </div>
     `,
   }),
+}
+
+// A small SVG drawing, read by the browser like a photo: real thumbnails without image files.
+const drawing = (name: string, color: string) => new File(
+  [`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="${color}"/><circle cx="80" cy="60" r="30" fill="#fff"/></svg>`],
+  name,
+  { type: 'image/svg+xml' },
+)
+
+/** Thumbnails before images, an icon of its type before any other file. */
+export const Previews: Story = {
+  render: () => ({
+    components: { PrFileUpload },
+    setup() {
+      const files = ref<File[]>([drawing('plan-du-college.svg', '#2f5bea'), pdf('compte-rendu.pdf'), new File(['x'], 'temoignage.mp4', { type: 'video/mp4' })])
+      return { files }
+    },
+    template: '<div class="story-column"><PrFileUpload v-model="files" label="Pièces du dossier" multiple previews /></div>',
+  }),
+}
+
+interface ImageDetails {
+  caption: string
+  alt: string
+}
+
+/**
+ * The gallery of a case study: thumbnails, a new order, and for each image a caption and a required
+ * alternative text, posted as `images[0][caption]`, `images[0][alt]`... in the files' order.
+ */
+const galleryRender = (width?: string) => () => ({
+  components: { PrButton, PrFileUpload, PrInput },
+  setup() {
+    const images = ref<File[]>([])
+    // One entry per File, created on first use. A WeakMap: a removed image takes its texts with it.
+    const store = new WeakMap<File, ImageDetails>()
+    const details = (file: File): ImageDetails => {
+      let entry = store.get(file)
+      if (!entry) {
+        entry = reactive({ caption: '', alt: '' })
+        store.set(file, entry)
+      }
+      return entry
+    }
+    const submitted = ref(false)
+    const altError = (file: File) => (submitted.value && !details(file).alt.trim() ? `Saisissez le texte alternatif de ${file.name}.` : undefined)
+    return { images, details, submitted, altError, width }
+  },
+  template: `
+    <form class="story-column" data-testid="form" novalidate :style="width ? { width } : undefined" @submit.prevent="submitted = true">
+      <PrFileUpload
+        v-model="images"
+        label="Images de l'étude de cas"
+        name="fichiers[]"
+        multiple
+        accept="image/*"
+        previews
+        sortable
+        hint="Captures fictives, plans... L'ordre est celui de la galerie."
+      >
+        <template #file="{ file, index }">
+          <PrInput
+            v-model="details(file).caption"
+            label="Légende"
+            :name="'images[' + index + '][caption]'"
+          />
+          <PrInput
+            v-model="details(file).alt"
+            label="Texte alternatif"
+            :name="'images[' + index + '][alt]'"
+            required
+            hint="Ce que l'image apporte, pour qui ne la voit pas."
+            :error="altError(file)"
+          />
+        </template>
+      </PrFileUpload>
+      <output data-testid="value">{{ images.map(file => file.name).join(',') }}</output>
+      <PrButton type="submit">Enregistrer</PrButton>
+    </form>
+  `,
+})
+
+export const Gallery: Story = {
+  render: galleryRender(),
+}
+
+/** Two images picked, their thumbnails, a new order from the keyboard, then the alternative texts. */
+export const Interaction: Story = {
+  render: galleryRender(),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const value = canvas.getByTestId('value')
+    const form = canvas.getByTestId('form') as HTMLFormElement
+
+    await step('Two images are picked and shown as thumbnails', async () => {
+      await userEvent.upload(fileInput(canvasElement), [drawing('plan-du-college.svg', '#2f5bea'), drawing('capture-messagerie.svg', '#c2410c')])
+      await waitFor(() => expect(value).toHaveTextContent('plan-du-college.svg,capture-messagerie.svg'))
+      const thumbnails = Array.from(canvasElement.querySelectorAll<HTMLImageElement>('.pr-file-upload__thumbnail'))
+      await expect(thumbnails).toHaveLength(2)
+      for (const thumbnail of thumbnails) {
+        await expect(thumbnail).toHaveAttribute('alt', '')
+        await expect(thumbnail.src).toMatch(/^blob:/)
+        await waitFor(() => expect(thumbnail.naturalWidth).toBeGreaterThan(0))
+      }
+      await expect(canvas.getByRole('list', { name: "Fichiers choisis : Images de l'étude de cas" })).toBeVisible()
+    })
+
+    await step('The second image moves up with the keyboard, and it is announced', async () => {
+      const grip = canvas.getByRole('button', { name: 'Déplacer capture-messagerie.svg' })
+      grip.focus()
+      await userEvent.keyboard(' ')
+      await userEvent.keyboard('{ArrowUp}')
+      await userEvent.keyboard(' ')
+      await waitFor(() => expect(value).toHaveTextContent('capture-messagerie.svg,plan-du-college.svg'))
+      await expect(await canvas.findByText('Déplacement terminé : capture-messagerie.svg, position 1 sur 2.')).toHaveAttribute('role', 'status')
+    })
+
+    await step('Saving without alternative texts shows an error on each', async () => {
+      await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+      await expect(await canvas.findByText('Saisissez le texte alternatif de capture-messagerie.svg.')).toBeVisible()
+      await expect(canvas.getByText('Saisissez le texte alternatif de plan-du-college.svg.')).toBeVisible()
+    })
+
+    await step('The fields of each image are named by its file and posted in the new order', async () => {
+      const first = canvas.getByRole('group', { name: 'capture-messagerie.svg' })
+      const alt = within(first).getByRole('textbox', { name: /Texte alternatif/ })
+      await expect(alt).toHaveAttribute('name', 'images[0][alt]')
+      await userEvent.type(alt, 'Message moqueur envoyé à un élève sur la messagerie du collège')
+      await userEvent.type(within(first).getByRole('textbox', { name: 'Légende' }), 'Capture fictive')
+      await waitFor(() => expect(canvas.queryByText('Saisissez le texte alternatif de capture-messagerie.svg.')).toBeNull())
+
+      const second = canvas.getByRole('group', { name: 'plan-du-college.svg' })
+      await userEvent.type(within(second).getByRole('textbox', { name: /Texte alternatif/ }), 'Plan du collège, la cour et le préau')
+      const posted = new FormData(form)
+      await expect(posted.get('images[0][alt]')).toBe('Message moqueur envoyé à un élève sur la messagerie du collège')
+      await expect(posted.get('images[0][caption]')).toBe('Capture fictive')
+      await expect(posted.get('images[1][alt]')).toBe('Plan du collège, la cour et le préau')
+    })
+  },
+}
+
+/** In a 288px column (a 320px screen with its margins): no sideways scroll, 44px buttons. */
+export const GalleryAt320px: Story = {
+  render: galleryRender('288px'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.upload(fileInput(canvasElement), [drawing('un-nom-de-fichier-plutot-long-pour-la-galerie.svg', '#2f5bea'), drawing('b.svg', '#15803d')])
+    await waitFor(() => expect(canvasElement.querySelectorAll('.pr-file-upload__thumbnail')).toHaveLength(2))
+    const form = canvas.getByTestId('form')
+    await expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth)
+    for (const element of Array.from(form.querySelectorAll<HTMLElement>('*'))) {
+      await expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(form.getBoundingClientRect().right + 0.5)
+    }
+    const buttons = [
+      canvas.getByRole('button', { name: 'Déplacer b.svg' }),
+      canvas.getByRole('button', { name: 'Monter b.svg' }),
+      canvas.getByRole('button', { name: 'Descendre b.svg' }),
+      canvas.getByRole('button', { name: 'Supprimer b.svg' }),
+    ]
+    for (const button of buttons) {
+      const { width, height } = button.getBoundingClientRect()
+      await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+    }
+  },
 }
 
 export const Playground: Story = {
