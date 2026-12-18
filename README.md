@@ -711,6 +711,20 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 
 `PrDialog` et `PrSheet` prennent `size="sm" | "md" | "lg" | "xl"` (`md` par defaut, leur largeur d'avant). Une fenetre : 24, 34, 48 ou 64rem, par exemple `lg` pour un formulaire avec un exemple ou un tableau, `xl` pour agrandir une image. `PrDialog` prend aussi `size="full"` : tout l'ecran d'un telephone (100dvh, sans marge ni coins arrondis), presque tout celui d'un ordinateur (une marge de `--pr-space-4`), pour regarder un document de pres ; le corps defile toujours. Un volet lateral : 20, 26, 36 ou 48rem, par exemple `lg` pour un formulaire avec un editeur de texte riche ; en haut ou en bas, `size` regle sa hauteur. Les deux restent dans l'ecran sur mobile.
 
+### Superposition des couches (`--pr-z-*`)
+
+Chaque couche a son niveau, quel que soit l'ordre d'ouverture ou l'ordre du DOM : un volet (`PrSheet`, le menu de `PrNavbarMenu`, le dossier de `PrWorkspace` sur petit ecran) passe sous une fenetre (`PrDialog`), qui passe sous une confirmation (`PrAlertDialog`) ; les menus d'un `PrSelect` ou d'un `PrCombobox`, les `PrDropdownMenu`, `PrPopover`, `PrTooltip` et `PrHoverCard` passent au-dessus de tout ce qui les ouvre, et les toasts au-dessus de tout. La navbar (50), la sidebar (40) et `PrFab` (60) restent dessous.
+
+| Token | Valeur | Couche |
+| --- | --- | --- |
+| `--pr-z-sheet-overlay`, `--pr-z-sheet` | 70, 75 | `PrSheet` |
+| `--pr-z-dialog-overlay`, `--pr-z-dialog` | 80, 85 | `PrDialog` |
+| `--pr-z-alert-dialog-overlay`, `--pr-z-alert-dialog` | 88, 90 | `PrAlertDialog` |
+| `--pr-z-floating` | 95 | menus, popovers, infobulles |
+| `--pr-z-toast` | 100 | toasts |
+
+Une app qui a sa propre couche (un bandeau fixe, un lecteur flottant) se place par rapport a ces tokens, par exemple `z-index: calc(var(--pr-z-dialog) - 1)`. Un volet ouvert depuis une fenetre reste dessous : ouvrez plutot une autre fenetre, ou remplacez la premiere.
+
 ### Un dossier a cote du travail (`PrWorkspace`)
 
 Deux volets cote a cote, chacun avec son propre defilement : le dossier a consulter (slot `reference` : documents en onglets, textes, images) et le travail a rendre (slot par defaut). Pour une etude de cas, ou pour sa correction (la copie a gauche, la grille a droite). `PrSplit` ne convient pas ici : c'est une mise en page de page vitrine, sans defilement separe.

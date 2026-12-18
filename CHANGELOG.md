@@ -2,6 +2,12 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## Non publie
+
+### Corrections
+
+- **Une fenetre ouverte depuis un volet passe au-dessus du volet**, quel que soit l'ordre du DOM : une image agrandie (`PrImageViewer`) dans le dossier d'un `PrWorkspace` ouvert en `PrSheet` sur un telephone s'ouvrait derriere le volet. `PrSheet` et `PrDialog` etaient au meme niveau (90) ; a niveau egal, le dernier dans `<body>` l'emporte, et le portail de la visionneuse, monte avec le dossier avant d'etre deplace dans le volet, venait avant celui du volet. Chaque couche a maintenant son niveau, dans de nouveaux tokens : `--pr-z-sheet-overlay` 70 et `--pr-z-sheet` 75 (`PrSheet`, donc aussi `PrNavbarMenu` et le volet de `PrWorkspace`), `--pr-z-dialog-overlay` 80 et `--pr-z-dialog` 85 (`PrDialog`), `--pr-z-alert-dialog-overlay` 88 et `--pr-z-alert-dialog` 90 (`PrAlertDialog`, une confirmation demandee depuis l'un ou l'autre), `--pr-z-floating` 95 (menus de `PrSelect`, `PrCombobox` et `PrDropdownMenu`, `PrPopover`, `PrTooltip`, `PrHoverCard`, editeur de `PrImageAnnotator` : toujours au-dessus de ce qui les ouvre) et `--pr-z-toast` 100. La navbar (50), la sidebar et `PrFab` restent dessous. A verifier dans les apps : retirer les `z-index` poses a la main sur `.pr-sheet`, `.pr-sheet__overlay`, `.pr-dialog` ou leurs voiles ; une couche de l'app se place par rapport aux tokens (`calc(var(--pr-z-dialog) - 1)`). Un volet ouvert depuis une fenetre reste dessous.
+
 ## 1.0.0-rc.27 (2026-12-18)
 
 Vingt-septieme version candidate, sous le tag npm `next`. Les briques d'un examen « etude de cas » corrige par un examinateur : un dossier a consulter a cote du travail (`PrWorkspace`), des images en grand (`PrImageViewer`, `PrDialog` `size="full"`), un lecteur video et audio avec reperes (`PrMediaPlayer`), un texte a surligner (`PrAnnotatedText`, entree `./editor`), des zones sur une image (`PrImageAnnotator`), un tableau a remplir (`PrEditableTable`), une frise (`PrSortableList` `max`), un chrono (`PrCountdown`), l'enregistrement automatique (`usePrAutosave`, `PrSaveStatus`) et la grille d'evaluation, par niveaux ou en points (`PrRubric`). Aucun changement cassant. A verifier dans les apps : les attributs poses sur un `PrDialog` (classe, ecouteurs) arrivent maintenant sur la fenetre elle-meme, ils etaient perdus avant.
