@@ -570,7 +570,7 @@ const toolButtonClass = 'pr-image-annotator__tool pr:inline-flex pr:min-h-11 pr:
       <PopoverPortal>
         <PopoverContent
           v-if="editingZone"
-          class="pr-popover pr-image-annotator__editor pr:z-[95] pr:max-h-[var(--reka-popover-content-available-height)] pr:w-[min(22rem,calc(100vw-var(--pr-space-6)))] pr:overflow-y-auto pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-4)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-floating-in_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-floating-out_var(--pr-duration-fast)_var(--pr-ease-standard)]"
+          class="pr-popover pr-image-annotator__editor pr:z-[var(--pr-z-floating)] pr:max-h-[var(--reka-popover-content-available-height)] pr:w-[min(22rem,calc(100vw-var(--pr-space-6)))] pr:overflow-y-auto pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-4)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-floating-in_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-floating-out_var(--pr-duration-fast)_var(--pr-ease-standard)]"
           side="bottom"
           align="start"
           :side-offset="8"
