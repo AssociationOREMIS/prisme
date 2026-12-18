@@ -2,7 +2,9 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.28 (2026-12-18)
+
+Vingt-huitieme version candidate, sous le tag npm `next`. Une fenetre ouverte depuis un volet passe enfin au-dessus de lui : chaque couche (volet, fenetre, confirmation, menus, toasts) a son niveau dans des tokens `--pr-z-*`. Aucun changement cassant. A verifier dans les apps : retirer les `z-index` poses a la main sur les volets et les fenetres.
 
 ### Corrections
 
