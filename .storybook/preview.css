@@ -21,7 +21,9 @@ body {
   color: #fafaff;
 }
 
-:where(.sbdocs) :where(h1, h2, h3, h4, h5, h6, p, li, table, code) {
+/* The docs page text only: inside a story, the text keeps the color of the story's own theme (a
+   light story on this dark page showed its paragraphs, list items and captions white on white). */
+:where(.sbdocs) :where(h1, h2, h3, h4, h5, h6, p, li, table, code):not(:where(.pr-storybook-surface *, .pr-storybook-canvas *)) {
   color: #fafaff;
 }
 
