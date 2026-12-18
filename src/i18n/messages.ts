@@ -31,6 +31,52 @@ export interface PrMessages {
     confirm: string
     cancel: string
   }
+  annotatedText: {
+    /** Name of the text, without a `label`. */
+    text: string
+    /** How to annotate, under the text (`aria-describedby`). */
+    hint: string
+    /** The same, with `select-by="sentence"`. */
+    sentenceHint: string
+    /** The same, `readonly`. */
+    readonlyHint: string
+    /** Title of the key of the tags, above the text. */
+    legend: string
+    /** Name of the menu on a passage just selected. */
+    createMenu: string
+    /** Without tags: highlights the passage. */
+    highlight: string
+    comment: string
+    commentLabel: string
+    save: string
+    cancel: string
+    close: string
+    /** « Passage 2, Fait »: the name of a highlight, in its menu and in the list. */
+    annotation: (number: number, tag?: string) => string
+    noTag: string
+    noComment: string
+    addComment: string
+    editComment: string
+    changeTag: string
+    remove: string
+    /** Read on a highlight (`aria-description`): its tag and its comment. */
+    description: (tag?: string, comment?: string) => string
+    /** Name of the list of highlights under the text. */
+    list: string
+    empty: string
+    /** Highlights whose text is no longer in the document. */
+    orphans: string
+    orphansHint: string
+    /** The other highlights over the same words. */
+    overlapping: string
+    /** A passage quoted in a menu or the list. */
+    quote: (excerpt: string) => string
+    /** Polite announcements. */
+    sentence: (current: number, total: number, text: string) => string
+    created: (tag?: string) => string
+    updated: string
+    removed: string
+  }
   appShell: {
     /** The skip link, first stop of the keyboard on every page (RGAA 12.7). */
     skipLink: string
@@ -100,6 +146,21 @@ export interface PrMessages {
   command: {
     placeholder: string
   }
+  /** `PrCountdown`. */
+  countdown: {
+    /** Visible name of the timer. */
+    label: string
+    /** A duration said in words: "1 heure 5 minutes", "30 secondes". */
+    duration: (hours: number, minutes: number, seconds: number) => string
+    /** Reminder read to screen readers: "Il reste 10 minutes." */
+    reminder: (duration: string) => string
+    /** Visible state below the warning or danger threshold: "Moins de 10 minutes". */
+    lessThan: (duration: string) => string
+    paused: string
+    expired: string
+    /** Read when the time is over and the form is sent. */
+    expiredSubmitting: string
+  }
   dataTable: {
     empty: string
     /** Placeholder of the search field, for one column (its label) or for every column. */
@@ -126,6 +187,27 @@ export interface PrMessages {
   }
   descriptionList: {
     empty: string
+  }
+  editableTable: {
+    /** Header of the row number column, and start of each card in the narrow layout. */
+    rowHeader: string
+    row: (row: number) => string
+    /** Name of each field, e.g. "Date, ligne 2". */
+    cell: (column: string, row: number) => string
+    /** Header of the column of the remove buttons, for screen readers. */
+    actions: string
+    add: string
+    remove: (row: number) => string
+    /** Visible text of the remove button in the narrow layout. */
+    removeShort: string
+    added: (row: number) => string
+    removed: (row: number) => string
+    undo: string
+    restored: (row: number) => string
+    maxRows: (max: number) => string
+    empty: string
+    /** An empty cell of a `readonly` table. */
+    emptyValue: string
   }
   emergencyContacts: {
     title: string
@@ -159,6 +241,8 @@ export interface PrMessages {
     uploadedFile: (fileName: string) => string
     removed: (fileName: string) => string
     rejected: (fileName: string, reason: string) => string
+    /** Name of the list of files that can be put in another order (`sortable`), from the field's label. */
+    fileList: (label?: string) => string
     bytes: string
     kilobytes: string
     megabytes: string
@@ -179,6 +263,131 @@ export interface PrMessages {
     copyright: (year: number) => string
     /** The compliance statement every public site must show (RGAA, French law of 11 February 2005). */
     accessibility: (status: 'none' | 'partial' | 'full') => string
+  }
+  imageAnnotator: {
+    /** Name of the group of zones over the image, without a `label`. */
+    zones: string
+    /** The toggle button of the drawing mode (`aria-pressed`). */
+    draw: string
+    /** Adds a zone in the middle of the image, the way in from the keyboard. */
+    add: string
+    /** Opens the image and its zones full screen. */
+    expand: string
+    /** « Zone 2 », with its tag: the name of a zone and the title of its panel. */
+    zone: (number: number, tag?: string) => string
+    noTag: string
+    noComment: string
+    /** Name of the list of zones under the image. */
+    list: string
+    empty: string
+    edit: (number: number) => string
+    remove: (number: number) => string
+    tag: string
+    comment: string
+    save: string
+    cancel: string
+    /** « 2 zones », or « 2 zones sur 5 » with a maximum. */
+    count: (count: number, max?: number) => string
+    maxReached: (max: number) => string
+    /** Polite announcements, at the end of each change. Positions and sizes in percent of the image. */
+    added: (number: number) => string
+    moved: (number: number, x: number, y: number) => string
+    resized: (number: number, width: number, height: number) => string
+    updated: (number: number) => string
+    removed: (number: number) => string
+    /** How to use the zones from the keyboard, shown on screens with a fine pointer and read on each zone. */
+    keyboardHint: string
+    /** How to draw with a finger, shown on touch screens. */
+    touchHint: string
+    /** Read-only: how to read a zone. */
+    readonlyHint: string
+  }
+  imageViewer: {
+    /** Name of the list of thumbnails. */
+    gallery: string
+    /** Name of a thumbnail's button: the image's text alternative after « Agrandir ». */
+    enlarge: (alt: string) => string
+    /** « Image 2 sur 5 », shown in the viewer and announced when the image changes. */
+    position: (current: number, total: number) => string
+    previous: string
+    next: string
+    zoomIn: string
+    zoomOut: string
+    /** Back to the whole image in its frame. */
+    fit: string
+    /** Name of the zoom level shown between the buttons. */
+    zoomLabel: string
+    /** The zoom level, `100` being the image fitted in its frame. */
+    zoomLevel: (percent: number) => string
+    /** The text alternative, shown under the image. */
+    description: (alt: string) => string
+    /** How to use the viewer from the keyboard, read when it opens. */
+    keyboardHint: string
+  }
+  /** `PrMediaPlayer`. Times come in words (« 1 minute 24 secondes ») from `spokenTime`. */
+  mediaPlayer: {
+    /** A time in words, for screen readers: « 1 minute 24 secondes ». */
+    spokenTime: (hours: number, minutes: number, seconds: number) => string
+    play: string
+    pause: string
+    /** « Reculer de 10 secondes ». */
+    back: (seconds: number) => string
+    forward: (seconds: number) => string
+    mute: string
+    unmute: string
+    volume: string
+    /** Value of the volume slider, in percent. */
+    volumeValue: (percent: number) => string
+    /** Name of the position slider. */
+    seek: string
+    /** « 1 minute 24 secondes sur 3 minutes », both in words. */
+    position: (current: string, total: string) => string
+    speed: string
+    /** An option of the speed list: « 1,25× ». */
+    speedValue: (rate: string) => string
+    /** The captions toggle button (`aria-pressed`). */
+    captions: string
+    /** Name of the list of caption tracks, with more than one. */
+    captionsTrack: string
+    captionsOff: string
+    fullscreen: string
+    exitFullscreen: string
+    download: string
+    /** Shown inside the media element by a browser that cannot play it. */
+    unsupported: string
+    /** The summary of the list of keyboard shortcuts, then the shortcuts. */
+    shortcuts: string
+    shortcutsList: string[]
+    markers: string
+    /** Name of the group of markers drawn over the position bar. */
+    markersOnBar: string
+    addMarker: string
+    noMarkers: string
+    /** « Aller à 1 minute 24 secondes », the time in words. */
+    goTo: (time: string) => string
+    /** Name of a marker on the position bar: the time in words, then its label. */
+    markerAt: (time: string, label?: string) => string
+    /** Title of the form of a marker being written. */
+    newMarker: (time: string) => string
+    editMarker: (time: string) => string
+    removeMarker: (time: string) => string
+    markerLabel: string
+    markerLabelHint: string
+    markerComment: string
+    saveMarker: string
+    cancel: string
+    /** Polite announcements. */
+    markerAdded: (time: string) => string
+    markerSaved: (time: string) => string
+    markerRemoved: (time: string) => string
+    transcript: string
+    showTranscript: string
+    hideTranscript: string
+    searchTranscript: string
+    /** Number of passages found by the search. */
+    searchResults: (count: number) => string
+    /** The current passage, for screen readers, before its text. */
+    currentPassage: string
   }
   linkList: {
     empty: string
@@ -348,6 +557,74 @@ export interface PrMessages {
     sourceHint: string
     sourceLoaded: string
   }
+  /** `PrSaveStatus`, the state of `usePrAutosave`. */
+  saveStatus: {
+    saving: string
+    savedJustNow: string
+    savedSecondsAgo: (seconds: number) => string
+    savedMinutesAgo: (minutes: number) => string
+    /** Beyond an hour: "Enregistré à 14:05". */
+    savedAt: (time: string) => string
+    offline: string
+    error: string
+    retry: string
+    /** Read when saving works again after being offline or failing. */
+    recovered: string
+  }
+  /** `PrRubric`, the grading grid of an examiner. */
+  rubric: {
+    /** Header of the criteria column. */
+    criterion: string
+    /** Names of the three default levels (none, half, all of the points). */
+    notAcquired: string
+    partial: string
+    acquired: string
+    /** Points of a level or a total, e.g. « 2,5 points ». `value` is formatted, `amount` gives the plural. */
+    points: (value: string, amount: number) => string
+    /** Points of a criterion: « 4 points », or « 3 / 4 points » once graded. */
+    criterionPoints: (max: string, maxAmount: number, earned?: string) => string
+    /** Label of the points typed by hand, for a criterion graded in points (« Points (sur 4) »). */
+    manualPoints: (max: string) => string
+    /** Its accessible name, with the criterion. */
+    manualPointsFor: (criterion: string, max: string) => string
+    /** Label of the field adjusting a level's points, its name with the criterion, its hint, and the mark of an adjusted criterion. */
+    adjustPoints: (max: string) => string
+    adjustPointsFor: (criterion: string, max: string) => string
+    adjustHint: string
+    adjusted: string
+    /** Tag of an eliminatory criterion. */
+    eliminatory: string
+    /** Under an eliminatory criterion graded at an eliminating level. */
+    eliminatedCriterion: string
+    /** Mark of the level the app suggests (an automatic pre-grading), not chosen yet. */
+    suggested: string
+    /** Visible label of a criterion's comment; its accessible name adds the criterion (`commentFor`). */
+    comment: string
+    commentFor: (criterion: string) => string
+    /** `readonly`: a criterion without a chosen level. */
+    notGraded: string
+    /** `readonly`: before the chosen level, for screen readers. */
+    chosenLevel: string
+    /** `readonly`: header of the column of the levels obtained, in the wide layout. */
+    levelHeader: string
+    total: string
+    /** « 12,5 / 20 points ». */
+    totalPoints: (points: string, max: string, maxAmount: number) => string
+    /** `passThreshold`: « Seuil de réussite : 60 % ». */
+    threshold: (value: string) => string
+    passed: string
+    failed: string
+    eliminated: string
+    incomplete: string
+    /** Complete, without a threshold to compare with. */
+    graded: string
+    /** Criteria left to grade. */
+    remaining: (count: number) => string
+    /** The eliminatory criteria not acquired, by name. */
+    eliminatedBy: (criteria: string[]) => string
+    /** Read politely after a change: the new total, then the verdict when it changed. */
+    announce: (total: string, percent: string, status?: string) => string
+  }
   sidebar: {
     label: string
     collapse: string
@@ -371,6 +648,8 @@ export interface PrMessages {
     /** The move buttons, for a single click or tap instead of a drag (`moveButtons`). */
     moveUp: (label: string) => string
     moveDown: (label: string) => string
+    /** A full list (`max`) refuses an item. `list`: its `aria-label`, in the announcement; without it, the visible text. */
+    full: (list?: string) => string
   }
   stepper: {
     /** Name of the group of steps. */
@@ -408,6 +687,19 @@ export interface PrMessages {
     min: (min: number) => string
     max: (max: number) => string
   }
+  /** `PrWorkspace`: a reference pane (a case file) beside the work pane. */
+  workspace: {
+    /** Name of the reference pane and title of its sheet on a small screen. */
+    reference: string
+    /** Name of the work pane. */
+    main: string
+    /** The button that opens the reference pane in a sheet on a small screen. */
+    open: string
+    /** Said after the button's label when it shows a count, e.g. « 3 documents ». */
+    count: (count: number) => string
+    /** Name of the separator that resizes the panes, e.g. « Largeur du volet Dossier ». */
+    resize: (label: string) => string
+  }
 }
 
 export const prMessagesFr: PrMessages = {
@@ -441,6 +733,38 @@ export const prMessagesFr: PrMessages = {
     title: 'Confirmer cette action',
     confirm: 'Confirmer',
     cancel: 'Annuler',
+  },
+  annotatedText: {
+    text: 'Document',
+    hint: 'Sélectionnez un passage à la souris, au doigt ou avec Maj et les flèches, puis choisissez une étiquette (Tab pour aller au menu). Entrée sur un passage surligné : le lire ou le modifier.',
+    sentenceHint: 'Flèches : phrase suivante ou précédente, avec Maj pour en prendre plusieurs. Entrée ou Espace : surligner la phrase. Au doigt, touchez une phrase. Entrée sur un passage surligné : le lire ou le modifier.',
+    readonlyHint: 'Entrée ou clic sur un passage surligné : lire son étiquette et son commentaire.',
+    legend: 'Étiquettes',
+    createMenu: 'Surligner le passage',
+    highlight: 'Surligner',
+    comment: 'Commenter',
+    commentLabel: 'Commentaire',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    close: 'Fermer',
+    annotation: (number, tag) => (tag ? `Passage ${number}, ${tag}` : `Passage ${number}`),
+    noTag: 'Sans étiquette',
+    noComment: 'Pas de commentaire',
+    addComment: 'Ajouter un commentaire',
+    editComment: 'Modifier le commentaire',
+    changeTag: 'Changer l’étiquette',
+    remove: 'Supprimer',
+    description: (tag, comment) => [tag ?? 'Surligné', comment ? `Commentaire : ${comment}` : ''].filter(Boolean).join('. '),
+    list: 'Passages surlignés',
+    empty: 'Aucun passage surligné pour l’instant.',
+    orphans: 'Passages introuvables',
+    orphansHint: 'Le texte a changé : ces passages ne s’y trouvent plus.',
+    overlapping: 'Autres passages surlignés ici',
+    quote: excerpt => `« ${excerpt} »`,
+    sentence: (current, total, text) => `Phrase ${current} sur ${total} : ${text}`,
+    created: tag => (tag ? `Passage surligné : ${tag}` : 'Passage surligné'),
+    updated: 'Surlignage modifié',
+    removed: 'Surlignage supprimé',
   },
   appShell: {
     skipLink: 'Aller au contenu',
@@ -499,6 +823,23 @@ export const prMessagesFr: PrMessages = {
   command: {
     placeholder: 'Rechercher',
   },
+  countdown: {
+    label: 'Temps restant',
+    duration: (hours, minutes, seconds) => {
+      const parts = [
+        hours > 0 ? `${hours} ${hours > 1 ? 'heures' : 'heure'}` : '',
+        minutes > 0 ? `${minutes} ${minutes > 1 ? 'minutes' : 'minute'}` : '',
+        seconds > 0 || (hours === 0 && minutes === 0) ? `${seconds} ${seconds > 1 ? 'secondes' : 'seconde'}` : '',
+      ]
+
+      return parts.filter(Boolean).join(' ')
+    },
+    reminder: (duration) => `Il reste ${duration}.`,
+    lessThan: (duration) => `Moins de ${duration}`,
+    paused: 'En pause',
+    expired: 'Temps écoulé',
+    expiredSubmitting: 'Le temps est écoulé : vos réponses sont envoyées.',
+  },
   dataTable: {
     empty: 'Aucune donnée',
     filter: (column) => (column ? `Filtrer ${column.toLocaleLowerCase('fr-FR')}...` : 'Filtrer les lignes...'),
@@ -522,6 +863,22 @@ export const prMessagesFr: PrMessages = {
   },
   descriptionList: {
     empty: 'Non renseigné',
+  },
+  editableTable: {
+    rowHeader: 'Ligne',
+    row: (row) => `Ligne ${row}`,
+    cell: (column, row) => `${column}, ligne ${row}`,
+    actions: 'Actions',
+    add: 'Ajouter une ligne',
+    remove: (row) => `Supprimer la ligne ${row}`,
+    removeShort: 'Supprimer',
+    added: (row) => `Ligne ${row} ajoutée.`,
+    removed: (row) => `Ligne ${row} supprimée.`,
+    undo: 'Annuler la suppression',
+    restored: (row) => `Ligne ${row} rétablie.`,
+    maxRows: (max) => (max > 1 ? `${max} lignes au maximum.` : '1 ligne au maximum.'),
+    empty: 'Aucune ligne.',
+    emptyValue: 'Non renseigné',
   },
   emergencyContacts: {
     title: "En cas d'urgence, n'attendez pas",
@@ -557,6 +914,7 @@ export const prMessagesFr: PrMessages = {
     uploadedFile: (fileName) => `${fileName} envoyé`,
     removed: (fileName) => `${fileName} supprimé`,
     rejected: (fileName, reason) => `${fileName} refusé : ${reason}`,
+    fileList: (label) => (label ? `Fichiers choisis : ${label}` : 'Fichiers choisis'),
     bytes: 'o',
     kilobytes: 'Ko',
     megabytes: 'Mo',
@@ -572,6 +930,109 @@ export const prMessagesFr: PrMessages = {
     socials: 'Réseaux sociaux',
     copyright: year => `© ${year} Association OREMIS`,
     accessibility: status => `Accessibilité : ${{ none: 'non conforme', partial: 'partiellement conforme', full: 'totalement conforme' }[status]}`,
+  },
+  imageAnnotator: {
+    zones: 'Zones sur l’image',
+    draw: 'Tracer une zone',
+    add: 'Ajouter une zone',
+    expand: 'Agrandir',
+    zone: (number, tag) => (tag ? `Zone ${number}, ${tag}` : `Zone ${number}`),
+    noTag: 'Sans étiquette',
+    noComment: 'Pas de commentaire',
+    list: 'Liste des zones',
+    empty: 'Aucune zone pour l’instant.',
+    edit: number => `Modifier la zone ${number}`,
+    remove: number => `Supprimer la zone ${number}`,
+    tag: 'Étiquette',
+    comment: 'Commentaire',
+    save: 'Enregistrer',
+    cancel: 'Annuler',
+    count: (count, max) => `${count} ${count > 1 ? 'zones' : 'zone'}${max === undefined ? '' : ` sur ${max}`}`,
+    maxReached: max => `Nombre maximal de zones atteint (${max}). Supprimez une zone pour en ajouter une autre.`,
+    added: number => `Zone ${number} ajoutée`,
+    moved: (number, x, y) => `Zone ${number} déplacée : ${x} % depuis la gauche, ${y} % depuis le haut`,
+    resized: (number, width, height) => `Zone ${number} redimensionnée : ${width} % de large, ${height} % de haut`,
+    updated: number => `Zone ${number} enregistrée`,
+    removed: number => `Zone ${number} supprimée`,
+    keyboardHint: 'Sur une zone : flèches pour la déplacer, Maj + flèches pour la redimensionner, Ctrl en plus pour aller dix fois plus vite. Entrée : étiquette et commentaire. Suppr : supprimer.',
+    touchHint: 'Touchez « Tracer une zone », puis glissez le doigt sur l’image. Touchez une zone pour la choisir, puis déplacez-la ou tirez ses coins.',
+    readonlyHint: 'Choisissez une zone pour lire son étiquette et son commentaire.',
+  },
+  imageViewer: {
+    gallery: 'Galerie d’images',
+    enlarge: alt => `Agrandir : ${alt}`,
+    position: (current, total) => `Image ${current} sur ${total}`,
+    previous: 'Image précédente',
+    next: 'Image suivante',
+    zoomIn: 'Zoom avant',
+    zoomOut: 'Zoom arrière',
+    fit: 'Ajuster',
+    zoomLabel: 'Niveau de zoom',
+    zoomLevel: percent => `${percent} %`,
+    description: alt => `Description : ${alt}`,
+    keyboardHint: 'Flèches gauche et droite : image précédente ou suivante. + et - : zoom, 0 : ajuster. Image agrandie : les flèches la déplacent.',
+  },
+  mediaPlayer: {
+    spokenTime: (hours, minutes, seconds) => {
+      const parts = [
+        hours > 0 ? `${hours} ${hours > 1 ? 'heures' : 'heure'}` : '',
+        minutes > 0 ? `${minutes} ${minutes > 1 ? 'minutes' : 'minute'}` : '',
+        seconds > 0 || (hours === 0 && minutes === 0) ? `${seconds} ${seconds > 1 ? 'secondes' : 'seconde'}` : '',
+      ]
+
+      return parts.filter(Boolean).join(' ')
+    },
+    play: 'Lecture',
+    pause: 'Pause',
+    back: (seconds) => `Reculer de ${seconds} secondes`,
+    forward: (seconds) => `Avancer de ${seconds} secondes`,
+    mute: 'Couper le son',
+    unmute: 'Remettre le son',
+    volume: 'Volume',
+    volumeValue: (percent) => `${percent} %`,
+    seek: 'Position de lecture',
+    position: (current, total) => `${current} sur ${total}`,
+    speed: 'Vitesse de lecture',
+    speedValue: (rate) => `${rate}×`,
+    captions: 'Sous-titres',
+    captionsTrack: 'Langue des sous-titres',
+    captionsOff: 'Désactivés',
+    fullscreen: 'Plein écran',
+    exitFullscreen: 'Quitter le plein écran',
+    download: 'Télécharger le média',
+    unsupported: 'Votre navigateur ne sait pas lire ce média. La transcription en donne le contenu.',
+    shortcuts: 'Raccourcis clavier',
+    shortcutsList: [
+      'Espace ou K : lecture ou pause',
+      'Flèches gauche et droite : reculer ou avancer de 5 secondes',
+      'Flèches haut et bas : volume',
+      'M : couper ou remettre le son',
+      'C : sous-titres',
+      'F : plein écran',
+    ],
+    markers: 'Repères',
+    markersOnBar: 'Repères sur la barre de lecture',
+    addMarker: 'Poser un repère ici',
+    noMarkers: 'Aucun repère pour l’instant.',
+    goTo: (time) => `Aller à ${time}`,
+    markerAt: (time, label) => (label ? `Repère à ${time} : ${label}` : `Repère à ${time}`),
+    newMarker: (time) => `Nouveau repère à ${time}`,
+    editMarker: (time) => `Modifier le repère à ${time}`,
+    removeMarker: (time) => `Supprimer le repère à ${time}`,
+    markerLabel: 'Titre du repère',
+    markerLabelHint: 'Ce que vous remarquez, en quelques mots.',
+    markerComment: 'Commentaire',
+    saveMarker: 'Enregistrer le repère',
+    cancel: 'Annuler',
+    markerAdded: (time) => `Repère posé à ${time}.`,
+    markerSaved: (time) => `Repère à ${time} enregistré.`,
+    markerRemoved: (time) => `Repère à ${time} supprimé.`,
+    transcript: 'Transcription',
+    showTranscript: 'Afficher la transcription',
+    hideTranscript: 'Masquer la transcription',
+    searchTranscript: 'Rechercher dans la transcription',
+    searchResults: (count) => (count === 0 ? 'Aucun passage trouvé.' : count > 1 ? `${count} passages trouvés.` : '1 passage trouvé.'),
+    currentPassage: 'En cours de lecture :',
   },
   linkList: {
     empty: 'Aucun élément.',
@@ -760,6 +1221,53 @@ export const prMessagesFr: PrMessages = {
     sourceHint: 'Un bloc par ligne. Vos modifications sont chargées dans l\'éditeur en revenant sur « Écrire » ; ce que l\'éditeur ne sait pas afficher est retiré.',
     sourceLoaded: 'Le code a été chargé dans l\'éditeur.',
   },
+  saveStatus: {
+    saving: 'Enregistrement…',
+    savedJustNow: 'Enregistré à l\'instant',
+    savedSecondsAgo: (seconds) => `Enregistré il y a ${seconds} s`,
+    savedMinutesAgo: (minutes) => `Enregistré il y a ${minutes} min`,
+    savedAt: (time) => `Enregistré à ${time}`,
+    offline: 'Hors ligne : enregistré sur cet appareil',
+    error: 'Échec de l\'enregistrement, nouvel essai…',
+    retry: 'Réessayer',
+    recovered: 'Vos modifications sont de nouveau enregistrées.',
+  },
+  rubric: {
+    criterion: 'Critère',
+    notAcquired: 'Non acquis',
+    partial: 'Partiel',
+    acquired: 'Acquis',
+    // French: singular below 2 (« 0,5 point », « 1 point », « 2 points »).
+    points: (value, amount) => `${value} point${Math.abs(amount) >= 2 ? 's' : ''}`,
+    criterionPoints: (max, maxAmount, earned) => (earned === undefined
+      ? `${max} point${maxAmount >= 2 ? 's' : ''}`
+      : `${earned} / ${max} point${maxAmount >= 2 ? 's' : ''}`),
+    manualPoints: max => `Points (sur ${max})`,
+    manualPointsFor: (criterion, max) => `${criterion} : points (sur ${max})`,
+    adjustPoints: max => `Ajuster les points (sur ${max})`,
+    adjustPointsFor: (criterion, max) => `${criterion} : ajuster les points (sur ${max})`,
+    adjustHint: 'Facultatif : laissez vide pour garder les points du niveau.',
+    adjusted: 'Points ajustés par l’examinateur.',
+    eliminatory: 'Éliminatoire',
+    eliminatedCriterion: 'Critère éliminatoire non acquis',
+    suggested: 'Suggéré',
+    comment: 'Commentaire',
+    commentFor: criterion => `Commentaire : ${criterion}`,
+    notGraded: 'Non noté',
+    chosenLevel: 'Niveau obtenu :',
+    levelHeader: 'Niveau obtenu',
+    total: 'Total',
+    totalPoints: (points, max, maxAmount) => `${points} / ${max} point${maxAmount >= 2 ? 's' : ''}`,
+    threshold: value => `Seuil de réussite : ${value}`,
+    passed: 'Réussi',
+    failed: 'Non réussi',
+    eliminated: 'Éliminé',
+    incomplete: 'Notation incomplète',
+    graded: 'Notation complète',
+    remaining: count => `${count} critère${count > 1 ? 's' : ''} à noter`,
+    eliminatedBy: criteria => `Critère${criteria.length > 1 ? 's' : ''} éliminatoire${criteria.length > 1 ? 's' : ''} non acquis : ${criteria.join(', ')}`,
+    announce: (total, percent, status) => `Total : ${total}, ${percent}.${status ? ` ${status}.` : ''}`,
+  },
   sidebar: {
     label: 'Navigation principale',
     collapse: 'Réduire la navigation',
@@ -779,6 +1287,7 @@ export const prMessagesFr: PrMessages = {
     empty: 'Aucun élément.',
     moveUp: (label) => `Monter ${label}`,
     moveDown: (label) => `Descendre ${label}`,
+    full: (list) => (list ? `${list} : cette case est pleine.` : 'Cette case est pleine'),
   },
   stepper: {
     label: 'Étapes',
@@ -808,5 +1317,12 @@ export const prMessagesFr: PrMessages = {
     pattern: 'Format invalide',
     min: (min) => `Valeur minimale : ${min}`,
     max: (max) => `Valeur maximale : ${max}`,
+  },
+  workspace: {
+    reference: 'Dossier',
+    main: 'Travail',
+    open: 'Voir le dossier',
+    count: (count) => (count > 1 ? `${count} documents` : `${count} document`),
+    resize: (label) => `Largeur du volet ${label}`,
   },
 }

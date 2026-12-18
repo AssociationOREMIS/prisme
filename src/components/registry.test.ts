@@ -14,7 +14,7 @@ import { componentRegistry } from './registry'
 const componentsDir = path.dirname(fileURLToPath(import.meta.url))
 
 // Lives in the `@oremis/prisme/editor` entry, away from the main one (see registry.ts).
-const EDITOR_COMPONENTS = ['PrRichTextEditor']
+const EDITOR_COMPONENTS = ['PrRichTextEditor', 'PrAnnotatedText']
 
 /** Every `export { default as PrXxx }` of every component folder's index.ts. */
 function publicComponents(): string[] {

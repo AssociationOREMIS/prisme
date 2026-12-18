@@ -66,7 +66,7 @@ La valeur d'un champ passe toujours par un `v-model` nu (`modelValue`). Un etat 
 
 | Composant(s) | Prop | v-model |
 | --- | --- | --- |
-| Champs (`PrInput`, `PrSelect`, `PrCheckbox`, `PrSwitch`, `PrToggle`...), `PrAccordion`, `PrTabs`, `PrSortableList` (les elements, dans l'ordre) | `modelValue` | `v-model="valeur"` |
+| Champs (`PrInput`, `PrSelect`, `PrCheckbox`, `PrSwitch`, `PrToggle`...), `PrAccordion`, `PrTabs`, `PrSortableList` (les elements, dans l'ordre), `PrEditableTable` (les lignes), `PrImageAnnotator` (les zones), `PrImageViewer` (l'index de l'image ouverte, `null` fermee), `PrMediaPlayer` (les reperes) | `modelValue` | `v-model="valeur"` |
 | `PrCollapsible`, `PrDialog`, `PrSheet`, `PrPopover`, `PrToast`, `PrAlertDialog`, `PrDropdownMenu` | `open` | `v-model:open="valeur"` |
 | `PrPagination`, `PrDataTable` | `page` | `v-model:page="valeur"` |
 | `PrSidebar`, `PrAppShell` | `collapsed` | `v-model:collapsed="valeur"` |
@@ -130,6 +130,72 @@ toast({ title: 'Connexion perdue', variant: 'danger', actionLabel: 'Reessayer', 
 ```
 
 Un toast `danger` reste affiche jusqu'a ce qu'on le ferme, les autres disparaissent apres 5 s (`duration`). Au-dela de quatre toasts, les plus anciens se ferment. Avec plusieurs `PrToastProvider` sur la page, seul le premier affiche ces toasts.
+
+### Epreuves chronometrees (`PrCountdown`)
+
+Le serveur connait l'heure de debut de la tentative : il donne les secondes restantes, `PrCountdown` garde l'heure de fin et recalcule chaque seconde sur l'horloge. Un onglet en arriere-plan (minuteurs ralentis par le navigateur) ou un ordinateur sorti de veille affiche donc le bon temps, et l'epreuve finit a l'heure. Une nouvelle valeur de `remaining-seconds` (temps ajoute, page resynchronisee) relance le compte a partir d'elle.
+
+```blade
+<form id="exam-form" method="POST" action="{{ route('attempts.submit', $attempt) }}">
+  @csrf
+  <pr-countdown :remaining-seconds="{{ $attempt->secondsLeft() }}" form="exam-form"></pr-countdown>
+  ...
+</form>
+```
+
+| Prop | Par defaut | Role |
+| --- | --- | --- |
+| `remaining-seconds` | (requis) | Secondes restantes, donnees par le serveur. |
+| `warning-at` / `danger-at` | 600 / 60 | Seuils des etats avertissement et danger, dits en toutes lettres (« Moins de 10 minutes ») et par une autre icone. |
+| `reminders` | `[600, 300, 60]` | Secondes restantes lues aux lecteurs d'ecran, une fois chacune. Celles deja passees a l'ouverture ne sont pas lues ; apres une veille, seule la derniere passee l'est. |
+| `label` | « Temps restant » | Nom visible du minuteur. |
+| `paused` | `false` | Arrete le compte, qui reprend la ou il en etait. |
+| `form` | | Id du formulaire envoye a zero (`requestSubmit`, donc avec son evenement `submit`), sans la validation du navigateur (`noValidate`) : un champ obligatoire vide ne bloque pas la copie. Une nouvelle valeur positive de `remaining-seconds` apres la fin relance le compte. |
+
+Evenements : `expire` (une seule fois, aussi quand le temps est deja ecoule a l'ouverture) et `tick` (chaque seconde, avec les secondes restantes). Le slot `hint` recoit `{ tone, remaining }` pour un texte de l'app (« Pensez a verifier vos reponses »). Le minuteur porte `role="timer"`, qui n'est jamais lu de lui-meme : seuls les rappels et la fin le sont, dans une region polie. L'icone du danger pulse, sauf avec `prefers-reduced-motion`. Le temps reste celui du serveur : l'app refuse cote serveur une reponse arrivee trop tard.
+
+### Enregistrement automatique (`usePrAutosave`, `PrSaveStatus`)
+
+`usePrAutosave` enregistre une valeur apres une pause de saisie, garde une copie dans le navigateur et reessaie quand l'envoi echoue. `PrSaveStatus` affiche ou on en est.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PrSaveStatus, PrTextarea, usePrAutosave } from '@oremis/prisme'
+
+const props = defineProps<{ attemptId: number, answer: string, savedAt: string | null }>()
+const answer = ref(props.answer)
+
+const { status, lastSavedAt, flush, clear } = usePrAutosave(answer, {
+  save: (value) => axios.put(`/attempts/${props.attemptId}/answer`, { answer: value }),
+  storageKey: `case-study:${props.attemptId}:answer`,
+  serverSavedAt: props.savedAt, // la copie du navigateur ne gagne que si elle est plus recente
+})
+
+async function handIn() {
+  if (await flush()) { // envoi immediat, sans attendre la pause
+    clear() // la copie du navigateur ne sert plus
+  }
+}
+</script>
+
+<template>
+  <PrTextarea v-model="answer" label="Votre analyse" />
+  <PrSaveStatus :status="status" :saved-at="lastSavedAt" retryable @retry="flush" />
+</template>
+```
+
+| Option | Par defaut | Role |
+| --- | --- | --- |
+| `save(value)` | (requis) | Envoie la valeur. Une promesse rejetee est un echec, reessaye plus tard. |
+| `storageKey` | | Cle de la copie dans `localStorage`. Sans elle, rien n'est garde dans le navigateur. |
+| `debounce` | 1000 | Pause de saisie (ms) avant l'envoi. |
+| `serverSavedAt` | | Date du dernier enregistrement cote serveur (ms, `Date` ou ISO). La copie du navigateur, si elle n'a jamais atteint le serveur, la remplace au demarrage quand elle est plus recente ; sans elle, des que la copie n'a jamais atteint le serveur. Une copie deja envoyee n'est jamais restauree. |
+| `retryDelay` / `maxRetryDelay` | 2000 / 60000 | Premier delai avant un nouvel essai, double a chaque echec, et son plafond. |
+
+Il renvoie `status` (`idle`, `saving`, `saved`, `offline`, `error`), `lastSavedAt`, `pending` (des changements que le serveur n'a pas encore, pour prevenir avant de quitter la page), `restored` (la copie du navigateur a remplace la valeur du serveur), `error`, `flush()` (resout `true` quand le serveur a la valeur), `clear()` et `stop()` (appele tout seul avec le composant). Sans reseau (`navigator.onLine`), rien n'est tente : la valeur attend dans le navigateur et part des l'evenement `online`. Un `localStorage` indisponible (navigation privee, donnees du site bloquees) n'empeche pas l'envoi. La valeur doit etre du JSON (texte, nombres, tableaux, objets simples) ; une valeur modifiee pendant un envoi repart a la pause suivante.
+
+`PrSaveStatus` prend `status`, `saved-at` et `retryable` (bouton « Reessayer » apres un echec, evenement `retry`). Chaque etat a son icone et son texte. Le temps relatif (« Enregistre il y a 5 s ») avance par pas de 5 s sans etre lu ; les lecteurs d'ecran n'entendent que le passage hors ligne, un echec et le retour a la normale, jamais chaque enregistrement.
 
 ### `PrRichTextEditor`
 
@@ -252,6 +318,43 @@ const slashItems: PrRichTextEditorSlashItem[] = [{
 
 Les noeuds tiptap accessibles (`AccessibleImage`, `AccessibleYoutube`, `AccessibleTaskItem`, `AccessibleTable`, `ScopedTableHeader`) sont exportes par `@oremis/prisme/editor` (et `@oremis/prisme/tiptap/<nom>`), pour une app qui monte son propre editeur. Un nettoyeur HTML cote serveur (HTMLPurifier...) doit garder `alt`, `title` (iframe), `scope`, les elements `caption`, `figure` et `figcaption`, `aria-label` (cases), `class` et `data-callout-prefix`/`data-callout-content`, sinon ces informations sont perdues a l'affichage.
 
+### Lire et annoter un texte (`PrAnnotatedText`)
+
+Un texte a lire (le message ou le compte rendu d'une etude de cas, la copie d'un candidat) dont on surligne des passages, avec une etiquette (« Fait », « Ressenti », « Signal d'alerte »...) et un commentaire. Le texte n'est jamais modifie : les annotations sont gardees a part, par l'app, et dessinees par-dessus. Comme `PrRichTextEditor`, il vit dans l'entree `@oremis/prisme/editor` (il affiche le HTML de l'editeur avec tiptap) ; ses styles sont dans `styles.css`.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PrAnnotatedText, type PrAnnotation, type PrAnnotationTag } from '@oremis/prisme/editor'
+
+const tags: PrAnnotationTag[] = [
+  { value: 'fact', label: 'Fait' },
+  { value: 'feeling', label: 'Ressenti' },
+  { value: 'alert', label: "Signal d'alerte", color: 'red' },
+]
+const annotations = ref<PrAnnotation[]>([]) // enregistrees avec la copie
+</script>
+
+<template>
+  <PrAnnotatedText v-model="annotations" :content="documentHtml" :tags="tags" label="Message recu" list />
+</template>
+```
+
+- **Une annotation** : `{ id, from, to, quote: { exact, prefix, suffix }, tag?, color?, comment? }`, sur le modele du W3C Web Annotation. `from` et `to` comptent les caracteres du texte brut (`TextPositionSelector`) : les blocs sont separes par un `\n`, un saut de ligne compte pour un `\n`, une image pour rien. Le serveur peut donc comparer un passage trouve a un passage attendu sans ProseMirror (le texte : `annotationTextIndex(doc).text`, ou la valeur exposee `text`). `quote` (`TextQuoteSelector`, 32 caracteres avant et apres) est l'ancrage robuste : un passage est retrouve par sa citation d'abord, sa position ne servant qu'a choisir entre plusieurs occurrences, puis en ignorant la casse, les espaces et les apostrophes typographiques. Sans citation, la position seule suffit. Les autres proprietes d'une annotation (auteur, date) sont gardees telles quelles.
+- **Passages introuvables** : une annotation dont la citation n'est plus dans le texte (il a change) n'est pas dessinee au hasard. Elle est signalee par l'evenement `orphans` (la liste, a chaque changement), la valeur exposee `orphans`, et listee sous « Passages introuvables » avec `list`.
+- **Surligner** : a la souris, au doigt (appui long) ou au clavier (Maj + fleches), un menu s'ouvre sous le passage : les etiquettes (`tags` : `value`, `label`, `color`, `underline`), sinon « Surligner », et « Commenter ». Tab y va depuis le texte, Echap revient au texte. Un choix emet `create` et `update:modelValue` ; le menu du nouveau surlignage s'ouvre (« Ajouter un commentaire », « Changer l'etiquette », « Supprimer », qui emettent `update` et `remove`).
+- **Un surlignage** : un clic, ou Entree avec le curseur dessus, ouvre son menu et emet `select` (`null` a la fermeture). Plusieurs passages se chevauchent ? Le plus court s'ouvre, les autres sont proposes dans son menu. Avec `list`, la liste sous le texte (numero, etiquette, citation, commentaire) mene a chaque passage ; le slot `list` (`{ items, orphans, open }`) la remplace, `openAnnotation(id)` (expose) fait de meme depuis l'app. Le slot `annotation` ajoute du contenu au menu d'un surlignage.
+- **Par phrase** (`select-by="sentence"`), pour le toucher et le clavier : un appui sur une phrase la prend en entier, les fleches passent de phrase en phrase (Maj pour en prendre plusieurs, Debut et Fin), Entree ou Espace ouvrent le menu. Les phrases sont decoupees par `Intl.Segmenter` (dans la langue de `locale`, celle des messages par defaut), par la ponctuation sans lui. Une selection a la souris s'etend aux phrases entieres.
+- **`readonly`** : le resultat montre au candidat, sans ajout ni modification ; chaque surlignage s'ouvre toujours pour lire son etiquette et son commentaire.
+- **Le texte** (`content`) : le HTML de `PrRichTextEditor` ou du JSON tiptap. `extensions` ajoute les blocs d'une app. Un nouveau `content` retrouve les annotations dans le nouveau texte.
+
+Accessibilite :
+- Le texte est un champ en lecture seule (`role="textbox"`, `aria-readonly`) : on s'y deplace avec un vrai curseur et on y selectionne au clavier, rien ne s'y tape, ne s'y colle ni ne s'y coupe ; `inputmode="none"` garde le clavier d'un telephone ferme. L'aide sous le texte (`hint`, `aria-describedby`) dit comment faire.
+- Chaque surlignage est un `<mark>` qui porte son etiquette et son commentaire en `aria-description`. La couleur n'est jamais seule (RGAA 3.1) : chaque etiquette a aussi son soulignement (plein, tirets, pointilles, double, ondule), son nom dans la legende au-dessus du texte (`legend`), dans les menus et la liste, et avec `list` un numero apres le passage. Couleurs verifiees en clair et en sombre (texte a 4,5:1 sur le fond, soulignement a 3:1, `annotated-text.test.ts`) ; en contraste eleve, couleurs systeme (`Mark`).
+- Le menu est dans le flux, juste apres le texte : Tab y va, son nom est celui du passage (« Passage 2, Fait »), Echap ou « Fermer » rendent le focus au texte. Il defile avec le texte (dans un volet de `PrWorkspace` aussi) et tient dans 320 px. Les creations, modifications et suppressions sont annoncees poliment.
+
+`@oremis/prisme/editor` exporte aussi les outils de l'ancrage, pour le serveur ou une app qui monte son propre editeur : `annotationTextIndex`, `anchorAnnotation`, `anchorQuote`, `resolveAnnotations`, `describeTextRange`, `sentenceRanges`, les extensions `PrAnnotations` (decorations) et `PrReadingGuard` (texte en lecture seule avec curseur), `PR_ANNOTATION_COLORS`, `PR_ANNOTATION_UNDERLINES`, et les types `PrAnnotation`, `PrAnnotationQuote`, `PrAnnotationColor`, `PrAnnotationUnderline`, `PrAnnotationTag`, `PrAnnotatedTextProps`, `PrAnnotatedTextListItem`. Textes : `messages.annotatedText`.
+
 ### Boutons d'action (`action`)
 
 Pour les actions courantes, `action` regle l'icone, le libelle et le ton en une prop : un bouton discret (`ghost`), carre avec seulement l'icone, dont le libelle est le nom accessible et l'infobulle.
@@ -308,6 +411,43 @@ Sans le slot, le champ est dispose comme avant. Un `PrCombobox` a valeur unique 
 <pr-checkbox-group name="missions[]" label="Missions qui vous interessent" :options='@json($missions)' :default-value='@json(old('missions', []))' required></pr-checkbox-group>
 ```
 
+### Grille d'evaluation (`PrRubric`)
+
+`PrRubric` est la grille d'un examinateur : une ligne par critere, une colonne par niveau. Par defaut, trois niveaux : « Non acquis » (0 point), « Partiel » (la moitie des points du critere) et « Acquis » (tous). `levels` les remplace (`factor` de 0 a 1, ou `points` fixes, plafonnes aux points du critere). Sur grand ecran, c'est un tableau critere x niveau ; dans une colonne etroite (moins de 42rem, la largeur du composant et non de l'ecran), chaque critere devient une carte, sans defilement horizontal a 320 px.
+
+Chaque critere est un groupe de boutons radio natifs (`role="radiogroup"` nomme par le critere, et « Eliminatoire » s'il l'est) : Tab entre dans le critere, les fleches changent de niveau. Chaque bouton est nomme par son niveau, ses points et « Suggere » le cas echeant ; la description du niveau pour ce critere (`descriptors`) le decrit. Le niveau choisi est dit par une bordure plus epaisse, une coche et le texte, pas par la couleur seule. Le total (« 12,5 / 20 points (62,5 %) », arrondi selon `locale`) est annonce poliment apres chaque choix ; le verdict n'est relu que lorsqu'il change.
+
+Le verdict (`result.status`) vaut `incomplete` tant qu'un critere n'est pas note, `eliminated` des qu'un critere `eliminatory` recoit un niveau a 0 (`points: 0` ou `factor: 0`, decide sur le niveau, pas sur les points du critere : sur un critere a 0 point, « Acquis » n'elimine pas), ou un niveau `eliminates: true`, puis `passed` ou `failed` selon `pass-threshold` (en %, ou en points avec `threshold-unit="points"`), ou `graded` sans seuil. Il arrive avec l'evenement `change`, dans le slot `summary` (`{ result, points, maxPoints, percent }`), et `computeRubric(criteria, levels, value, options)` fait le meme calcul hors du composant.
+
+**Points saisis a la main.** `scoring` choisit comment noter, pour toute la grille, ou critere par critere (`scoring` d'un critere, qui l'emporte) :
+
+| `scoring` | Ce que l'examinateur fait |
+| --- | --- |
+| `levels` (defaut) | Il choisit un niveau, qui vaut sa part des points. |
+| `points` | Il tape un nombre de points, de 0 aux points du critere (`points-step`, 0,5 par defaut ; 1 pour des points entiers). Pas de niveau. |
+| `both` | Il choisit un niveau, puis peut ajuster ses points dans le champ « Ajuster les points » (vide : les points du niveau). Un nouveau niveau efface l'ajustement. Le niveau decide toujours de l'elimination. |
+
+Les points tapes sont dans `v-model:points` (`{ critere: nombre }`, `default-points` en Blade) et dans `result.criteria[].manual`. En `points`, un critere eliminatoire a 0 elimine, un champ vide n'est pas note. En Blade, `points-name` envoie les points retenus de chaque critere : il est necessaire en `points`, et le serveur doit verifier qu'ils restent entre 0 et les points du critere.
+
+```html
+<pr-rubric
+    label="Grille d'evaluation"
+    name="grading"
+    points-name="grading_details"
+    comments-name="grading_comments"
+    :criteria='@json($criteria)'
+    :default-value='@json(old('grading', $levels))'
+    :default-comments='@json(old('grading_comments', $comments))'
+    :pass-threshold="60"
+    :errors='@json($errors->toArray())'
+    required
+></pr-rubric>
+```
+
+`errors` prend le sac d'erreurs de Laravel tel quel (`grading.c1`) ou des erreurs par id de critere ; le message s'affiche sous son critere. `name` envoie `grading[id du critere]=niveau`, `points-name` les points de chaque critere note (champs caches, `1.5`), `comments-name` un commentaire par critere (`with-comments` l'affiche sans l'envoyer, le slot `comment` le remplace). Le serveur doit recalculer les points a partir des niveaux : les champs caches se modifient comme les autres. `suggested` marque un niveau suggere (une pre-notation) sans le choisir. `readonly` montre au candidat le niveau obtenu sur chaque critere, ses commentaires et le total, sans aucun champ.
+
+`PrBadge variant="purple"` est une couleur de categorie, pas un etat : elle distingue un type de contenu (« Etude de cas ») des autres badges.
+
 ### Recherche cote serveur (`PrCombobox`)
 
 ```blade
@@ -334,6 +474,165 @@ Une liste dont on change l'ordre a la souris, au doigt ou au clavier. Chaque ele
 - Dans un formulaire Blade, sans `v-model` : `default-value` donne les elements, `name` envoie leurs cles dans l'ordre (`name[]`).
 - Une liste vide montre ou deposer (`empty-text` ou slot `empty`). Pres du bord de la fenetre, ou d'un conteneur qui defile, la page defile pendant le glisser.
 - Les listes sont verticales ; deux listes d'un meme groupe ne s'imbriquent pas l'une dans l'autre (des modules qui se reordonnent et contiennent des lecons : deux groupes differents).
+- `max` limite le nombre d'elements d'une liste : une frise chronologique dont chaque case (une date) prend un evenement, a cote d'une reserve sans limite. Une liste pleine refuse un element venu d'une autre liste. Au pointeur, elle s'entoure de rouge et affiche « Cette case est pleine » (`full-text`), l'element lache dessus revient a sa place. Au clavier et avec les boutons « Monter » / « Descendre », la case pleine est sautee pour la suivante qui a de la place ; si aucune n'en a, l'element ne bouge pas. Chaque refus est lu aux lecteurs d'ecran (« Septembre : cette case est pleine. »). Les cases peuvent etre posees en grille : la liste visee est celle sous le pointeur.
+
+```blade
+<pr-sortable-list group="frise" list-id="reserve" aria-label="Evenements a placer" name="reserve" :default-value="@js($events)"></pr-sortable-list>
+@foreach ($dates as $date)
+    <pr-sortable-list group="frise" list-id="{{ $date->id }}" aria-label="{{ $date->label }}" :max="1"
+        name="frise[{{ $date->id }}]" :default-value="@js($answers[$date->id] ?? [])"></pr-sortable-list>
+@endforeach
+```
+
+### Tableau a remplir (`PrEditableTable`)
+
+Un tableau dont le candidat remplit les cellules et ajoute ou retire des lignes : la chronologie d'une etude de cas, les acteurs et leurs roles.
+
+```blade
+<pr-editable-table caption="Chronologie des faits" name="timeline" :min-rows="1" :max-rows="10"
+    :columns='@json([
+        ['key' => 'date', 'label' => 'Date', 'type' => 'date', 'required' => true, 'width' => '11rem'],
+        ['key' => 'event', 'label' => 'Evenement', 'type' => 'textarea', 'hint' => 'Une ou deux phrases.'],
+        ['key' => 'actor', 'label' => 'Qui agit', 'type' => 'select', 'options' => $actors],
+    ])'
+    :default-value='@json(old('timeline', $answer->timeline ?? []))'
+    :errors='@json($errors->toArray())'></pr-editable-table>
+```
+
+- **Colonnes** : `key`, `label`, `type` (`text` par defaut, `textarea`, `number`, `date`, `select` avec `options` `{ label, value }`), `required`, `width` (grand ecran), `hint`, `placeholder`, `min` / `max` / `step`. Un nombre vaut `null` quand la cellule est vide, une date `AAAA-MM-JJ`.
+- **Lignes** : `v-model` (un tableau d'objets, une valeur par `key` ; les autres champs, un `id`, sont gardes) ou `default-value` dans un formulaire Blade. `min-rows` ajoute des lignes vides au depart et retire le bouton « Supprimer » a ce nombre ; `max-rows` : au-dela, le bouton d'ajout reste focalisable et dit la limite.
+- **Focus** : apres « Ajouter une ligne », dans la premiere cellule de la nouvelle ligne ; apres « Supprimer la ligne N », dans la ligne qui prend sa place (ou celle du dessus, ou le bouton d'ajout). « Annuler la suppression » remet la ligne a sa place, sans limite de temps (WCAG 2.2.1), jusqu'a la prochaine ligne ajoutee ou supprimee. Chaque changement est lu aux lecteurs d'ecran.
+- **Formulaire** : `name` envoie chaque cellule en `name[0][key]`, renumerotees apres une suppression. `errors` prend le sac d'erreurs de Laravel tel quel (`timeline.0.date`), ou `0.date` sans `name` ; chaque erreur reste sur sa ligne apres une suppression. `errors[name]` (« Ajoutez au moins trois evenements ») s'affiche sous le tableau.
+- **Accessibilite** : chaque champ s'appelle « Colonne, ligne N », l'aide et l'erreur lui sont reliees (`aria-describedby`), les obligatoires portent `required`. `caption` (ou `aria-label`) nomme le tableau, `caption-hidden` la garde pour les lecteurs d'ecran.
+- **Petit ecran** : sous 42rem **de largeur du composant** (requete de conteneur, comme `PrRubric`), une carte par ligne, chaque champ avec son libelle visible. Aucun defilement horizontal a 320 px ; en grand, le tableau defile dans son cadre s'il a beaucoup de colonnes.
+- `readonly` montre les valeurs en texte (libelle du choix, date en toutes lettres, « Non renseigne ») et n'envoie rien : la copie rendue, ou sa correction.
+
+### Fichiers : apercus, ordre et champs par fichier (`PrFileUpload`)
+
+Trois ajouts, chacun sur demande : sans eux, `PrFileUpload` reste la liste de fichiers d'avant.
+
+- `previews` : une miniature devant chaque image (creee dans le navigateur avec `URL.createObjectURL`, rien n'est envoye, et liberee des que le fichier est retire ou le composant demonte), une icone de son type devant les autres fichiers (PDF, video, son, tableur...). Une image que le navigateur ne sait pas lire (HEIC) prend l'icone. La miniature est decorative (`alt=""`) : le nom du fichier est ecrit juste a cote, et ce que montre l'image n'est pas encore connu, c'est justement ce que le texte alternatif saisi par la personne dira (RGAA 1.2).
+- `sortable` : les fichiers changent d'ordre comme dans `PrSortableList` (poignee au clavier, a la souris ou au doigt, boutons « Monter » / « Descendre »), avec les memes annonces aux lecteurs d'ecran. Le `v-model`, et les fichiers envoyes par un formulaire, suivent l'ordre.
+- Slot `file` : les champs de l'app sous chaque fichier, dans un groupe nomme par le nom du fichier (`role="group"`), pour qu'un lecteur d'ecran sache a quelle image appartient chaque « Texte alternatif ». Il recoit `{ file, index, fileKey, nameId }` : `index` suit l'ordre (pour nommer les champs d'un formulaire), `fileKey` reste attache au fichier quand il bouge.
+
+Avec l'un d'eux, les boutons font 44 px (WCAG 2.5.5) et, dans une colonne de moins de 28rem (un telephone), la poignee et les boutons passent au-dessus du fichier et de ses champs : rien ne deborde a 320 px.
+
+Exemple : la galerie d'une etude de cas, une legende et un texte alternatif obligatoire par image.
+
+```vue
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+
+const images = ref<File[]>([])
+// Les textes de chaque image, ranges par fichier : ils le suivent quand l'ordre change.
+const store = new WeakMap<File, { caption: string; alt: string }>()
+const details = (file: File) => {
+  if (!store.has(file)) store.set(file, reactive({ caption: '', alt: '' }))
+  return store.get(file)!
+}
+const submitted = ref(false)
+const altError = (file: File) =>
+  submitted.value && !details(file).alt.trim() ? `Saisissez le texte alternatif de ${file.name}.` : undefined
+</script>
+
+<template>
+  <form novalidate @submit.prevent="submitted = true">
+    <PrFileUpload v-model="images" label="Images de l'etude de cas" name="fichiers[]" multiple accept="image/*"
+        previews sortable hint="L'ordre est celui de la galerie.">
+      <template #file="{ file, index }">
+        <PrInput v-model="details(file).caption" label="Legende" :name="`images[${index}][caption]`" />
+        <PrInput v-model="details(file).alt" label="Texte alternatif" :name="`images[${index}][alt]`" required
+            hint="Ce que l'image apporte, pour qui ne la voit pas." :error="altError(file)" />
+      </template>
+    </PrFileUpload>
+    <PrButton type="submit">Enregistrer</PrButton>
+  </form>
+</template>
+```
+
+Le formulaire envoie `fichiers[]` (les images, dans l'ordre) et `images[0][caption]`, `images[0][alt]`... au meme index. Gardez deux noms differents : Laravel fusionne les fichiers et les champs d'un meme nom (`images[0]` serait a la fois un fichier et un tableau). Cote serveur, `'images.*.alt' => 'required|string'`. Exemple complet dans la story `Forms/FileUpload/Interaction`.
+
+### Images a agrandir (`PrImageViewer`)
+
+Une galerie de miniatures ; chacune ouvre l'image dans une visionneuse qui prend l'ecran (`PrDialog` `size="full"`), pour les documents d'une etude de cas : captures, plans, pages de PDF converties en images.
+
+```vue
+<PrImageViewer aria-label="Documents du dossier" :images="[
+  { src: '/dossier/plan.png', alt: 'Plan du college : la cour au centre, le preau en bas a droite', caption: 'Plan du college', width: 1200, height: 800 },
+  { src: '/dossier/capture.png', thumbnailSrc: '/dossier/capture-petite.png', alt: 'Capture d\'une conversation de groupe : trois messages moqueurs' },
+]" />
+```
+
+- `alt` est obligatoire et dit ce que montre l'image (un `alt` vide est signale dans la console). Il nomme la miniature (« Agrandir : ... ») et s'affiche sous l'image agrandie, avec la `caption`. Le titre de la visionneuse est la `caption`, sinon l'`alt`. `thumbnail-src` donne un fichier plus leger pour la galerie, `width` et `height` gardent la place de l'image avant son chargement.
+- `v-model` donne l'index de l'image ouverte (`null` : fermee), `default-value` l'image ouverte au depart. Sans la grille (`:thumbnails="false"`), l'app ouvre la visionneuse elle-meme, depuis un lien de son texte par exemple.
+- **Clavier** : tant que l'image tient dans son cadre (zoom de 100 % ou moins), les fleches gauche et droite changent d'image, Debut et Fin vont a la premiere et a la derniere ; image agrandie, les quatre fleches la deplacent. `+` et `-` zooment, `0` ajuste l'image (et rend les fleches au changement d'image). Echap ferme et rend le focus a la miniature de la derniere image vue. La regle est rappelee sous l'image (masquee sur un ecran tactile) et lue a l'ouverture.
+- **Souris et toucher** : boutons -, + et « Ajuster » ; Ctrl + molette (ou pincement du pave tactile), pincement a deux doigts, double clic ou double tap pour zoomer sur un point (ou revenir a l'image entiere) ; glisser deplace l'image agrandie ; un balayage vers la gauche ou la droite change d'image quand elle n'est pas agrandie.
+- Le zoom va de 50 % a 400 % de l'image ajustee a son cadre (`PR_IMAGE_VIEWER_MIN_ZOOM`, `PR_IMAGE_VIEWER_MAX_ZOOM`) ; les boutons et les touches passent par 50, 75, 100, 150, 200, 300 et 400 %. Chaque nouvelle image s'affiche entiere.
+- Pas de boucle : arrive a la derniere image, « Image suivante » reste focalisable mais `aria-disabled`. « Image 3 sur 3 » dit ou l'on en est, une boucle ramenerait sans prevenir a la premiere.
+- Annonces : « Image 2 sur 5 » et le titre a chaque changement d'image, le niveau de zoom apres un bouton ou une touche ; rien pendant la molette ou le pincement.
+
+### Zones sur une image (`PrImageAnnotator`)
+
+Le benevole trace des rectangles sur une image du dossier (une capture fictive, un plan), comme dans Paint, puis donne a chacun une etiquette et un commentaire. L'examinateur voit les memes zones en lecture seule (`readonly`).
+
+```vue
+<PrImageAnnotator
+  v-model="zones"
+  src="/dossier/capture.png"
+  alt="Capture d'une conversation de groupe : trois messages moqueurs"
+  label="Reperez les messages qui posent probleme"
+  :tags="[
+    { value: 'mockery', label: 'Moquerie', color: '#c0392b' },
+    { value: 'exclusion', label: 'Exclusion', color: '#1f6f8b' },
+  ]"
+  :max-zones="5"
+/>
+```
+
+```blade
+<pr-image-annotator name="zones" src="{{ $image->url }}" alt="{{ $image->alt }}"
+    :tags='@json($tags)' :default-value='@json($zones)'></pr-image-annotator>
+{{-- $zones : les zones enregistrees, ou json_decode(old('zones'), true) apres une erreur de validation. --}}
+```
+
+- **Valeur** : un tableau de zones `{ id, x, y, width, height, tag?, comment? }`, en **pourcentage de l'image** (0 a 100) : les zones restent au bon endroit a toutes les tailles d'ecran, et se comparent telles quelles aux zones attendues du formateur. Deux decimales. Les zones recues sont verifiees et ramenees dans l'image. `v-model` ou `default-value` ; `name` envoie le tableau en JSON dans un champ cache (`json_decode($request->input('zones'), true)` cote Laravel). Une nouvelle zone a un `id` `zone-...` que l'app peut remplacer par le sien.
+- **Tracer** : le bouton « Tracer une zone » (`aria-pressed`) active le mode trace ; glisser sur l'image dessine un rectangle. Le mode reste actif pour en tracer plusieurs, comme l'outil de Paint. `touch-action: none` n'est pose sur l'image que dans ce mode : hors mode, le doigt fait defiler la page. Un trace plus petit que `min-size` (2 % par defaut) ne cree rien.
+- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover ; Suppr ou le bouton « Supprimer » la retirent.
+- **Clavier** : « Ajouter une zone » cree un carre de 20 % au centre (decale pour les suivants) et lui donne le focus. Chaque zone est un bouton et un arret de Tab, dans l'ordre des numeros : un « roving tabindex » aurait pris les fleches, qui servent ici a deplacer. Sur une zone : fleches = deplacer de 1 %, Maj + fleches = redimensionner (bords droit et bas), Ctrl (ou Cmd) en plus = pas de 10 %, Entree ou Espace = etiquette et commentaire, Suppr ou Retour arriere = supprimer (le focus va a la zone suivante, sinon a la precedente, sinon a « Ajouter une zone »). L'aide est ecrite sous l'image (une autre aide sur ecran tactile) et liee a chaque zone (`aria-describedby`). Les zones ne sortent jamais de l'image.
+- **Lisible sans voir l'image** : chaque zone porte un numero (badge) et une bordure, et s'appelle « Zone 2, Moquerie » ; la couleur de l'etiquette n'est jamais seule. La liste sous l'image reprend numero, etiquette et commentaire, avec les boutons Modifier et Supprimer. Annonces polies : zone ajoutee, deplacee ou redimensionnee (une fois les touches relachees, avec la position en %), enregistree, supprimee.
+- **Lecture seule** : ni outils ni boutons de liste ; une zone ouvre un popover qui lit son etiquette et son commentaire.
+- **En grand** : « Agrandir » (`expandable`, actif par defaut) ouvre l'image et ses zones dans un `PrDialog` `size="full"`, ou tout se modifie de la meme facon. `image-max-height` limite la hauteur de l'image (`32rem`), sa largeur suit ; `width` et `height` gardent sa place avant le chargement.
+- `max-zones` : au-dela, « Ajouter » et « Tracer » sont `aria-disabled` et un message dit pourquoi ; le compteur affiche « 3 zones sur 5 ».
+- Choix technique : des boutons HTML positionnes en pourcentage sur l'image, plutot qu'un calque SVG. Ils suivent l'image a toutes les tailles sans recalcul ni `viewBox`, prennent le focus, un nom et un contour de focus comme tout bouton, et le numero est du texte de la page (pas de bordure deformee par un `preserveAspectRatio="none"`).
+- Pas encore dans le zoom de `PrImageViewer` : l'agrandissement passe par la fenetre plein ecran du composant. Tracer sur une image zoomee et deplacee (calque dans la transformation de la visionneuse) reste a faire.
+
+### Video et audio avec reperes (`PrMediaPlayer`)
+
+Un lecteur video ou audio pour les documents d'une etude de cas (mise en situation filmee, message vocal fictif) : sous-titres, transcription a cote et reperes minutes (« a 1:24, signal d'alerte ») que le candidat pose et commente, et que l'examinateur relit.
+
+```blade
+<pr-media-player
+    title="Mise en situation : dans la cour"
+    src="{{ $document->url }}"
+    :tracks='@json([['src' => $document->vttUrl, 'srclang' => 'fr', 'label' => 'Francais']])'
+    :transcript='@json($document->transcript)'
+    allow-markers
+    name="markers"
+    :default-value='@json(old('markers') ? json_decode(old('markers')) : $answer->markers)'
+></pr-media-player>
+```
+
+- **Media** : `src` ou `sources` (`[{ src, type }]`, le navigateur prend le premier format qu'il sait lire), `kind` `video` (par defaut) ou `audio`, `poster`, `duration` (en secondes, pour placer les reperes avant le chargement). `title` est obligatoire : il nomme le lecteur et le media. Jamais de lecture automatique ; `preload="metadata"`.
+- **Sous-titres** (RGAA 4.3) : `tracks`, des fichiers WebVTT (`src`, `srclang`, `label`, `kind` `subtitles` ou `captions`, `default` pour les afficher des le depart). Un bouton « Sous-titres » (`aria-pressed`) les active, une liste choisit la langue s'il y a plusieurs pistes. Une video les affiche elle-meme (avec les reglages de sous-titres de la personne) ; un audio, sans image, ecrit le sous-titre en cours sous les controles. Une video sans `tracks` ou un media sans `transcript` le signale dans la console.
+- **Transcription** (RGAA 4.1) : `transcript`, un texte (des paragraphes separes par une ligne vide) ou des passages `[{ start, end?, text, speaker? }]`. Chaque passage commence par un bouton de son temps qui y place la lecture ; le passage en cours est mis en evidence (`aria-current`, sans annonce a chaque changement) et la boite de la transcription, qui defile seule, le garde en vue pendant la lecture (jamais la page, ni pendant qu'on y lit). Une recherche filtre les passages, accents et majuscules ignores (`transcript-search`, actif). A cote de la video a partir de 48rem de large **du composant** ; dessous et repliee derriere « Afficher la transcription » sous 42rem.
+- **Controles** : lecture/pause, reculer et avancer de 10 s, barre de position (curseur natif dont la valeur est dite en toutes lettres : « 1 minute 24 secondes sur 3 minutes »), temps ecoule et total (`1:24 / 3:05`, `h:mm:ss` au-dela d'une heure), son coupe et volume (le curseur est masque sous 28rem, les telephones ont leurs touches), vitesse 0,75, 1, 1,25 et 1,5 (`PR_MEDIA_PLAYER_RATES`), plein ecran pour la video (le lecteur entier, controles et reperes compris ; la video seule sur iPhone). Boutons de 44 px.
+- **Clavier**, quand le focus est dans le lecteur (et jamais dans un champ de saisie) : Espace ou K lecture/pause, fleches gauche et droite 5 s, haut et bas le volume, M le son, C les sous-titres, F le plein ecran. Espace sur un bouton reste le clic du bouton, les fleches sur un curseur le deplacent. La liste est rappelee sous le lecteur (« Raccourcis clavier ») et dans `aria-keyshortcuts`. Un clic sur l'image lance ou met en pause.
+- **Reperes** : `v-model` (ou `default-value`) est la liste `[{ id, time, label?, comment? }]`, renvoyee triee par temps (`sortMediaMarkers`). Avec `allow-markers`, « Poser un repere ici » met en pause (`pause-on-marker`, actif) et ouvre un titre et un commentaire au temps courant ; Entree enregistre, Echap annule. Chaque repere de la liste a un bouton « 1:24 » (lu « Aller a 1 minute 24 secondes »), « Modifier » et « Supprimer » ; il est aussi pose sur la barre de position, en bouton nomme (« Repere a 1 minute 24 secondes : Signal d'alerte »). Ajout, modification et suppression sont annonces poliment, et le focus va toujours quelque part d'utile. `readonly` montre les reperes et leurs commentaires sans les changer (la vue de l'examinateur).
+- **Formulaire Blade** : `name` envoie les reperes en JSON dans un champ cache (`[]` sans repere, pour qu'une liste videe soit bien envoyee). Cote serveur : `'markers' => 'required|json'`, puis `json_decode($request->input('markers'), true)`.
+- **Telechargement** : desactive par defaut (`downloadable` ajoute un lien « Telecharger le media ») ; le menu contextuel de la video est retire. Le fichier reste accessible a qui cherche son adresse : la protection d'un document se fait cote serveur.
+- `play()`, `pause()`, `seek(secondes)` et `media` (l'element) sont exposes par une `ref`. `formatMediaTime` et `spokenMediaTime` donnent les temps ecrits et dits.
+
+Pourquoi des controles Prisme plutot que ceux du navigateur : les controles natifs changent d'un navigateur a l'autre (Firefox ne propose pas le choix des sous-titres d'un audio, Safari pas la vitesse partout), leurs cibles font souvent moins de 44 px, leurs noms suivent la langue du navigateur et non celle de la page, et ils ne savent pas montrer des reperes sur la barre. Les controles de Prisme restent des elements natifs (`button`, `input type="range"`, `select`), tous atteignables au clavier et nommes. Les listes deroulantes de la vitesse et de la langue sont des `select` natifs : elles s'ouvrent aussi en plein ecran, ou un menu ajoute a la page ne s'afficherait pas.
 
 ### Tableaux sans cadre (`PrTable variant="borderless"`)
 
@@ -402,7 +701,7 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 - `PrTable` : `caption-hidden`, `aria-label`.
 - `PrTabs`, `PrStepper`, `PrScrollArea` : `aria-label`. `PrAccordion`, `PrPopover` : `heading-level`. `PrTypography` : `as` (le style d'un `h2` sur un `h3`, par exemple).
 - `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7).
-- `PrFileUpload` : `hide-rejected`, pour masquer la liste des fichiers refuses quand l'app les affiche elle-meme.
+- `PrFileUpload` : `hide-rejected`, pour masquer la liste des fichiers refuses quand l'app les affiche elle-meme. `sortable` pour changer l'ordre des fichiers sans glisser, et le slot `file` pour un texte alternatif par image (voir plus haut).
 
 **Mode contraste eleve (Windows)** : les etats portes par un fond (interrupteur, choix d'un groupe de boutons, onglet actif, page courante, jour choisi, barre de progression, entree active de la sidebar) prennent les couleurs systeme (`src/styles/forced-colors.css`).
 
@@ -410,7 +709,28 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 
 ### Largeur des fenetres et des volets (`size`)
 
-`PrDialog` et `PrSheet` prennent `size="sm" | "md" | "lg" | "xl"` (`md` par defaut, leur largeur d'avant). Une fenetre : 24, 34, 48 ou 64rem, par exemple `lg` pour un formulaire avec un exemple ou un tableau, `xl` pour agrandir une image. Un volet lateral : 20, 26, 36 ou 48rem, par exemple `lg` pour un formulaire avec un editeur de texte riche ; en haut ou en bas, `size` regle sa hauteur. Les deux restent dans l'ecran sur mobile.
+`PrDialog` et `PrSheet` prennent `size="sm" | "md" | "lg" | "xl"` (`md` par defaut, leur largeur d'avant). Une fenetre : 24, 34, 48 ou 64rem, par exemple `lg` pour un formulaire avec un exemple ou un tableau, `xl` pour agrandir une image. `PrDialog` prend aussi `size="full"` : tout l'ecran d'un telephone (100dvh, sans marge ni coins arrondis), presque tout celui d'un ordinateur (une marge de `--pr-space-4`), pour regarder un document de pres ; le corps defile toujours. Un volet lateral : 20, 26, 36 ou 48rem, par exemple `lg` pour un formulaire avec un editeur de texte riche ; en haut ou en bas, `size` regle sa hauteur. Les deux restent dans l'ecran sur mobile.
+
+### Un dossier a cote du travail (`PrWorkspace`)
+
+Deux volets cote a cote, chacun avec son propre defilement : le dossier a consulter (slot `reference` : documents en onglets, textes, images) et le travail a rendre (slot par defaut). Pour une etude de cas, ou pour sa correction (la copie a gauche, la grille a droite). `PrSplit` ne convient pas ici : c'est une mise en page de page vitrine, sans defilement separe.
+
+```blade
+<pr-workspace reference-label="Dossier documentaire" main-label="Vos reponses" :count="3" ratio="5/7">
+    <template #reference>
+        <pr-tabs :tabs="@js($documents)" aria-label="Documents du dossier">...</pr-tabs>
+    </template>
+    <form method="POST" action="{{ route('epreuves.rendre', $epreuve) }}">...</form>
+</pr-workspace>
+```
+
+- **Hauteur** : celle de l'ecran sous la navbar de `PrAppShell`, moins une petite marge ; les volets restent colles sous la navbar quand la page defile (titre de l'epreuve au-dessus, par exemple). `offset` donne la hauteur de ce qui reste fixe en haut (`var(--pr-navbar-height)` par defaut, `0px` sans navbar) ; `height`, ou la variable CSS `--pr-workspace-height`, fixe la hauteur elle-meme.
+- **Proportions** : `ratio` `5/7` (par defaut, le travail plus large), `1/1` ou `7/5`, la part du dossier d'abord. `min-pane-width` (`18rem`) est la largeur minimale de chaque volet. `framed` (actif) pose chaque volet sur une surface blanche bordee.
+- **Cote du dossier** : `reference-side="start"` (a gauche, par defaut) ou `end`. L'ordre du DOM suit le cote : la tabulation va toujours de gauche a droite, comme la lecture (RGAA 12.8). Avec le dossier a gauche, le clavier atteint le dossier avant les questions.
+- **Redimensionner** : `resizable` (desactive par defaut) ajoute un separateur (`role="separator"`, `aria-valuenow` en % de la largeur du dossier, de 20 a 80) : glisser au pointeur, fleches gauche et droite par pas de 5 %, Debut et Fin pour les limites. `storage-key` garde la largeur choisie dans le navigateur (`localStorage`). Un geste de glisser a toujours son equivalent au clavier (WCAG 2.5.7) ; la zone du separateur fait 24 px de large (2.5.8).
+- **Petit ecran** : sous `breakpoint` (720 px par defaut) **de largeur du composant**, pas de l'ecran (dans `PrAppShell`, la sidebar ouverte prend 280 px), seul le travail s'affiche. Un bouton « Voir le dossier » (`open-label`, avec `count` : une pastille et « 3 documents » pour les lecteurs d'ecran) reste colle en bas de l'ecran tant que le composant est visible, et prend sa propre place apres le travail : il ne cache jamais la fin du formulaire, et la page s'arrete au-dessus de lui quand un champ prend le focus (`scroll-padding-bottom`). Il ouvre le dossier dans un `PrSheet` (`sheet-side`, `bottom` par defaut ; `sheet-size`, `xl` par defaut, jamais plus haut que l'ecran) ; a la fermeture, le focus revient au bouton. `v-model:open` pilote le panneau ; `layout="columns"` ou `"single"` force une disposition.
+- **Un seul rendu du dossier** : le contenu du slot `reference` est monte une fois, puis deplace (`Teleport`) entre son volet et le panneau ouvert. L'onglet choisi, le defilement d'un texte ou une image agrandie sont gardes d'un affichage a l'autre, et quand la fenetre change de largeur. Un `iframe` (lecteur PDF) est recharge a chaque deplacement : le navigateur ne sait pas deplacer un `iframe` sans le recharger.
+- **Accessibilite** : chaque volet est une region nommee (`<section aria-label>`, `reference-label` « Dossier » et `main-label` « Travail » par defaut), pas un `<aside>` ni un second `<main>` : le composant se place dans le `<main>` de `PrAppShell`. Cote a cote, chaque volet prend le focus (`tabindex="0"`, anneau visible) pour defiler aux fleches meme sans lien ni champ. Quand la disposition change sous le focus, il n'est jamais perdu (du volet cache vers le bouton, du panneau ferme vers le volet). Aucun defilement horizontal a 320 px ; avec moins d'animations, le panneau s'ouvre sans glisser.
 
 ### Empiler plusieurs composants Prisme verticalement
 

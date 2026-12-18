@@ -14,5 +14,6 @@
    importing a single `styles.css`, whichever entry their components come from. */
 @import "./editor-content.css";
 @import "../components/molecules/RichTextEditor/rich-text-editor.css";
+@import "../components/molecules/AnnotatedText/annotated-text.css";
 
 @source "../components";

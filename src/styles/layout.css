@@ -78,6 +78,12 @@ html:has(.pr-navbar) {
   scroll-padding-top: calc(var(--pr-navbar-height) + var(--pr-space-2));
 }
 
+/* The bar of PrWorkspace on a small screen ("Voir le dossier") sticks to the bottom of the screen:
+   scrolling to a focused field stops above it, so it never hides the focus either (WCAG 2.4.11). */
+html:has(.pr-workspace__bar) {
+  scroll-padding-bottom: calc(4.5rem + var(--pr-space-2));
+}
+
 /* The floating navbar of a public site is taller, with its margin around it. Its height is a
    variable: PrSection `under-navbar` moves up by as much. These are its usual heights, for the first
    paint: once mounted, PrNavbar writes its measured height (ResizeObserver) on <html>. */

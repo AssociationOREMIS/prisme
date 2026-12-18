@@ -55,6 +55,18 @@ describe('size', () => {
     expect(document.querySelector('[role="dialog"]')?.className).toContain('pr:w-[min(34rem,')
   })
 
+  it('PrDialog full takes the whole screen of a phone and nearly all of a wider one', async () => {
+    mount(PrDialog, { props: { defaultOpen: true, title: 'Plan du collège', size: 'full' }, attachTo: document.body })
+    await nextTick()
+    const className = document.querySelector('[role="dialog"]')?.className ?? ''
+    expect(className).toContain('pr:supports-[height:100dvh]:h-[100dvh]')
+    expect(className).toContain('pr:rounded-none')
+    expect(className).toContain('pr:min-[640px]:w-[calc(100%-2*var(--pr-space-4))]')
+    // No max-height of the other sizes: the height is set, and the body scrolls within it.
+    expect(className).not.toContain('pr:max-h-[')
+    expect(className).toContain('pr:grid-rows-[auto_minmax(0,1fr)]')
+  })
+
   it.each([
     ['sm', '20rem'],
     ['md', '26rem'],
@@ -86,5 +98,17 @@ describe.each([['PrDialog', PrDialog], ['PrSheet', PrSheet]] as const)('%s rows'
     mount(component, { props: { defaultOpen: true, title: 'Ajouter une convention' }, slots: { footer: '<button>Ajouter</button>' }, attachTo: document.body })
     await nextTick()
     expect(document.querySelector('[role="dialog"]')?.className).toContain('pr:grid-rows-[auto_minmax(0,1fr)_auto]')
+  })
+})
+
+describe('PrDialog attributes', () => {
+  it('go to the dialog itself, listeners included', async () => {
+    const onKeydown = vi.fn()
+    mount(PrDialog, { props: { defaultOpen: true, title: 'Plan du collège' }, attrs: { class: 'app-dialog', onKeydown }, attachTo: document.body })
+    await nextTick()
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.classList).toContain('app-dialog')
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(onKeydown).toHaveBeenCalledOnce()
   })
 })

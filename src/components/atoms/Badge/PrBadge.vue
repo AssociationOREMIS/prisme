@@ -2,7 +2,11 @@
 import { computed } from 'vue'
 
 export interface PrBadgeProps {
-  variant?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
+  /**
+   * `purple` is a category, not a state: it tells a type of content apart from the others
+   * (a case study beside quizzes and practical exams), never success or danger.
+   */
+  variant?: 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'purple'
   /**
    * `pill` (default): rounded, with a border. `tag`: a compact label with small corners and no
    * border, for the tags of an article or an entry of a feed.
@@ -34,6 +38,7 @@ const badgeVariantClass: Record<NonNullable<PrBadgeProps['variant']>, string> = 
   warning: 'pr:bg-[var(--pr-color-warning-soft)] pr:text-[color:var(--pr-color-warning)]',
   danger: 'pr:bg-[var(--pr-color-danger-soft)] pr:text-[color:var(--pr-color-danger)]',
   info: 'pr:bg-[var(--pr-color-info-soft)] pr:text-[color:var(--pr-color-info)]',
+  purple: 'pr:bg-[var(--pr-color-purple-soft)] pr:text-[color:var(--pr-color-purple)]',
 }
 
 const pillBorderClass: Record<NonNullable<PrBadgeProps['variant']>, string> = {
@@ -43,6 +48,7 @@ const pillBorderClass: Record<NonNullable<PrBadgeProps['variant']>, string> = {
   warning: 'pr:border-[var(--pr-color-warning-border)]',
   danger: 'pr:border-[var(--pr-color-danger-border)]',
   info: 'pr:border-[var(--pr-color-info-border)]',
+  purple: 'pr:border-[var(--pr-color-purple-border)]',
 }
 
 const badgeClass = computed(() => [

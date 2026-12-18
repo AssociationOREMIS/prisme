@@ -31,6 +31,13 @@ export type { PrDropdownMenuProps } from './DropdownMenu'
 export { PrHoverCard } from './HoverCard'
 export type { PrHoverCardProps } from './HoverCard'
 
+export { PrImageAnnotator } from './ImageAnnotator'
+export type { PrImageAnnotatorProps, PrImageAnnotatorRect, PrImageAnnotatorTag, PrImageAnnotatorZone } from './ImageAnnotator'
+export { PrImageViewer } from './ImageViewer'
+export type { PrImageViewerImage, PrImageViewerProps } from './ImageViewer'
+export { PrMediaPlayer } from './MediaPlayer'
+export type { PrMediaMarker, PrMediaPlayerProps, PrMediaPlayerSource, PrMediaPlayerTrack, PrMediaTranscriptSegment } from './MediaPlayer'
+
 export { PrNavigationMenu } from './NavigationMenu'
 export type { PrNavigationMenuItem, PrNavigationMenuProps } from './NavigationMenu'
 
@@ -50,6 +57,18 @@ export { PrRadioGroup } from './RadioGroup'
 export type { PrRadioGroupProps, PrRadioOption } from './RadioGroup'
 export { PrCheckboxGroup } from './CheckboxGroup'
 export type { PrCheckboxGroupProps, PrCheckboxOption } from './CheckboxGroup'
+
+export { PrRubric } from './Rubric'
+export type {
+  PrRubricCriterion,
+  PrRubricCriterionResult,
+  PrRubricLevel,
+  PrRubricProps,
+  PrRubricResult,
+  PrRubricStatus,
+  PrRubricThresholdUnit,
+  PrRubricValue,
+} from './Rubric'
 
 export { PrSelect } from './Select'
 export type { PrSelectOption, PrSelectProps } from './Select'
@@ -99,7 +118,7 @@ export { PrCombobox } from './Combobox'
 export type { PrComboboxOption, PrComboboxProps } from './Combobox'
 
 export { PrFileUpload } from './FileUpload'
-export type { PrFileUploadProps, PrRejectedFile } from './FileUpload'
+export type { PrFileUploadFileSlotProps, PrFileUploadProps, PrRejectedFile } from './FileUpload'
 
 export { PrFab } from './Fab'
 export type { PrFabProps } from './Fab'
@@ -107,6 +126,8 @@ export type { PrFabProps } from './Fab'
 export { PrQuickExit } from './QuickExit'
 export type { PrQuickExitProps } from './QuickExit'
 
+export { PrEditableTable } from './EditableTable'
+export type { PrEditableTableColumn, PrEditableTableOption, PrEditableTableProps, PrEditableTableRow, PrEditableTableValue } from './EditableTable'
 export { PrEmergencyContacts } from './EmergencyContacts'
 export type { PrEmergencyContact, PrEmergencyContactsProps } from './EmergencyContacts'
 
@@ -133,3 +154,6 @@ export type { PrChatWindowProps } from './ChatWindow'
 
 export { PrEmbed } from './Embed'
 export type { PrEmbedProps } from './Embed'
+
+export { PrSaveStatus } from './SaveStatus'
+export type { PrSaveStatusProps } from './SaveStatus'

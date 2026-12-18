@@ -77,6 +77,11 @@
   --pr-color-info-soft: var(--pr-blue-50);
   --pr-color-info-border: var(--pr-blue-200);
 
+  /* A category, not a state: a type of content told apart from the others (PrBadge variant="purple"). */
+  --pr-color-purple: var(--pr-purple-700);
+  --pr-color-purple-soft: var(--pr-purple-50);
+  --pr-color-purple-border: var(--pr-purple-200);
+
   /* Page and section titles (PrHero, PrPanel, PrFeature...): the text color, a brand theme
      can give them their own (the OREMIS navy). */
   --pr-color-heading: var(--pr-color-text);
@@ -137,6 +142,10 @@
   --pr-color-info-soft: rgb(126 162 214 / 16%);
   --pr-color-info-border: rgb(126 162 214 / 30%);
 
+  --pr-color-purple: var(--pr-purple-300);
+  --pr-color-purple-soft: rgb(168 85 247 / 16%);
+  --pr-color-purple-border: rgb(216 180 254 / 30%);
+
   --pr-color-heading: var(--pr-color-text);
   --pr-color-accent: var(--pr-blue-400);
 }
@@ -194,6 +203,10 @@
     --pr-color-info: #7ea2d6;
     --pr-color-info-soft: rgb(126 162 214 / 16%);
     --pr-color-info-border: rgb(126 162 214 / 30%);
+
+    --pr-color-purple: var(--pr-purple-300);
+    --pr-color-purple-soft: rgb(168 85 247 / 16%);
+    --pr-color-purple-border: rgb(216 180 254 / 30%);
 
     --pr-color-heading: var(--pr-color-text);
     --pr-color-accent: var(--pr-blue-400);

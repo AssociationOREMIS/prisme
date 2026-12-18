@@ -77,6 +77,13 @@ export type { PrDialogProps } from './molecules/Dialog'
 import { PrHoverCard } from './molecules/HoverCard'
 export type { PrHoverCardProps } from './molecules/HoverCard'
 
+import { PrImageAnnotator } from './molecules/ImageAnnotator'
+export type { PrImageAnnotatorProps, PrImageAnnotatorRect, PrImageAnnotatorTag, PrImageAnnotatorZone } from './molecules/ImageAnnotator'
+import { PrImageViewer } from './molecules/ImageViewer'
+export type { PrImageViewerImage, PrImageViewerProps } from './molecules/ImageViewer'
+import { PrMediaPlayer } from './molecules/MediaPlayer'
+export type { PrMediaMarker, PrMediaPlayerProps, PrMediaPlayerSource, PrMediaPlayerTrack, PrMediaTranscriptSegment } from './molecules/MediaPlayer'
+
 import { PrNavbar, PrNavbarMenu, PrNavbarUserMenu } from './layouts/Navbar'
 export type { PrNavbarMenuProps, PrNavbarProps, PrNavbarUserMenuProps, PrNavbarZone } from './layouts/Navbar'
 
@@ -99,6 +106,20 @@ import { PrRadioGroup } from './molecules/RadioGroup'
 import { PrCheckboxGroup } from './molecules/CheckboxGroup'
 export type { PrCheckboxGroupProps, PrCheckboxOption } from './molecules/CheckboxGroup'
 export type { PrRadioGroupProps, PrRadioOption } from './molecules/RadioGroup'
+
+import { PrRubric } from './molecules/Rubric'
+export type {
+  PrRubricCriterion,
+  PrRubricCriterionResult,
+  PrRubricLevel,
+  PrRubricPoints,
+  PrRubricProps,
+  PrRubricResult,
+  PrRubricScoring,
+  PrRubricStatus,
+  PrRubricThresholdUnit,
+  PrRubricValue,
+} from './molecules/Rubric'
 
 import { PrSelect } from './molecules/Select'
 export type { PrSelectOption, PrSelectProps } from './molecules/Select'
@@ -155,6 +176,8 @@ export type { PrPageHeaderProps } from './layouts/PageHeader'
 
 import { PrDescriptionItem, PrDescriptionList } from './molecules/DescriptionList'
 export type { PrDescriptionItemProps, PrDescriptionListItem, PrDescriptionListProps } from './molecules/DescriptionList'
+import { PrEditableTable } from './molecules/EditableTable'
+export type { PrEditableTableColumn, PrEditableTableOption, PrEditableTableProps, PrEditableTableRow, PrEditableTableValue } from './molecules/EditableTable'
 
 import { PrTypography } from './atoms/Typography'
 export type { PrTypographyProps } from './atoms/Typography'
@@ -172,7 +195,7 @@ import { PrCombobox } from './molecules/Combobox'
 export type { PrComboboxOption, PrComboboxProps } from './molecules/Combobox'
 
 import { PrFileUpload } from './molecules/FileUpload'
-export type { PrFileUploadProps, PrRejectedFile } from './molecules/FileUpload'
+export type { PrFileUploadFileSlotProps, PrFileUploadProps, PrRejectedFile } from './molecules/FileUpload'
 
 import { PrNumberInput } from './atoms/NumberInput'
 export type { PrNumberInputProps } from './atoms/NumberInput'
@@ -203,6 +226,12 @@ export type { PrSkipLinkProps } from './atoms/SkipLink'
 
 import { PrStatusDot } from './atoms/StatusDot'
 export type { PrStatusDotProps } from './atoms/StatusDot'
+
+import { PrCountdown } from './atoms/Countdown'
+export type { PrCountdownProps, PrCountdownTone } from './atoms/Countdown'
+
+import { PrSaveStatus } from './molecules/SaveStatus'
+export type { PrSaveStatusProps } from './molecules/SaveStatus'
 
 import { PrFab } from './molecules/Fab'
 export type { PrFabProps } from './molecules/Fab'
@@ -270,6 +299,9 @@ export type { PrSectionProps } from './layouts/Section'
 import { PrSplit } from './layouts/Split'
 export type { PrSplitProps } from './layouts/Split'
 
+import { PrWorkspace } from './layouts/Workspace'
+export type { PrWorkspaceProps } from './layouts/Workspace'
+
 import { PrEmbed } from './molecules/Embed'
 export type { PrEmbedProps } from './molecules/Embed'
 
@@ -296,6 +328,9 @@ export const componentRegistry = {
   PrErrorSummary,
   PrFileUpload,
   PrHoverCard,
+  PrImageAnnotator,
+  PrImageViewer,
+  PrMediaPlayer,
   PrInput,
   PrLabel,
   PrListItem,
@@ -309,6 +344,7 @@ export const componentRegistry = {
   PrProgress,
   PrRadioGroup,
   PrCheckboxGroup,
+  PrRubric,
   PrScrollArea,
   PrSelect,
   PrSheet,
@@ -336,10 +372,13 @@ export const componentRegistry = {
   PrPageHeader,
   PrDescriptionList,
   PrDescriptionItem,
+  PrEditableTable,
   PrVisuallyHidden,
   PrSkipLink,
   PrCrawlable,
   PrStatusDot,
+  PrCountdown,
+  PrSaveStatus,
   PrFab,
   PrQuickExit,
   PrEmergencyContacts,
@@ -363,5 +402,6 @@ export const componentRegistry = {
   PrReveal,
   PrSection,
   PrSplit,
+  PrWorkspace,
   PrEmbed,
 } satisfies Record<string, Component>

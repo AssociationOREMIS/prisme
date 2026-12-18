@@ -21,9 +21,18 @@ export interface PrDialogProps {
   ariaLabel?: string
   description?: string
   closeLabel?: string
-  /** Width: `sm` 24rem, `md` 34rem (default), `lg` 48rem for a form with a sample or a table, `xl` 64rem for an image or a preview. Always within the screen. */
-  size?: 'sm' | 'md' | 'lg' | 'xl'
+  /**
+   * Width: `sm` 24rem, `md` 34rem (default), `lg` 48rem for a form with a sample or a table, `xl` 64rem
+   * for an image or a preview. Always within the screen. `full` takes the whole screen of a phone (no
+   * margin, no rounded corners) and nearly all of a wider one (a `--pr-space-4` margin), with a fixed
+   * height: a document or an image to look at closely (`PrImageViewer`). The body still scrolls.
+   */
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
 }
+
+// Attributes and listeners (`class`, `@keydown`, `@close-auto-focus`...) go to the dialog itself:
+// the root is reka-ui's DialogRoot, which renders no element of its own.
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<PrDialogProps>(), {
   open: undefined,
@@ -36,11 +45,15 @@ const props = withDefaults(defineProps<PrDialogProps>(), {
 })
 
 // Literal classes, so that Tailwind finds them when it scans the component.
+// dvh where supported: 100vh is the tallest viewport of mobile browsers, so the bottom of a long dialog went under their toolbar.
+const boxedClass = 'pr:max-h-[calc(100vh-var(--pr-space-8))] pr:supports-[height:100dvh]:max-h-[calc(100dvh-var(--pr-space-8))] pr:rounded-[var(--pr-radius-lg)] pr:border'
 const dialogSizeClass = computed(() => ({
-  sm: 'pr:w-[min(24rem,calc(100vw-var(--pr-space-6)))]',
-  md: 'pr:w-[min(34rem,calc(100vw-var(--pr-space-6)))]',
-  lg: 'pr:w-[min(48rem,calc(100vw-var(--pr-space-6)))]',
-  xl: 'pr:w-[min(64rem,calc(100vw-var(--pr-space-6)))]',
+  sm: `pr:w-[min(24rem,calc(100vw-var(--pr-space-6)))] ${boxedClass}`,
+  md: `pr:w-[min(34rem,calc(100vw-var(--pr-space-6)))] ${boxedClass}`,
+  lg: `pr:w-[min(48rem,calc(100vw-var(--pr-space-6)))] ${boxedClass}`,
+  xl: `pr:w-[min(64rem,calc(100vw-var(--pr-space-6)))] ${boxedClass}`,
+  // `w-full` rather than 100vw: a fixed element is sized on the viewport without its scrollbar.
+  full: 'pr-dialog--full pr:w-full pr:h-screen pr:supports-[height:100dvh]:h-[100dvh] pr:rounded-none pr:border-0 pr:min-[640px]:w-[calc(100%-2*var(--pr-space-4))] pr:min-[640px]:h-[calc(100vh-2*var(--pr-space-4))] pr:min-[640px]:supports-[height:100dvh]:h-[calc(100dvh-2*var(--pr-space-4))] pr:min-[640px]:rounded-[var(--pr-radius-lg)] pr:min-[640px]:border',
 })[props.size])
 
 const messages = usePrMessages()
@@ -61,14 +74,13 @@ const emit = defineEmits<{
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="pr-dialog__overlay pr:fixed pr:inset-0 pr:z-[80] pr:bg-[var(--pr-color-overlay)] pr:data-[state=open]:animate-[pr-fade-in_150ms_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-fade-out_150ms_var(--pr-ease-standard)]" />
-      <!-- dvh where supported: 100vh is the tallest viewport of mobile browsers, so the bottom of a long dialog went under their toolbar. -->
       <!-- Without a description, no aria-describedby pointing to a missing element (reka-ui warned in the console). -->
       <!-- Explicit rows, as in PrSheet: with implicit ones the body row grew with its content, the max-height cut the
            dialog off and the body never scrolled (a long form lost its submit button). The body takes the rest and scrolls. -->
       <DialogContent
-        class="pr-dialog pr:fixed pr:left-1/2 pr:top-1/2 pr:z-[90] pr:grid pr:max-h-[calc(100vh-var(--pr-space-8))] pr:supports-[height:100dvh]:max-h-[calc(100dvh-var(--pr-space-8))] pr:-translate-x-1/2 pr:-translate-y-1/2 pr:overflow-hidden pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-dialog-in_200ms_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-dialog-out_200ms_var(--pr-ease-standard)]"
+        class="pr-dialog pr:fixed pr:left-1/2 pr:top-1/2 pr:z-[90] pr:grid pr:-translate-x-1/2 pr:-translate-y-1/2 pr:overflow-hidden pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-dialog-in_200ms_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-dialog-out_200ms_var(--pr-ease-standard)]"
         :class="[dialogSizeClass, $slots.footer ? 'pr:grid-rows-[auto_minmax(0,1fr)_auto]' : 'pr:grid-rows-[auto_minmax(0,1fr)]']"
-        v-bind="description ? {} : { 'aria-describedby': undefined }"
+        v-bind="{ ...(description ? {} : { 'aria-describedby': undefined }), ...$attrs }"
       >
         <div class="pr-dialog__header pr:flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-4)] pr:border-b pr:border-[var(--pr-color-border)] pr:p-[var(--pr-space-5)]">
           <!-- min-w-0: a long title wraps instead of pushing the close button out. -->

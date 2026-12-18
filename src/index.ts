@@ -24,6 +24,9 @@ export { PrDropdownMenu } from './components/molecules/DropdownMenu'
 export { PrErrorSummary } from './components/atoms/ErrorSummary'
 export { PrFileUpload } from './components/molecules/FileUpload'
 export { PrHoverCard } from './components/molecules/HoverCard'
+export { PrImageAnnotator, PR_IMAGE_ANNOTATOR_MIN_SIZE } from './components/molecules/ImageAnnotator'
+export { PrImageViewer, PR_IMAGE_VIEWER_MAX_ZOOM, PR_IMAGE_VIEWER_MIN_ZOOM } from './components/molecules/ImageViewer'
+export { PrMediaPlayer, formatMediaTime, PR_MEDIA_PLAYER_RATES, sortMediaMarkers, spokenMediaTime } from './components/molecules/MediaPlayer'
 export { PrInput } from './components/atoms/Input'
 export { PrLabel } from './components/atoms/Label'
 export { PrListItem } from './components/molecules/ListItem'
@@ -36,6 +39,7 @@ export { PrPopover } from './components/molecules/Popover'
 export { PrProgress } from './components/atoms/Progress'
 export { PrRadioGroup } from './components/molecules/RadioGroup'
 export { PrCheckboxGroup } from './components/molecules/CheckboxGroup'
+export { computeRubric, manualPoints, PrRubric } from './components/molecules/Rubric'
 export { PrScrollArea } from './components/molecules/ScrollArea'
 export { PrSelect } from './components/molecules/Select'
 export { PrSheet } from './components/molecules/Sheet'
@@ -59,11 +63,14 @@ export { PrTooltip } from './components/molecules/Tooltip'
 export { PrTypography } from './components/atoms/Typography'
 export { PrPageHeader } from './components/layouts/PageHeader'
 export { PrDescriptionItem, PrDescriptionList } from './components/molecules/DescriptionList'
+export { PrEditableTable } from './components/molecules/EditableTable'
 
 export { PrVisuallyHidden } from './components/atoms/VisuallyHidden'
 export { PrSkipLink } from './components/atoms/SkipLink'
 export { PrCrawlable } from './components/atoms/Crawlable'
 export { PrStatusDot } from './components/atoms/StatusDot'
+export { PrCountdown } from './components/atoms/Countdown'
+export { PrSaveStatus } from './components/molecules/SaveStatus'
 export { PrFab } from './components/molecules/Fab'
 export { PrQuickExit } from './components/molecules/QuickExit'
 export { PrEmergencyContacts } from './components/molecules/EmergencyContacts'
@@ -97,6 +104,7 @@ export { PrImage } from './components/atoms/Image'
 export { PrReveal } from './components/atoms/Reveal'
 export { PrSection } from './components/layouts/Section'
 export { PrSplit } from './components/layouts/Split'
+export { PrWorkspace } from './components/layouts/Workspace'
 export { PrEmbed } from './components/molecules/Embed'
 export type {
   PrAccordionItem,
@@ -129,8 +137,20 @@ export type {
   PrDropdownMenuProps,
   PrErrorBag,
   PrErrorSummaryProps,
+  PrFileUploadFileSlotProps,
   PrFileUploadProps,
   PrHoverCardProps,
+  PrImageAnnotatorProps,
+  PrImageAnnotatorRect,
+  PrImageAnnotatorTag,
+  PrImageAnnotatorZone,
+  PrImageViewerImage,
+  PrImageViewerProps,
+  PrMediaMarker,
+  PrMediaPlayerProps,
+  PrMediaPlayerSource,
+  PrMediaPlayerTrack,
+  PrMediaTranscriptSegment,
   PrInputProps,
   PrLabelProps,
   PrListItemProps,
@@ -148,6 +168,16 @@ export type {
   PrCheckboxGroupProps,
   PrCheckboxOption,
   PrRadioOption,
+  PrRubricCriterion,
+  PrRubricCriterionResult,
+  PrRubricLevel,
+  PrRubricPoints,
+  PrRubricScoring,
+  PrRubricProps,
+  PrRubricResult,
+  PrRubricStatus,
+  PrRubricThresholdUnit,
+  PrRubricValue,
   PrRejectedFile,
   PrScrollAreaProps,
   PrSelectOption,
@@ -182,9 +212,17 @@ export type {
   PrDescriptionItemProps,
   PrDescriptionListItem,
   PrDescriptionListProps,
+  PrEditableTableColumn,
+  PrEditableTableOption,
+  PrEditableTableProps,
+  PrEditableTableRow,
+  PrEditableTableValue,
   PrVisuallyHiddenProps,
   PrSkipLinkProps,
   PrStatusDotProps,
+  PrCountdownProps,
+  PrCountdownTone,
+  PrSaveStatusProps,
   PrFabProps,
   PrQuickExitProps,
   PrEmergencyContact,
@@ -217,6 +255,7 @@ export type {
   PrRevealProps,
   PrSectionProps,
   PrSplitProps,
+  PrWorkspaceProps,
   PrEmbedProps,
 } from './components/registry'
 
@@ -270,6 +309,9 @@ export type {
   PrFormSchema,
   PrValidationRule,
 } from './composables/usePrForm'
+
+export { usePrAutosave } from './composables/usePrAutosave'
+export type { PrAutosaveOptions, PrAutosaveReturn, PrAutosaveStatus } from './composables/usePrAutosave'
 
 export { mountPrismeIsolated } from './composables/mountPrismeIsolated'
 export { getPrSkeletonStyles, prSkeletonFor } from './skeleton'

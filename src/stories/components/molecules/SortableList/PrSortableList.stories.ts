@@ -104,3 +104,82 @@ export const InAForm: Story = {
     `,
   }),
 }
+
+interface TimelineEvent {
+  id: string
+  label: string
+}
+
+/**
+ * A timeline to put in order (a case study): events wait in a pool with no limit, each box (a
+ * date) takes one (`:max="1"`). A full box refuses an event with the pointer, the keyboard or the
+ * buttons: it says so, and the event goes back to its place. The keyboard skips a full box.
+ */
+export const Timeline: Story = {
+  name: 'Frise chronologique',
+  render: () => ({
+    components: { PrSortableList },
+    setup() {
+      const pool = ref<TimelineEvent[]>([
+        { id: 'report', label: 'Signalement au CPE' },
+        { id: 'meeting', label: 'Entretien avec la famille' },
+        { id: 'council', label: 'Conseil de discipline' },
+        { id: 'follow', label: 'Point de suivi' },
+      ])
+      const boxes = ref([
+        { id: 'sep', date: 'Septembre', events: [] as TimelineEvent[] },
+        { id: 'oct', date: 'Octobre', events: [] as TimelineEvent[] },
+        { id: 'nov', date: 'Novembre', events: [] as TimelineEvent[] },
+        { id: 'dec', date: 'Decembre', events: [] as TimelineEvent[] },
+      ])
+
+      return { pool, boxes }
+    },
+    template: `
+      <div class="story-column" style="max-width: 60rem">
+        <strong id="pool-title">Evenements a placer</strong>
+        <PrSortableList v-model="pool" group="timeline" list-id="pool" aria-label="Evenements a placer" data-testid="pool" empty-text="Tous les evenements sont places">
+          <template #default="{ item }"><span>{{ item.label }}</span></template>
+        </PrSortableList>
+        <ol style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--pr-space-4); margin: 0; padding: 0; list-style: none">
+          <li v-for="box in boxes" :key="box.id" style="display: grid; gap: var(--pr-space-2); align-content: start; padding: var(--pr-space-3); border: 1px solid var(--pr-color-border); border-radius: var(--pr-radius-lg); background: var(--pr-color-surface)">
+            <strong>{{ box.date }}</strong>
+            <PrSortableList v-model="box.events" group="timeline" :list-id="box.id" :aria-label="box.date" :max="1" :data-testid="box.id" empty-text="Deposez un evenement">
+              <template #default="{ item }"><span>{{ item.label }}</span></template>
+            </PrSortableList>
+          </li>
+        </ol>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const labels = (testId: string) => within(canvas.getByTestId(testId)).queryAllByRole('listitem').map((item) => item.textContent?.trim())
+
+    // Keyboard: the first event goes past the end of the pool, into September.
+    canvas.getByRole('button', { name: 'Déplacer Point de suivi' }).focus()
+    await userEvent.keyboard(' ')
+    await userEvent.keyboard('{ArrowDown}')
+    await userEvent.keyboard(' ')
+    await waitFor(() => expect(labels('sep')).toEqual(['Point de suivi']))
+
+    // A button: September is full, the event lands in October and the full box is named.
+    await userEvent.click(canvas.getByRole('button', { name: 'Descendre Conseil de discipline' }))
+    await waitFor(() => expect(labels('oct')).toEqual(['Conseil de discipline']))
+    await expect(labels('sep')).toEqual(['Point de suivi'])
+    await expect(canvasElement).toHaveTextContent('Septembre : cette case est pleine.')
+
+    // Mouse: dropped on a full box, the event goes back to the pool and the box says why.
+    const grip = canvas.getByRole('button', { name: 'Déplacer Signalement au CPE' })
+    const september = canvas.getByTestId('sep').getBoundingClientRect()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: grip },
+      { coords: { clientX: september.left + 20, clientY: september.top + 10 } },
+      { coords: { clientX: september.left + 24, clientY: september.top + 12 } },
+      { keys: '[/MouseLeft]' },
+    ])
+    await waitFor(() => expect(within(canvas.getByTestId('sep')).getByText('Cette case est pleine')).toBeVisible())
+    await expect(labels('sep')).toEqual(['Point de suivi'])
+    await expect(labels('pool')).toEqual(['Signalement au CPE', 'Entretien avec la famille'])
+  },
+}
