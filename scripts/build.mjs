@@ -10,7 +10,7 @@ const configFile = path.resolve(root, 'vite.config.ts')
 
 /**
  * Every public entry point, keyed by its output path (without `.js`), matching the
- * `exports` map of package.json: `prisme`, `registry`, `editor`, `blade`, `components/<category>/<Name>`,
+ * `exports` map of package.json: `prisme`, `registry`, `editor`, `pdf`, `blade`, `components/<category>/<Name>`,
  * `composables/<name>` and `tiptap/<name>`.
  */
 function entries() {
@@ -18,6 +18,7 @@ function entries() {
     prisme: path.resolve(root, 'src/index.ts'),
     registry: path.resolve(root, 'src/registry.ts'),
     editor: path.resolve(root, 'src/editor.ts'),
+    pdf: path.resolve(root, 'src/pdf.ts'),
     blade: path.resolve(root, 'src/blade.ts'),
   }
 

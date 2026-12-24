@@ -10,6 +10,7 @@
   "include": [
     "src/index.ts",
     "src/editor.ts",
+    "src/pdf.ts",
     "src/registry.ts",
     "src/blade.ts",
     "src/components/**/*.ts",

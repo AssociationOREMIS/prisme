@@ -302,6 +302,106 @@ export interface PrMessages {
     /** Read-only: how to read a zone. */
     readonlyHint: string
   }
+  pdfViewer: {
+    /** Name of the scrolling area without a `label`. */
+    document: string
+    loading: string
+    page: string
+    /** After the page field: « sur 5 ». */
+    of: (total: number) => string
+    /** Name of each page. */
+    pageOf: (page: number, total: number) => string
+    previous: string
+    next: string
+    thumbnails: string
+    zoom: string
+    zoomIn: string
+    zoomOut: string
+    /** Name of the button showing the zoom, which goes back to the width of the area. */
+    fit: (percent: number) => string
+    password: string
+    invalid: string
+    /** Read on a page made of an image only (a scan). */
+    noText: string
+  }
+  pdfFieldEditor: {
+    types: Record<'signature' | 'initials' | 'date' | 'name' | 'email' | 'text' | 'checkbox', string>
+    fieldsFor: string
+    add: string
+    /** Name of the button of a type: « Ajouter : Signature ». */
+    addType: (type: string) => string
+    hint: string
+    touchHint: string
+    count: (count: number) => string
+    empty: string
+    nobody: string
+    optional: string
+    onPage: (page: number) => string
+    edit: (field: string) => string
+    remove: (field: string) => string
+    removeThis: string
+    duplicate: string
+    /** Title of the settings of a field, from its type. */
+    settings: (type: string) => string
+    recipient: string
+    fieldLabel: string
+    fieldLabelHint: string
+    required: string
+    automatic: string
+    page: string
+    position: string
+    left: string
+    top: string
+    width: string
+    height: string
+    withoutSignature: (names: string[]) => string
+    /** Polite announcements. Positions and sizes in percent of the page. */
+    added: (type: string, page: number) => string
+    removed: (type: string) => string
+    placed: (page: number, x: number, y: number, width: number, height: number) => string
+  }
+  pdfFieldFiller: {
+    /** Name of a field: what it is, whether it is filled in, what is written in it. */
+    field: (label: string, filled: boolean, required: boolean, value?: string) => string
+    checkbox: (label: string, required: boolean) => string
+    /** On the field of someone else. */
+    other: (label: string, owner?: string) => string
+    progress: (done: number, total: number) => string
+    progressLabel: string
+    allDone: string
+    next: string
+    yourSignature: string
+    yourInitials: string
+    reused: string
+    apply: string
+    clear: string
+    cancel: string
+  }
+  signaturePad: {
+    label: string
+    /** Name of the list of ways to sign. */
+    ways: string
+    modes: Record<'draw' | 'type' | 'upload', string>
+    /** Name of the drawing area, empty then drawn on. */
+    area: string
+    drawn: string
+    drawHint: string
+    drawOnlyHint: string
+    undo: string
+    clear: string
+    undone: string
+    cleared: string
+    yourName: string
+    picture: string
+    pictureHint: string
+    unreadable: string
+    preview: string
+    previewAlt: string
+  }
+  timeline: {
+    /** A term before its value: « Adresse IP : ». */
+    term: (label: string) => string
+  }
   imageViewer: {
     /** Name of the list of thumbnails. */
     gallery: string
@@ -957,6 +1057,93 @@ export const prMessagesFr: PrMessages = {
     keyboardHint: 'Sur une zone : flèches pour la déplacer, Maj + flèches pour la redimensionner, Ctrl en plus pour aller dix fois plus vite. Entrée : étiquette et commentaire. Suppr : supprimer.',
     touchHint: 'Touchez « Tracer une zone », puis glissez le doigt sur l’image. Touchez une zone pour la choisir, puis déplacez-la ou tirez ses coins.',
     readonlyHint: 'Choisissez une zone pour lire son étiquette et son commentaire.',
+  },
+  pdfViewer: {
+    document: 'Document PDF',
+    loading: 'Chargement du document',
+    page: 'Page',
+    of: total => `sur ${total}`,
+    pageOf: (page, total) => `Page ${page} sur ${total}`,
+    previous: 'Page précédente',
+    next: 'Page suivante',
+    thumbnails: 'Pages du document',
+    zoom: 'Zoom',
+    zoomIn: 'Zoom avant',
+    zoomOut: 'Zoom arrière',
+    fit: percent => `Zoom ${percent} %, ajuster à la largeur`,
+    password: 'Ce PDF est protégé par un mot de passe. Enregistrez-en une copie sans mot de passe, puis réessayez.',
+    invalid: 'Ce document ne peut pas être affiché. Vérifiez qu’il s’agit bien d’un PDF, puis réessayez.',
+    noText: 'Cette page est une image : son texte ne peut pas être lu à voix haute.',
+  },
+  pdfFieldEditor: {
+    types: { signature: 'Signature', initials: 'Paraphe', date: 'Date', name: 'Nom', email: 'E-mail', text: 'Texte', checkbox: 'Case à cocher' },
+    fieldsFor: 'Champs à remplir par',
+    add: 'Ajouter un champ',
+    addType: type => `Ajouter : ${type}`,
+    hint: 'Glissez un champ sur la page, ou cliquez dessus pour le poser au milieu. Sur un champ : flèches pour le déplacer, Maj + flèches pour le redimensionner, Ctrl pour aller plus vite, Page suivante ou précédente pour changer de page, Entrée pour ses réglages, Suppr pour le supprimer.',
+    touchHint: 'Glissez un champ sur la page, ou touchez-le pour le poser au milieu. Touchez un champ posé pour le choisir, puis déplacez-le ou tirez ses coins.',
+    count: count => (count > 1 ? `${count} champs` : `${count} champ`),
+    empty: 'Aucun champ pour l’instant.',
+    nobody: 'sans signataire',
+    optional: 'facultatif',
+    onPage: page => `page ${page}`,
+    edit: field => `Régler : ${field}`,
+    remove: field => `Supprimer : ${field}`,
+    removeThis: 'Supprimer le champ',
+    duplicate: 'Dupliquer le champ',
+    settings: type => `Réglages du champ ${type}`,
+    recipient: 'À remplir par',
+    fieldLabel: 'Intitulé',
+    fieldLabelHint: 'Ce qui est demandé, par exemple « Fonction ».',
+    required: 'Obligatoire',
+    automatic: 'Rempli automatiquement au moment de la signature.',
+    page: 'Page',
+    position: 'Position et taille, en % de la page',
+    left: 'Depuis la gauche',
+    top: 'Depuis le haut',
+    width: 'Largeur',
+    height: 'Hauteur',
+    withoutSignature: names => `Pas encore de champ signature pour : ${names.join(', ')}.`,
+    added: (type, page) => `Champ ${type} ajouté, page ${page}`,
+    removed: type => `Champ ${type} supprimé`,
+    placed: (page, x, y, width, height) => `Page ${page}, ${x} % depuis la gauche, ${y} % depuis le haut, ${width} % de large, ${height} % de haut`,
+  },
+  pdfFieldFiller: {
+    field: (label, filled, required, value) => `${label}, ${filled ? `rempli${value ? ` : ${value}` : ''}, modifier` : `à remplir${required ? ', obligatoire' : ', facultatif'}`}`,
+    checkbox: (label, required) => `${label}${required ? ', obligatoire' : ', facultatif'}`,
+    other: (label, owner) => (owner ? `${label} : ${owner}` : `${label}, autre signataire`),
+    progress: (done, total) => `${done} ${done > 1 ? 'champs remplis' : 'champ rempli'} sur ${total}`,
+    progressLabel: 'Champs obligatoires remplis',
+    allDone: 'Tous les champs obligatoires sont remplis',
+    next: 'Champ suivant',
+    yourSignature: 'Votre signature',
+    yourInitials: 'Votre paraphe',
+    reused: 'Elle sera proposée pour vos autres champs signature : il suffira de les toucher.',
+    apply: 'Valider',
+    clear: 'Vider le champ',
+    cancel: 'Annuler',
+  },
+  signaturePad: {
+    label: 'Signature',
+    ways: 'Façon de signer',
+    modes: { draw: 'Dessiner', type: 'Écrire', upload: 'Importer' },
+    area: 'Zone de dessin de la signature, vide',
+    drawn: 'Zone de dessin de la signature, dessinée',
+    drawHint: 'Dessinez avec la souris, le doigt ou un stylet. Vous ne pouvez pas dessiner ? Choisissez « Écrire ».',
+    drawOnlyHint: 'Dessinez avec la souris, le doigt ou un stylet.',
+    undo: 'Annuler le dernier trait',
+    clear: 'Effacer',
+    undone: 'Dernier trait annulé',
+    cleared: 'Signature effacée',
+    yourName: 'Votre nom',
+    picture: 'Photo ou scan de votre signature',
+    pictureHint: 'Signez sur une feuille blanche. JPG, PNG ou WebP, 8 Mo au plus.',
+    unreadable: 'Aucune signature n’a été trouvée dans cette image. Essayez une photo plus nette, sur une feuille blanche.',
+    preview: 'Aperçu',
+    previewAlt: 'Aperçu de votre signature',
+  },
+  timeline: {
+    term: label => `${label} :`,
   },
   imageViewer: {
     gallery: 'Galerie d’images',

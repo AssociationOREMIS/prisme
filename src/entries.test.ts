@@ -46,7 +46,20 @@ function collectPackages(entry: string): Set<string> {
   return packages
 }
 
+const PDF_ONLY_PACKAGE = /^pdfjs-dist(\/|$)/
+
 describe('package entry points', () => {
+  it.each(['index.ts', 'registry.ts', 'editor.ts'])('keeps PDF.js out of %s', (entry) => {
+    expect([...collectPackages(entry)].filter(name => PDF_ONLY_PACKAGE.test(name))).toEqual([])
+  })
+
+  it('keeps tiptap out of the PDF entry, which does use PDF.js', () => {
+    const packages = [...collectPackages('pdf.ts')]
+
+    expect(packages.filter(name => EDITOR_ONLY_PACKAGE.test(name))).toEqual([])
+    expect(packages).toContain('pdfjs-dist')
+  })
+
   it('keeps tiptap and lowlight out of the main entry (and of app.use(Prisme))', () => {
     const editorOnly = [...collectPackages('index.ts')].filter(name => EDITOR_ONLY_PACKAGE.test(name))
 

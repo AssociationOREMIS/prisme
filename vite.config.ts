@@ -79,6 +79,7 @@ export default defineConfig({
       external: id => id === 'vue'
         || id === 'reka-ui' || id.startsWith('reka-ui/')
         || id === '@lucide/vue' || id.startsWith('@lucide/vue/')
+        || id === 'pdfjs-dist' || id.startsWith('pdfjs-dist/')
         || id.startsWith('@tiptap/') || id === 'lowlight' || id === 'tiptap-extension-resize-image',
       output: {
         globals: {
@@ -91,13 +92,13 @@ export default defineConfig({
   // modules one by one, in each story's iframe. Over 75,000 requests per test run made Chrome
   // drop some imports ("Failed to fetch dynamically imported module") or close the page in CI.
   optimizeDeps: {
-    include: ['aria-query', 'lz-string', 'pretty-format', 'reka-ui', '@lucide/vue'],
+    include: ['aria-query', 'lz-string', 'pretty-format', 'reka-ui', '@lucide/vue', 'pdfjs-dist'],
   },
   test: {
     deps: {
       optimizer: {
         web: {
-          include: ['aria-query', 'lz-string', 'pretty-format', 'reka-ui', '@lucide/vue'],
+          include: ['aria-query', 'lz-string', 'pretty-format', 'reka-ui', '@lucide/vue', 'pdfjs-dist'],
         },
       },
     },

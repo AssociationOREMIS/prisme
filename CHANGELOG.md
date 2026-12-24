@@ -2,6 +2,20 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## Non publie
+
+Vingt-neuvieme version candidate, sous le tag npm `next`. De quoi envoyer un PDF en signature : l'afficher, y poser des champs par glisser-deposer, les faire remplir, signer, et montrer le journal des etapes. Aucun changement cassant. Les composants PDF sont dans une nouvelle entree, `@oremis/prisme/pdf`, qui demande `pdfjs-dist` : une app qui ne l'importe pas n'a rien a installer.
+
+### Nouveautes
+
+- **Nouvelle entree `@oremis/prisme/pdf`** (`pdfjs-dist` en `peerDependencies` optionnelle, plugin `PrismePdf`, `configurePrPdf({ workerSrc })` a appeler une fois).
+- **Nouveau `PrPdfViewer`** : les pages d'un PDF (adresse, `File` ou octets) qui defilent, miniatures sur un ecran large, zoom de 50 % a 400 %, aller a une page. Texte selectionnable et lu par les lecteurs d'ecran, une page scannee le signale. Seules les pages proches de l'ecran sont dessinees. PDF protege ou illisible explique en clair. Slot `page` pour poser quelque chose sur chaque page.
+- **Nouveau `PrPdfFieldEditor`** : sept types de champs (signature, paraphe, date, nom, e-mail, texte, case a cocher) a glisser sur les pages, chacun pour un signataire (couleur et nom). Deplacement d'une page a l'autre, coins, defilement pres des bords, tout au clavier et en chiffres aussi. Positions en pourcentage de la page affichee. Signale les signataires sans champ signature.
+- **Nouveau `PrPdfFieldFiller`** : la vue du signataire. « Champ suivant », progression, une signature faite une fois et posee d'un clic sur les autres champs, champs automatiques, champs des autres en gris.
+- **Nouveau `PrSignaturePad`** (entree principale) : dessiner, ecrire son nom ou importer une photo dont le papier est retire. PNG transparent coupe au trace.
+- **Nouveau `PrTimeline`** (entree principale) : une liste d'etapes datees, avec icone, ton et details (adresse IP, navigateur).
+- `fonts.css` : police Allura pour la signature ecrite, telechargee seulement quand elle sert.
+
 ## 1.0.0-rc.28 (2026-12-18)
 
 Vingt-huitieme version candidate, sous le tag npm `next`. Une fenetre ouverte depuis un volet passe enfin au-dessus de lui : chaque couche (volet, fenetre, confirmation, menus, toasts) a son niveau dans des tokens `--pr-z-*`. Aucun changement cassant. A verifier dans les apps : retirer les `z-index` poses a la main sur les volets et les fenetres.

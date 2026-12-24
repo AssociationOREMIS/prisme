@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import * as editorEntry from '../editor'
 import * as mainEntry from '../index'
+import * as pdfEntry from '../pdf'
 import { componentRegistry } from './registry'
 
 // A new component is a folder under src/components plus two hand-written lines: one in
@@ -15,6 +16,9 @@ const componentsDir = path.dirname(fileURLToPath(import.meta.url))
 
 // Lives in the `@oremis/prisme/editor` entry, away from the main one (see registry.ts).
 const EDITOR_COMPONENTS = ['PrRichTextEditor', 'PrAnnotatedText']
+// The same for `@oremis/prisme/pdf`.
+const PDF_COMPONENTS = ['PrPdfViewer', 'PrPdfFieldEditor', 'PrPdfFieldFiller']
+const entryOf = (name: string) => (EDITOR_COMPONENTS.includes(name) ? editorEntry : PDF_COMPONENTS.includes(name) ? pdfEntry : mainEntry)
 
 /** Every `export { default as PrXxx }` of every component folder's index.ts. */
 function publicComponents(): string[] {
@@ -41,13 +45,13 @@ describe('component registration', () => {
   })
 
   it('registers every component for app.use(Prisme) and Blade', () => {
-    const missing = components.filter(name => !EDITOR_COMPONENTS.includes(name) && !(name in componentRegistry))
+    const missing = components.filter(name => ![...EDITOR_COMPONENTS, ...PDF_COMPONENTS].includes(name) && !(name in componentRegistry))
 
     expect(missing).toEqual([])
   })
 
   it('exports every component by name from its entry', () => {
-    const missing = components.filter(name => !(name in (EDITOR_COMPONENTS.includes(name) ? editorEntry : mainEntry)))
+    const missing = components.filter(name => !(name in entryOf(name)))
 
     expect(missing).toEqual([])
   })

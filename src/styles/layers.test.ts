@@ -65,6 +65,7 @@ describe('overlay components', () => {
     'molecules/Tooltip/PrTooltip.vue',
     'molecules/HoverCard/PrHoverCard.vue',
     'molecules/ImageAnnotator/PrImageAnnotator.vue',
+    'molecules/PdfFieldEditor/PrPdfFieldEditor.vue',
   ])('%s floats above the dialogs and sheets it opens from', (file) => {
     expect(read(path.resolve(components, file))).toContain('pr:z-[var(--pr-z-floating)]')
   })
