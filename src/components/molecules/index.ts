@@ -31,6 +31,12 @@ export type { PrDropdownMenuProps } from './DropdownMenu'
 export { PrHoverCard } from './HoverCard'
 export type { PrHoverCardProps } from './HoverCard'
 
+export { PrSignaturePad } from './SignaturePad'
+export type { PrSignatureMode, PrSignaturePadProps } from './SignaturePad'
+
+export { PrTimeline } from './Timeline'
+export type { PrTimelineDetail, PrTimelineItem, PrTimelineProps, PrTimelineTone } from './Timeline'
+
 export { PrImageAnnotator } from './ImageAnnotator'
 export type { PrImageAnnotatorProps, PrImageAnnotatorRect, PrImageAnnotatorTag, PrImageAnnotatorZone } from './ImageAnnotator'
 export { PrImageViewer } from './ImageViewer'

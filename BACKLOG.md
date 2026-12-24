@@ -116,3 +116,8 @@ Le constat d'origine :
 ## `PrImageAnnotator` : tracer dans le zoom de `PrImageViewer` (2026-12-18)
 
 `PrImageAnnotator` s'agrandit dans sa propre fenetre plein ecran (`PrDialog` `size="full"`, bouton « Agrandir »), sans zoom ni deplacement de l'image. Pour tracer sur une image zoomee de `PrImageViewer`, il faudrait que la visionneuse accepte un calque (slot `overlay`) place dans la meme transformation que l'image (`translate` + `scale`), et que l'annotateur convertisse le pointeur avec le rectangle transforme (les pourcentages restent justes) ; les gestes de la visionneuse (balayage, deplacement, pincement) devront alors ceder la place au mode trace. Pas fait dans le lot 1 pour ne pas toucher a `PrImageViewer`.
+
+## PDF a signer (2026-12-24)
+
+- **CA et PIO ont chacun leur visionneuse de pieces d'identite** (`IdCheckDocumentViewer.vue`, `idcheck-viewer.ts`), avec filigrane dans les pixels et telechargement empeche. `PrPdfViewer` ne fait ni l'un ni l'autre : ne pas les remplacer sans ajouter ces deux points.
+- **Paraphe sur toutes les pages** : un champ se duplique, mais page par page. Un bouton « Sur toutes les pages » serait utile pour les longues conventions.

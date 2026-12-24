@@ -1,6 +1,6 @@
 {
   "name": "@oremis/prisme",
-  "version": "1.0.0-rc.28",
+  "version": "1.0.0-rc.29",
   "description": "Design system Vue 3 officiel des applications web OREMIS.",
   "license": "MIT",
   "repository": {
@@ -19,6 +19,10 @@
     "./editor": {
       "types": "./dist/editor.d.ts",
       "import": "./dist/editor.js"
+    },
+    "./pdf": {
+      "types": "./dist/pdf.d.ts",
+      "import": "./dist/pdf.js"
     },
     "./registry": {
       "types": "./dist/registry.d.ts",
@@ -91,6 +95,7 @@
     "@tiptap/suggestion": "^3.31.3",
     "@tiptap/vue-3": "^3.31.3",
     "lowlight": "^3.3.0",
+    "pdfjs-dist": "^6.3.289",
     "tiptap-extension-resize-image": "^1.4.7",
     "vue": "^3.5.0"
   },
@@ -167,6 +172,9 @@
     "lowlight": {
       "optional": true
     },
+    "pdfjs-dist": {
+      "optional": true
+    },
     "tiptap-extension-resize-image": {
       "optional": true
     }
@@ -215,6 +223,7 @@
     "globals": "^17.15.0",
     "jsdom": "^27.0.0",
     "lowlight": "3.3.0",
+    "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.0",
     "postcss": "^8.5.35",
     "postcss-selector-parser": "^7.2.1",
@@ -231,6 +240,7 @@
   },
   "dependencies": {
     "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fontsource/allura": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
     "@lucide/vue": "^1.91.0",
     "reka-ui": "^2.12.0"

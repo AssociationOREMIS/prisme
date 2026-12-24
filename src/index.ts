@@ -25,6 +25,8 @@ export { PrErrorSummary } from './components/atoms/ErrorSummary'
 export { PrFileUpload } from './components/molecules/FileUpload'
 export { PrHoverCard } from './components/molecules/HoverCard'
 export { PrImageAnnotator, PR_IMAGE_ANNOTATOR_MIN_SIZE } from './components/molecules/ImageAnnotator'
+export { PrSignaturePad } from './components/molecules/SignaturePad'
+export { PrTimeline } from './components/molecules/Timeline'
 export { PrImageViewer, PR_IMAGE_VIEWER_MAX_ZOOM, PR_IMAGE_VIEWER_MIN_ZOOM } from './components/molecules/ImageViewer'
 export { PrMediaPlayer, formatMediaTime, PR_MEDIA_PLAYER_RATES, sortMediaMarkers, spokenMediaTime } from './components/molecules/MediaPlayer'
 export { PrInput } from './components/atoms/Input'
@@ -144,6 +146,12 @@ export type {
   PrImageAnnotatorRect,
   PrImageAnnotatorTag,
   PrImageAnnotatorZone,
+  PrSignatureMode,
+  PrSignaturePadProps,
+  PrTimelineDetail,
+  PrTimelineItem,
+  PrTimelineProps,
+  PrTimelineTone,
   PrImageViewerImage,
   PrImageViewerProps,
   PrMediaMarker,

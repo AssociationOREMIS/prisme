@@ -24,6 +24,8 @@
 @import "./editor-content.css";
 @import "../components/molecules/RichTextEditor/rich-text-editor.css";
 @import "../components/molecules/AnnotatedText/annotated-text.css";
+/* The text over the pages of PrPdfViewer (`@oremis/prisme/pdf`). */
+@import "../components/molecules/PdfViewer/pdf-viewer.css";
 
 @source "../components";
 

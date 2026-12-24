@@ -66,7 +66,7 @@ La valeur d'un champ passe toujours par un `v-model` nu (`modelValue`). Un etat 
 
 | Composant(s) | Prop | v-model |
 | --- | --- | --- |
-| Champs (`PrInput`, `PrSelect`, `PrCheckbox`, `PrSwitch`, `PrToggle`...), `PrAccordion`, `PrTabs`, `PrSortableList` (les elements, dans l'ordre), `PrEditableTable` (les lignes), `PrImageAnnotator` (les zones), `PrImageViewer` (l'index de l'image ouverte, `null` fermee), `PrMediaPlayer` (les reperes) | `modelValue` | `v-model="valeur"` |
+| Champs (`PrInput`, `PrSelect`, `PrCheckbox`, `PrSwitch`, `PrToggle`...), `PrAccordion`, `PrTabs`, `PrSortableList` (les elements, dans l'ordre), `PrEditableTable` (les lignes), `PrImageAnnotator` (les zones), `PrPdfFieldEditor` (les champs), `PrPdfFieldFiller` (les valeurs), `PrSignaturePad` (l'image), `PrImageViewer` (l'index de l'image ouverte, `null` fermee), `PrMediaPlayer` (les reperes) | `modelValue` | `v-model="valeur"` |
 | `PrCollapsible`, `PrDialog`, `PrSheet`, `PrPopover`, `PrToast`, `PrAlertDialog`, `PrDropdownMenu` | `open` | `v-model:open="valeur"` |
 | `PrPagination`, `PrDataTable` | `page` | `v-model:page="valeur"` |
 | `PrSidebar`, `PrAppShell` | `collapsed` | `v-model:collapsed="valeur"` |
@@ -633,6 +633,74 @@ Un lecteur video ou audio pour les documents d'une etude de cas (mise en situati
 - `play()`, `pause()`, `seek(secondes)` et `media` (l'element) sont exposes par une `ref`. `formatMediaTime` et `spokenMediaTime` donnent les temps ecrits et dits.
 
 Pourquoi des controles Prisme plutot que ceux du navigateur : les controles natifs changent d'un navigateur a l'autre (Firefox ne propose pas le choix des sous-titres d'un audio, Safari pas la vitesse partout), leurs cibles font souvent moins de 44 px, leurs noms suivent la langue du navigateur et non celle de la page, et ils ne savent pas montrer des reperes sur la barre. Les controles de Prisme restent des elements natifs (`button`, `input type="range"`, `select`), tous atteignables au clavier et nommes. Les listes deroulantes de la vitesse et de la langue sont des `select` natifs : elles s'ouvrent aussi en plein ecran, ou un menu ajoute a la page ne s'afficherait pas.
+
+### Lire, preparer et signer un PDF (`@oremis/prisme/pdf`)
+
+Trois composants pour envoyer un document en signature : `PrPdfViewer` affiche un PDF, `PrPdfFieldEditor` y pose des champs par glisser-deposer, `PrPdfFieldFiller` les fait remplir au signataire. Ils vivent dans une entree a part, comme l'editeur : ils importent PDF.js (`npm install pdfjs-dist`), dont les autres apps n'ont pas besoin. Leurs styles sont dans `styles.css`.
+
+PDF.js travaille dans un worker, que le bundler de l'app doit servir. A regler une fois :
+
+```ts
+import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { configurePrPdf } from '@oremis/prisme/pdf'
+
+configurePrPdf({ workerSrc })
+// ou, pour les balises Blade : app.use(Prisme).use(PrismePdf, { workerSrc })
+```
+
+`configurePrPdf` prend aussi `wasmUrl`, `standardFontDataUrl` et `cMapUrl`, les adresses (barre finale comprise) des dossiers `wasm/`, `standard_fonts/` et `cmaps/` de `pdfjs-dist`, a copier dans le dossier public de l'app. **Donnez au moins `wasmUrl` si l'app recoit des scans** : certains (JBIG2, JPEG 2000) en ont besoin pour s'afficher.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PrPdfFieldEditor, type PrPdfField } from '@oremis/prisme/pdf'
+
+const recipients = [
+  { value: '12', label: 'Camille MARTIN' },
+  { value: '13', label: 'Alex DURAND' },
+]
+const fields = ref<PrPdfField[]>([])
+</script>
+
+<template>
+  <PrPdfFieldEditor v-model="fields" src="/documents/7/pdf" :recipients="recipients" label="Convention" />
+</template>
+```
+
+- **Un champ** : `{ id, type, page, x, y, width, height, recipient?, label?, required? }`. Types : `signature`, `initials`, `date`, `name`, `email`, `text`, `checkbox`. `date`, `name` et `email` sont remplis par l'app a la signature, jamais saisis.
+- **Les positions** sont en pourcentage (0 a 100) de la page **telle qu'elle est affichee**, depuis son coin haut gauche : recadree (CropBox) et tournee (`/Rotate`) comme le PDF le demande. `page` commence a 1. Le serveur qui ecrit sur le PDF doit partir de la meme page affichee, sinon les champs d'une page tournee seront mal places.
+- **Placer** : glisser un type sur la page, ou cliquer dessus pour le poser au milieu de la page vue. Un champ se glisse aussi d'une page a l'autre (les pages defilent pres des bords), et se redimensionne par ses coins. Au clavier : fleches, Maj + fleches (taille), Ctrl (plus vite), Page suivante et precedente, Entree (reglages), Suppr. Les reglages donnent aussi la page et la position en chiffres.
+- Un avertissement nomme les signataires sans champ signature (`recipientsWithoutSignature(fields, recipients)` pour bloquer l'envoi). `readonly` montre les champs sans les changer. En Blade, `name` envoie les champs en JSON.
+
+```vue
+<PrPdfFieldFiller
+  v-model="values"
+  src="/signer/abc/pdf"
+  :fields="fields"
+  recipient="12"
+  :recipients="recipients"
+  :automatic="{ date: '24/12/2026', name: 'Camille MARTIN' }"
+  :saved-signature="pioSignature"
+>
+  <template #actions="{ complete }">
+    <PrButton :disabled="!complete" @click="sign">Signer le document</PrButton>
+  </template>
+</PrPdfFieldFiller>
+```
+
+- `values` : par id de champ, un PNG en data URI (signature, paraphe), un texte, ou `true` (case cochee). Seuls les champs de `recipient` se remplissent, ceux des autres sont montres en gris.
+- « Champ suivant » mene au prochain champ obligatoire. La signature, faite une fois, est posee sur chaque autre champ d'un clic, jamais d'elle-meme. La changer la change partout.
+- **Le serveur ne croit pas ces valeurs** : il verifie que chaque id est bien un champ du signataire, que les champs obligatoires sont la, que l'image est un vrai PNG, et ecrit lui-meme la date, le nom et l'e-mail.
+
+`PrPdfViewer` seul : `src` (adresse, `File` ou octets), `v-model:page`, `height`, `thumbnails`, evenements `load` (les pages et leurs tailles) et `error` (`password` ou `invalid`), slot `page` pose sur chaque page. Seules les pages proches de l'ecran sont dessinees. Le texte de la page est selectionnable et lu par les lecteurs d'ecran ; une page scannee, sans texte, le dit.
+
+### Signer (`PrSignaturePad`)
+
+Dessiner (souris, doigt, stylet), ecrire son nom ou importer une photo, dont le papier est retire. Dans l'entree principale, sans PDF.js. La valeur est un PNG en data URI, fond transparent, coupe au trace, 900 x 300 px au plus, `null` sans signature. `modes` choisit les facons et leur ordre : gardez `type` avec `draw`, tout le monde ne peut pas dessiner (WCAG 2.1.1). `name` envoie la valeur dans un formulaire Blade. Le nom ecrit utilise la police Allura de `@oremis/prisme/fonts.css`, telechargee seulement a ce moment ; `font-family` en donne une autre.
+
+### Journal d'evenements (`PrTimeline`)
+
+Une liste d'etapes datees : `items` (`title`, `description`, `datetime` ISO, `icon`, `tone`, `details`), `time-zone`, `seconds`, slot `item`. Le titre dit toujours ce qui s'est passe : la couleur et l'icone ne font que le repeter.
 
 ### Tableaux sans cadre (`PrTable variant="borderless"`)
 
@@ -1296,7 +1364,7 @@ Prisme suit le [versionnage semantique](https://semver.org/lang/fr/) depuis la 1
 Une montee de version mineure ne demande donc rien aux apps ; il suffit de lire les avertissements de la console pour preparer la majeure suivante. Les versions de test (`1.0.0-rc.1`) sont publiees sous le tag npm `next` : `npm install @oremis/prisme@next`.
 
 L'API publique, couverte par cette promesse :
-- ce qu'exportent `@oremis/prisme`, `@oremis/prisme/blade`, `@oremis/prisme/editor` et `@oremis/prisme/registry` ;
+- ce qu'exportent `@oremis/prisme`, `@oremis/prisme/blade`, `@oremis/prisme/editor`, `@oremis/prisme/pdf` et `@oremis/prisme/registry` ;
 - les chemins `@oremis/prisme/components/<categorie>/<Nom>` (`atoms/Button`, `molecules/Toast`...), stables meme si un composant change de categorie ;
 - les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les classes `pr-xxx` des composants.
 

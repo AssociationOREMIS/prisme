@@ -77,6 +77,10 @@ export type { PrDialogProps } from './molecules/Dialog'
 import { PrHoverCard } from './molecules/HoverCard'
 export type { PrHoverCardProps } from './molecules/HoverCard'
 
+import { PrSignaturePad } from './molecules/SignaturePad'
+export type { PrSignatureMode, PrSignaturePadProps } from './molecules/SignaturePad'
+import { PrTimeline } from './molecules/Timeline'
+export type { PrTimelineDetail, PrTimelineItem, PrTimelineProps, PrTimelineTone } from './molecules/Timeline'
 import { PrImageAnnotator } from './molecules/ImageAnnotator'
 export type { PrImageAnnotatorProps, PrImageAnnotatorRect, PrImageAnnotatorTag, PrImageAnnotatorZone } from './molecules/ImageAnnotator'
 import { PrImageViewer } from './molecules/ImageViewer'
@@ -329,6 +333,8 @@ export const componentRegistry = {
   PrFileUpload,
   PrHoverCard,
   PrImageAnnotator,
+  PrSignaturePad,
+  PrTimeline,
   PrImageViewer,
   PrMediaPlayer,
   PrInput,
