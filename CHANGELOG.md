@@ -2,7 +2,7 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
-## Non publie
+## 1.0.0-rc.29 (2026-12-24)
 
 Vingt-neuvieme version candidate, sous le tag npm `next`. De quoi envoyer un PDF en signature : l'afficher, y poser des champs par glisser-deposer, les faire remplir, signer, et montrer le journal des etapes. Aucun changement cassant. Les composants PDF sont dans une nouvelle entree, `@oremis/prisme/pdf`, qui demande `pdfjs-dist` : une app qui ne l'importe pas n'a rien a installer.
 
