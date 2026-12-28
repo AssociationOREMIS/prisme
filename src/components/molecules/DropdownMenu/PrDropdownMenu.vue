@@ -75,6 +75,11 @@ function onPointerEnter(event: PointerEvent) {
     setOpen(true)
   }, OPEN_DELAY)
 }
+function onTriggerPointerEnter(event: PointerEvent) {
+  // Known from here for a menu the mouse opens, with neither a click nor a key on its trigger.
+  trigger = event.currentTarget as HTMLElement
+  onPointerEnter(event)
+}
 function onPointerLeave(event: PointerEvent) {
   if (!props.openOnHover || event.pointerType !== 'mouse') return
   clearTimer()
@@ -124,14 +129,31 @@ function onOpenAutoFocus(event: Event) {
   focusTaken = !openedByHover.value
   if (!focusTaken) event.preventDefault()
 }
+function focusIsLost() {
+  return !document.activeElement || document.activeElement === document.body
+}
+// A dialog opened by an entry (« Supprimer ») gives the focus back to what had it, that entry, gone with
+// the menu since: the focus fell to the top of the page. It goes to the trigger instead.
+function returnFocusAfterDialog(target: HTMLElement) {
+  const dialog = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')
+  if (!dialog || dialog.contains(target)) return
+  // reka-ui's event, sent as the dialog goes. Afterwards, so that the dialog and the app choose first.
+  dialog.addEventListener('focusScope.autoFocusOnUnmount', () => {
+    setTimeout(() => {
+      if (focusIsLost()) target.focus()
+    }, 0)
+  }, { once: true })
+}
 function onCloseAutoFocus(event: Event) {
   event.preventDefault()
   const returnFocus = focusTaken
   focusTaken = false
-  if (!returnFocus || !trigger) return
+  if (!trigger) return
   const target = trigger
   setTimeout(() => {
-    if (!document.activeElement || document.activeElement === document.body) target.focus()
+    // Opened by the mouse too, as the entry clicked had the focus when its dialog opened.
+    if (!focusIsLost()) returnFocusAfterDialog(target)
+    else if (returnFocus) target.focus()
   }, 0)
 }
 
@@ -154,7 +176,7 @@ const separatorClass = 'pr-dropdown-menu__separator pr:my-[var(--pr-space-1)] pr
     :modal="!openOnHover"
     @update:open="onUpdateOpen"
   >
-    <DropdownMenuTrigger as-child @pointerenter="onPointerEnter" @pointerleave="onPointerLeave" @click.capture="onTriggerClick" @keydown.capture="onTriggerKeydown">
+    <DropdownMenuTrigger as-child @pointerenter="onTriggerPointerEnter" @pointerleave="onPointerLeave" @click.capture="onTriggerClick" @keydown.capture="onTriggerKeydown">
       <slot name="trigger" />
     </DropdownMenuTrigger>
     <DropdownMenuPortal>

@@ -450,6 +450,85 @@ describe('PrMediaPlayer', () => {
     })
   })
 
+  describe('failure and waiting', () => {
+    const fire = async (element: Element, name: string) => {
+      element.dispatchEvent(new Event(name))
+      await nextTick()
+    }
+
+    it('emits `error`, and shows the message only with `show-error`', async () => {
+      const silent = mountPlayer()
+      await fire(media(silent), 'error')
+      expect(silent.emitted('error')).toEqual([[null]])
+      expect(silent.find('.pr-media-player__error').exists()).toBe(false)
+
+      const wrapper = mountPlayer({ showError: true })
+      expect(wrapper.find('.pr-media-player__error').exists()).toBe(false)
+      await fire(media(wrapper), 'error')
+      expect(wrapper.get('.pr-media-player__error').attributes('role')).toBe('alert')
+      expect(wrapper.get('.pr-media-player__error').text()).toContain('Le média ne se charge pas')
+    })
+
+    it('fails once the last of the sources failed', async () => {
+      const wrapper = mountPlayer({ src: undefined, sources: [{ src: '/a.webm' }, { src: '/a.mp4' }] })
+      const [first, last] = wrapper.findAll('source')
+      await fire(first!.element, 'error')
+      expect(wrapper.emitted('error')).toBeUndefined()
+      await fire(last!.element, 'error')
+      expect(wrapper.emitted('error')).toHaveLength(1)
+    })
+
+    it('loads again from the same place, with the focus on the play button', async () => {
+      const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {
+        mediaTime = 0
+        mediaPaused = true
+      })
+      const wrapper = mountPlayer({ showError: true })
+      await button(wrapper, 'Lecture').trigger('click')
+      await playTo(wrapper, 42)
+      await fire(media(wrapper), 'error')
+      await button(wrapper, 'Réessayer').trigger('click')
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(mediaTime).toBe(42)
+      expect(document.activeElement).toBe(button(wrapper, 'Lecture').element)
+      await fire(media(wrapper), 'loadstart')
+      expect(wrapper.find('.pr-media-player__error').exists()).toBe(false)
+      // The focus opened the tooltip of the play button, which draws itself in the page.
+      wrapper.unmount()
+    })
+
+    it.each(['video', 'audio'] as const)('shows that a slow %s is waiting, not a short pause', async (kind) => {
+      vi.useFakeTimers()
+      try {
+        const wrapper = mountPlayer({ kind })
+        const waits = () => wrapper.find('.pr-media-player__loading').exists()
+        const announced = () => wrapper.findAll('p[role="status"]').map(region => region.text()).join('')
+        await fire(media(wrapper), 'waiting')
+        vi.advanceTimersByTime(100)
+        await fire(media(wrapper), 'playing')
+        vi.advanceTimersByTime(1000)
+        await nextTick()
+        expect(waits()).toBe(false)
+
+        await fire(media(wrapper), 'waiting')
+        vi.advanceTimersByTime(600)
+        await nextTick()
+        expect(waits()).toBe(true)
+        vi.advanceTimersByTime(200)
+        await nextTick()
+        expect(announced()).toBe('Chargement')
+        await fire(media(wrapper), 'playing')
+        vi.advanceTimersByTime(200)
+        await nextTick()
+        expect(waits()).toBe(false)
+        expect(announced()).toBe('')
+      }
+      finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
   it('warns when subtitles or the transcript are missing', () => {
     mountPlayer({ tracks: [], transcript: undefined })
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('has no subtitles'))

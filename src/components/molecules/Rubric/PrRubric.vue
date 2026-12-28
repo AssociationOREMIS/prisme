@@ -230,6 +230,9 @@ function errorOf(criterion: PrRubricCriterion): string | undefined {
   return (Array.isArray(error) ? error[0] : error) || undefined
 }
 
+// Graded in points only, the number field shows and announces the error itself.
+const errorBelow = (criterion: PrRubricCriterion) => (usesLevels(criterion) || props.readonly ? errorOf(criterion) : undefined)
+
 // Ids: by position, since a criterion id may hold any character.
 const criterionId = (index: number, part: string) => `pr-rubric-${uid}-${index}-${part}`
 const levelId = (index: number, levelIndex: number, part: string) => `pr-rubric-${uid}-${index}-${levelIndex}-${part}`
@@ -421,7 +424,7 @@ function optionClass(checked: boolean, suggested: boolean) {
               :step="pointsStep"
               :disabled="disabled"
               :required="required"
-              :error="errorOf(criterion) ? ' ' : undefined"
+              :error="errorOf(criterion)"
               @update:model-value="setPoints(criterion, $event)"
             />
           </div>
@@ -474,11 +477,11 @@ function optionClass(checked: boolean, suggested: boolean) {
           </div>
 
           <div
-            v-if="(showComments && !readonly) || (readonly && commentValues[criterion.id]) || errorOf(criterion) || (pointsName && !readonly && criterionResult(index)?.points !== null) || (!readonly && scoringOf(criterion) === 'both')"
+            v-if="(showComments && !readonly) || (readonly && commentValues[criterion.id]) || errorBelow(criterion) || (pointsName && !readonly && criterionResult(index)?.points !== null) || (!readonly && scoringOf(criterion) === 'both')"
             class="pr-rubric__extra pr:grid pr:min-w-0 pr:gap-[var(--pr-space-2)] pr:@2xl:col-[1/-1]"
           >
-            <p v-if="errorOf(criterion)" :id="criterionId(index, 'error')" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">
-              {{ errorOf(criterion) }}
+            <p v-if="errorBelow(criterion)" :id="criterionId(index, 'error')" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">
+              {{ errorBelow(criterion) }}
             </p>
             <!-- Graded by a level, then adjusted: the level's points until the examiner types others. -->
             <div v-if="!readonly && scoringOf(criterion) === 'both'" class="pr-rubric__adjust pr:max-w-[16rem]">

@@ -16,11 +16,14 @@ import {
   Volume2,
   VolumeX,
 } from '@lucide/vue'
+import { PrAlert } from '../../atoms/Alert'
 import { PrButton } from '../../atoms/Button'
 import { PrInput } from '../../atoms/Input'
+import { PrSpinner } from '../../atoms/Spinner'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { useFieldValue } from '../../fieldValue'
+import { rootOf } from '../../rootNode'
 import { usePendingDraft } from '../../pendingDraft'
 import MediaMarkerForm from './MediaMarkerForm.vue'
 import {
@@ -94,6 +97,12 @@ export interface PrMediaPlayerProps {
    * `name`. Off by default: only what was saved is kept. « Annuler » still discards.
    */
   keepDraft?: boolean
+  /**
+   * When the media does not load (a file gone, a format the browser cannot play, a cut connection),
+   * says it above the controls, with « Réessayer ». Off by default, for an app that shows its own
+   * message from the `error` event.
+   */
+  showError?: boolean
 }
 
 const props = withDefaults(defineProps<PrMediaPlayerProps>(), {
@@ -114,12 +123,15 @@ const props = withDefaults(defineProps<PrMediaPlayerProps>(), {
   transcriptSearch: true,
   crossorigin: undefined,
   keepDraft: false,
+  showError: false,
 })
 
 const emit = defineEmits<{
   'update:modelValue': [markers: PrMediaMarker[]]
   /** The markers as they would be with the one being written, as it is typed; `null` once saved or cancelled. */
   'draft': [markers: PrMediaMarker[] | null]
+  /** The media does not load: the browser's reason, `null` when none of the `sources` can be played. */
+  'error': [error: MediaError | null]
 }>()
 
 const messages = usePrMessages()
@@ -215,6 +227,52 @@ function setRate(value: number) {
 const rateFormat = computed(() => new Intl.NumberFormat(messages.locale, { maximumFractionDigits: 2 }))
 const rateLabel = (value: number) => messages.mediaPlayer.speedValue(rateFormat.value.format(value))
 
+// ---- Loading and failure ---------------------------------------------------------------------
+
+const failed = ref(false)
+const buffering = ref(false)
+let bufferingTimer: ReturnType<typeof setTimeout> | undefined
+
+/** The media waits for its data. Shown after a moment: a jump in a loaded video waits a few ms too. */
+function onWaiting() {
+  clearTimeout(bufferingTimer)
+  bufferingTimer = setTimeout(() => {
+    buffering.value = true
+  }, 500)
+}
+function stopWaiting() {
+  clearTimeout(bufferingTimer)
+  buffering.value = false
+}
+
+function onFailure() {
+  stopWaiting()
+  failed.value = true
+  playing.value = false
+  emit('error', media.value?.error ?? null)
+}
+/** The browser tries the sources in order, and says nothing on the media itself when all of them failed. */
+function onSourceError(index: number) {
+  if (index === props.sources.length - 1) onFailure()
+}
+/** A new attempt, or another `src`: `load()` pauses the media without a `pause` event. */
+function onLoadStart() {
+  stopWaiting()
+  failed.value = false
+  playing.value = media.value?.paused === false
+}
+
+function retry() {
+  const element = media.value
+  if (!element) return
+  const position = currentTime.value
+  // The pressed button leaves with the message: the focus goes to « Lecture », the next thing to press.
+  stage.value?.querySelector<HTMLElement>('.pr-media-player__play')?.focus()
+  element.load()
+  // Where the connection was cut, not the beginning.
+  if (position > 0) element.currentTime = position
+}
+
 // ---- Captions --------------------------------------------------------------------------------
 
 // The track shown, -1 for none. A video draws its captions itself (with the person's own caption
@@ -274,7 +332,8 @@ watch(captionIndex, applyTracks)
 type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 
 function onFullscreenChange() {
-  isFullscreen.value = document.fullscreenElement === stage.value && stage.value !== null
+  // In a shadow root, the document only names the host.
+  isFullscreen.value = stage.value !== null && rootOf(stage.value).fullscreenElement === stage.value
 }
 async function toggleFullscreen() {
   if (props.kind !== 'video') return
@@ -384,7 +443,7 @@ const pendingMarkers = usePendingDraft(() => {
 })
 
 function focusById(id: string) {
-  void nextTick(() => document.getElementById(id)?.focus())
+  void nextTick(() => rootOf(stage.value).getElementById(id)?.focus())
 }
 function focusAddButton() {
   void nextTick(() => {
@@ -461,7 +520,7 @@ const transcriptScroller = ref<HTMLElement | null>(null)
 // media plays and the person is not reading or clicking in the transcript.
 watch(current, (index) => {
   const scroller = transcriptScroller.value
-  if (!playing.value || index < 0 || !scroller || scroller.contains(document.activeElement)) return
+  if (!playing.value || index < 0 || !scroller || scroller.contains(rootOf(scroller).activeElement)) return
   const item = scroller.querySelector<HTMLElement>(`[data-segment="${index}"]`)
   if (!item) return
   const box = scroller.getBoundingClientRect()
@@ -496,6 +555,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cueListeners.forEach(({ track, listener }) => track.removeEventListener('cuechange', listener))
   document.removeEventListener('fullscreenchange', onFullscreenChange)
+  clearTimeout(bufferingTimer)
 })
 
 defineExpose({ play, pause, seek, media })
@@ -547,8 +607,13 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
               @click="togglePlay"
               @contextmenu="downloadable ? undefined : $event.preventDefault()"
               @play="playing = true"
-              @pause="playing = false"
-              @ended="playing = false"
+              @pause="playing = false; stopWaiting()"
+              @ended="playing = false; stopWaiting()"
+              @waiting="onWaiting"
+              @playing="stopWaiting"
+              @canplay="stopWaiting"
+              @loadstart="onLoadStart"
+              @error="onFailure"
               @timeupdate="syncTime"
               @seeked="syncTime"
               @loadedmetadata="syncDuration(); applyTracks()"
@@ -556,7 +621,7 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
               @volumechange="syncVolume"
               @ratechange="rate = media?.playbackRate ?? 1"
             >
-              <source v-for="source in sources" :key="source.src" :src="source.src" :type="source.type">
+              <source v-for="(source, index) in sources" :key="source.src" :src="source.src" :type="source.type" @error="onSourceError(index)">
               <track
                 v-for="(track, index) in tracks"
                 :key="track.src"
@@ -568,6 +633,10 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
               >
               {{ messages.mediaPlayer.unsupported }}
             </video>
+            <!-- Decorative, the announcement says it. It never catches a click meant for the picture. -->
+            <span v-if="buffering" class="pr-media-player__loading pr:pointer-events-none pr:absolute pr:inset-0 pr:grid pr:place-items-center pr:text-[color:var(--pr-neutral-0)]" aria-hidden="true">
+              <span class="pr:grid pr:place-items-center pr:rounded-[var(--pr-radius-full)] pr:bg-[rgb(0_0_0/0.65)] pr:p-[var(--pr-space-3)]"><PrSpinner size="lg" /></span>
+            </span>
           </div>
           <!-- eslint-disable-next-line vuejs-accessibility/media-has-caption -- the tracks come from the `tracks` prop -->
           <audio
@@ -580,8 +649,13 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
             preload="metadata"
             :controlslist="downloadable ? undefined : 'nodownload'"
             @play="playing = true"
-            @pause="playing = false"
-            @ended="playing = false"
+            @pause="playing = false; stopWaiting()"
+            @ended="playing = false; stopWaiting()"
+            @waiting="onWaiting"
+            @playing="stopWaiting"
+            @canplay="stopWaiting"
+            @loadstart="onLoadStart"
+            @error="onFailure"
             @timeupdate="syncTime"
             @seeked="syncTime"
             @loadedmetadata="syncDuration(); applyTracks()"
@@ -589,7 +663,7 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
             @volumechange="syncVolume"
             @ratechange="rate = media?.playbackRate ?? 1"
           >
-            <source v-for="source in sources" :key="source.src" :src="source.src" :type="source.type">
+            <source v-for="(source, index) in sources" :key="source.src" :src="source.src" :type="source.type" @error="onSourceError(index)">
             <track
               v-for="(track, index) in tracks"
               :key="track.src"
@@ -603,6 +677,12 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
           </audio>
 
           <div class="pr-media-player__controls pr:grid pr:min-w-0 pr:gap-[var(--pr-space-2)] pr:border-t pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:p-[var(--pr-space-2)] pr:sm:p-[var(--pr-space-3)]">
+            <PrAlert v-if="showError && failed" class="pr-media-player__error" variant="warning" :title="messages.mediaPlayer.failed">
+              <div class="pr:grid pr:justify-items-start pr:gap-[var(--pr-space-2)]">
+                {{ messages.mediaPlayer.failedHint }}
+                <PrButton variant="secondary" size="lg" @click="retry">{{ messages.loadFailed.retry }}</PrButton>
+              </div>
+            </PrAlert>
             <!-- An audio has no picture: its current caption is written here, in a box that keeps its
                  height so the controls do not jump. Not a live region: the transcript holds the text. -->
             <p
@@ -648,7 +728,7 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
                   </button>
                 </div>
               </div>
-              <span class="pr-media-player__time pr:self-start pr:whitespace-nowrap pr:pt-[0.125rem] pr:text-[length:var(--pr-font-size-sm)] pr:tabular-nums pr:pointer-coarse:pt-[0.75rem]" aria-hidden="true">{{ timeText }}</span>
+              <span class="pr-media-player__time pr:self-start pr:whitespace-nowrap pr:pt-[0.125rem] pr:text-[length:var(--pr-font-size-sm)] pr:tabular-nums pr:pointer-coarse:pt-[0.75rem]" aria-hidden="true"><PrSpinner v-if="buffering && kind === 'audio'" class="pr-media-player__loading pr:me-[var(--pr-space-2)]" size="sm" />{{ timeText }}</span>
             </div>
 
             <div class="pr-media-player__buttons pr:flex pr:min-w-0 pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)]">
@@ -922,5 +1002,7 @@ const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:v
 
     <input v-if="name" type="hidden" :name="name" :value="markersJson">
     <p class="pr:sr-only" role="status">{{ announcement }}</p>
+    <!-- Its own region: emptied when the wait ends, without erasing the announcement of a marker or a search. -->
+    <p class="pr:sr-only" role="status">{{ buffering ? messages.common.loading : '' }}</p>
   </div>
 </template>

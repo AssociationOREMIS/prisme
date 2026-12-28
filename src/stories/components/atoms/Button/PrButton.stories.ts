@@ -95,6 +95,37 @@ export const States: Story = {
   }),
 }
 
+// `loading-label`: a text stays visible next to the spinner, « Connexion… » while the page leaves for the SSO.
+export const LoadingLabel: Story = {
+  render: () => ({
+    components: { PrButton },
+    setup: () => ({ Save, loading: ref(false) }),
+    template: `
+      <div class="story-stack">
+        <PrButton :icon="Save" :loading="loading" loading-label="Enregistrement…" @click="loading = true">Enregistrer</PrButton>
+        <PrButton loading>Supprimer</PrButton>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+    const button = await canvas.findByRole('button', { name: 'Enregistrement…' })
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect(button).toHaveFocus()
+    const content = button.querySelector('.pr-button__content')!
+    await expect(getComputedStyle(content).opacity).toBe('1')
+    // The spinner is beside the text, not over it.
+    const text = document.createRange()
+    text.selectNodeContents(content.lastChild!.previousSibling!)
+    await expect(content.querySelector('.pr-spinner')!.getBoundingClientRect().right).toBeLessThanOrEqual(text.getBoundingClientRect().left)
+
+    // Without it, the spinner still covers the hidden label.
+    const plain = canvas.getByRole('button', { name: 'Supprimer' })
+    await expect(getComputedStyle(plain.querySelector('.pr-button__content')!).opacity).toBe('0')
+  },
+}
+
 export const Playground: Story = {
   render: (args) => ({
     components: { PrButton },
@@ -201,6 +232,75 @@ export const RowActions: Story = {
     const ghost = canvas.getByRole('button', { name: 'Modifier' })
     await expect(getComputedStyle(remove).color).not.toBe(getComputedStyle(ghost).color)
     await expect(getComputedStyle(canvas.getByRole('button', { name: 'Retirer' })).color).toBe(getComputedStyle(remove).color)
+  },
+}
+
+// The tooltip of an icon-only button is mounted at the first hover or focus: it opens at once from the
+// keyboard, the button stays the same element and keeps the focus, Escape closes the bubble.
+// noinspection JSUnusedGlobalSymbols
+export const IconOnlyTooltip: Story = {
+  render: () => ({
+    components: { PrButton },
+    setup: () => ({ Pencil, Trash2, loading: ref(false) }),
+    template: `
+      <div class="story-stack" style="padding-top: 3rem;">
+        <button type="button">Avant</button>
+        <PrButton variant="ghost" :icon="Pencil" label="Modifier" href="#modifier" :loading="loading" />
+        <PrButton variant="ghost" :icon="Trash2" label="Supprimer" />
+        <button type="button" @click="loading = !loading">Occuper</button>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const bubble = () => document.querySelector('.pr-tooltip')
+    const edit = canvas.getByRole('link', { name: 'Modifier' })
+    canvas.getByRole('button', { name: 'Avant' }).focus()
+
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toHaveTextContent('Modifier'))
+    await expect(edit).toHaveFocus()
+    await expect(document.getElementById(edit.getAttribute('aria-describedby')!)).toHaveTextContent('Modifier')
+    // Above the button, centred on it, once placed.
+    await waitFor(() => {
+      const box = bubble()!.getBoundingClientRect()
+      const target = edit.getBoundingClientRect()
+      void expect(box.bottom).toBeLessThanOrEqual(target.top)
+      void expect(Math.abs(box.left + box.width / 2 - target.left - target.width / 2)).toBeLessThan(2)
+    })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(bubble()).toBeNull())
+    await expect(edit).toHaveFocus()
+
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // A click does not open it, moving over the button does.
+    const remove = canvas.getByRole('button', { name: 'Supprimer' })
+    await userEvent.hover(remove)
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    await userEvent.click(remove)
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // The bubble goes when the pointer leaves.
+    await userEvent.unhover(remove)
+    await userEvent.hover(remove)
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    const { left, top } = remove.getBoundingClientRect()
+    await userEvent.pointer([{ target: remove, coords: { clientX: left + 5, clientY: top + 5 } }, { target: document.body, coords: { clientX: left + 400, clientY: top + 400 } }, { target: document.body, coords: { clientX: left + 410, clientY: top + 410 } }])
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // A link that was busy is another element: its tooltip follows it.
+    const toggle = canvas.getByRole('button', { name: 'Occuper' })
+    await userEvent.click(toggle)
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Modifier' })).not.toHaveAttribute('href'))
+    await userEvent.click(toggle)
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Modifier' })).toHaveAttribute('href'))
+    await userEvent.hover(canvas.getByRole('link', { name: 'Modifier' }))
+    await waitFor(() => expect(bubble()).toHaveTextContent('Modifier'))
   },
 }
 

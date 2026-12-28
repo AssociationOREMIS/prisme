@@ -46,6 +46,7 @@
     },
     "./styles.css": "./dist/styles.css",
     "./styles-scoped.css": "./dist/styles-scoped.css",
+    "./tokens.css": "./dist/tokens.css",
     "./fonts.css": "./dist/fonts.css",
     "./styles/editor-content.css": "./dist/styles/editor-content.css"
   },

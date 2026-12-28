@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/vue'
 import { usePrMessages } from '../../../i18n/context'
 import { PrButton } from '../../atoms/Button'
@@ -36,6 +36,8 @@ const announcement = ref('')
 const reducedMotion = ref(false)
 /** Right to left: the row goes the other way and the arrows point the other way. */
 const rtl = ref(false)
+/** On screen, even in part. */
+const visible = ref(false)
 const canPause = computed(() => props.autoplay && !reducedMotion.value && props.items.length > 1)
 
 /** How far the row has gone, in pixels. Shown modulo one copy of the list, so the loop has no seam. */
@@ -47,50 +49,66 @@ let lastFrame = 0
 let frame = 0
 
 /** Width of one card with its gap, and of one copy of the list (where the loop starts again). */
-function measure(): { card: number, loop: number } {
+let card = 0
+let loop = 0
+
+/** Read when the row changes size (window, fonts, items), not on every frame. */
+function measure(): void {
   const list = track.value?.querySelector<HTMLElement>('.pr-carousel__testimonials')
   const cards = list?.children
-  if (!list || !cards || cards.length < 2) return { card: 0, loop: 0 }
-  return {
-    card: Math.abs((cards[1] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft),
-    loop: list.offsetWidth,
-  }
+  const measurable = list && cards && cards.length > 1
+  card = measurable ? Math.abs((cards[1] as HTMLElement).offsetLeft - (cards[0] as HTMLElement).offsetLeft) : 0
+  loop = measurable ? list.offsetWidth : 0
 }
 
 function wrap(value: number, loop: number): number {
   return loop > 0 ? ((value % loop) + loop) % loop : 0
 }
 
+/** Goes by on its own. */
+function runs(): boolean {
+  return visible.value && props.autoplay && !stopped.value && !hovered.value && !focused.value && !reducedMotion.value && card > 0
+}
+
 function tick(now: number): void {
   const elapsed = lastFrame ? (now - lastFrame) / 1000 : 0
   lastFrame = now
-  const { card, loop } = measure()
 
   if (step) {
-    const progress = Math.min(1, (now - step.start) / (reducedMotion.value ? 1 : STEP_MILLISECONDS))
+    const progress = Math.min(1, Math.max(0, now - step.start) / (reducedMotion.value ? 1 : STEP_MILLISECONDS))
     offset = step.from + (step.to - step.from) * (1 - (1 - progress) ** 3)
     if (progress === 1) step = null
-  } else if (!drag && props.autoplay && !stopped.value && !hovered.value && !focused.value && !reducedMotion.value && card > 0) {
+  } else if (!drag && runs()) {
     offset += (card / props.secondsPerCard) * elapsed
   }
 
   const shown = wrap(offset, loop)
   if (!step && !drag) offset = shown
   if (track.value) track.value.style.transform = `translateX(${(rtl.value ? 1 : -1) * shown}px)`
+  frame = step || runs() ? requestAnimationFrame(tick) : 0
+}
+
+/** Draws the row again, and goes on for as long as it moves: a row at rest or off the screen costs no battery. */
+function wake(): void {
+  if (frame || typeof requestAnimationFrame === 'undefined') return
+  // The time spent at rest does not count: the row goes on from where it was.
+  lastFrame = 0
   frame = requestAnimationFrame(tick)
 }
+
+watch([visible, () => props.autoplay, stopped, hovered, focused, reducedMotion], wake)
 
 /** Slides to the start of the previous (-1) or next (1) card and stops the row. */
 function go(direction: -1 | 1): void {
   stopped.value = true
-  const { card } = measure()
   if (card === 0) return
   const position = offset / card
-  slideTo(direction === 1 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1, card)
+  slideTo(direction === 1 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1)
 }
 
-function slideTo(target: number, card: number): void {
+function slideTo(target: number): void {
   step = { from: offset, to: target * card, start: performance.now() }
+  wake()
   const total = props.items.length
   const index = wrap(target, total)
   announcement.value = `${messages.carousel.position(index + 1, total)}, ${props.items[index]?.title}`
@@ -117,6 +135,7 @@ function onPointerDown(event: PointerEvent): void {
 function onPointerMove(event: PointerEvent): void {
   if (!drag || event.pointerId !== drag.id) return
   offset = drag.offset + (rtl.value ? 1 : -1) * (event.clientX - drag.x)
+  wake()
 }
 
 /** Finger lifted, or gesture taken over by the browser to scroll the page (`pointercancel`). */
@@ -124,13 +143,16 @@ function onPointerEnd(event: PointerEvent): void {
   if (!drag || event.pointerId !== drag.id) return
   const start = drag.offset
   drag = null
-  const { card } = measure()
   if (card === 0) return
   const moved = offset - start
   // A tap, or a page scrolled up or down: the card being read stays where it is.
-  if (event.type === 'pointercancel' || Math.abs(moved) < SWIPE_PIXELS) offset = start
-  // Up to the next card in the direction of the finger, even for a short swipe.
-  else slideTo(moved > 0 ? Math.ceil(offset / card) : Math.floor(offset / card), card)
+  if (event.type === 'pointercancel' || Math.abs(moved) < SWIPE_PIXELS) {
+    offset = start
+    wake()
+  } else {
+    // Up to the next card in the direction of the finger, even for a short swipe.
+    slideTo(moved > 0 ? Math.ceil(offset / card) : Math.floor(offset / card))
+  }
 }
 
 /** Only the keyboard's focus stops the row: after a click, the arrow keeps the focus but the row goes on until then. */
@@ -144,6 +166,8 @@ function initialOf(name: string): string {
 }
 
 let motionQuery: MediaQueryList | undefined
+let resizeObserver: ResizeObserver | undefined
+let visibilityObserver: IntersectionObserver | undefined
 const onMotionChange = (event: MediaQueryListEvent): void => {
   reducedMotion.value = event.matches
 }
@@ -153,11 +177,29 @@ onMounted(() => {
   reducedMotion.value = motionQuery?.matches ?? false
   rtl.value = track.value ? getComputedStyle(track.value).direction === 'rtl' : false
   motionQuery?.addEventListener?.('change', onMotionChange)
-  if (typeof requestAnimationFrame !== 'undefined') frame = requestAnimationFrame(tick)
+  measure()
+  if (track.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      measure()
+      wake()
+    })
+    resizeObserver.observe(track.value)
+  }
+  if (track.value?.parentElement && typeof IntersectionObserver !== 'undefined') {
+    visibilityObserver = new IntersectionObserver((entries) => {
+      visible.value = entries.at(-1)?.isIntersecting ?? true
+    })
+    visibilityObserver.observe(track.value.parentElement)
+  } else {
+    visible.value = true
+  }
 })
 
 onBeforeUnmount(() => {
   if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(frame)
+  frame = 0
+  resizeObserver?.disconnect()
+  visibilityObserver?.disconnect()
   motionQuery?.removeEventListener?.('change', onMotionChange)
 })
 

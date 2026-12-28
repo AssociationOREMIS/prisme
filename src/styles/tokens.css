@@ -114,12 +114,13 @@
   --pr-z-floating: 95;
   --pr-z-toast: 100;
 
+  /* "Nunito Sans Roboto" and the like: shown until the font files arrive (fonts.css). */
   --pr-font-sans:
-    "Nunito Sans Variable", "Nunito Sans", ui-sans-serif, system-ui, -apple-system,
+    "Nunito Sans Variable", "Nunito Sans", "Nunito Sans Roboto", "Nunito Sans Arial", ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   /* Large titles (page, card, dialog, PrTypography h1 to h4); small titles keep --pr-font-sans. */
   --pr-font-heading:
-    Poppins, "Nunito Sans Variable", "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
+    Poppins, "Poppins Roboto", "Poppins Arial", "Nunito Sans Variable", "Nunito Sans", ui-sans-serif, system-ui, sans-serif;
   --pr-font-mono:
     "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 

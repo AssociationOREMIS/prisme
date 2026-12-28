@@ -11,10 +11,22 @@ export const fieldLabelSizeClass: Record<PrFieldSize, string> = {
   lg: 'pr:text-[length:var(--pr-font-size-lg)]',
 }
 
-/** Height, padding and text of a one-line control (text field, select trigger). */
+/** Height of a one-line control, for a box around its text field (combobox, number, tags). */
+export const fieldControlHeightClass: Record<PrFieldSize, string> = {
+  md: 'pr:min-h-[2.375rem]',
+  lg: 'pr:min-h-[3.125rem]',
+}
+
+/** Text of a one-line control. */
+export const fieldControlTextClass: Record<PrFieldSize, string> = {
+  md: 'pr:text-[length:var(--pr-font-size-field)]',
+  lg: 'pr:text-[1.0625rem]',
+}
+
+/** Height and text of a one-line control (text field, select trigger). */
 export const fieldControlSizeClass: Record<PrFieldSize, string> = {
-  md: 'pr:min-h-[2.375rem] pr:text-[length:var(--pr-font-size-field)]',
-  lg: 'pr:min-h-[3.125rem] pr:text-[1.0625rem]',
+  md: `${fieldControlHeightClass.md} ${fieldControlTextClass.md}`,
+  lg: `${fieldControlHeightClass.lg} ${fieldControlTextClass.lg}`,
 }
 
 /**

@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from 'reka-ui'
 import { PrLabel } from '../Label'
 import { usePrMessages } from '../../../i18n/context'
+import { rootOf } from '../../rootNode'
 import { useFieldValue } from '../../fieldValue'
 
 export interface PrSliderProps {
@@ -68,8 +69,8 @@ function onPointerCancel(event: PointerEvent) {
 // SliderThumb renders as a <span role="slider">, which isn't a labelable HTML
 // element — a native <label for="..."> click won't forward focus to it, so
 // PrLabel's click has to be handled explicitly here.
-function focusThumb() {
-  document.getElementById(sliderId.value)?.focus()
+function focusThumb(event: MouseEvent) {
+  rootOf(event.currentTarget as Element).getElementById(sliderId.value)?.focus()
 }
 </script>
 

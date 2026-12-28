@@ -23,6 +23,8 @@ const IsolatedDemo = defineComponent({
 const IsolatedFrame = defineComponent({
   props: {
     theme: { type: String as PropType<PrIsolatedTheme>, required: true },
+    /** CSS of the host page. */
+    pageCss: { type: String, default: '' },
   },
   setup(props) {
     const iframe = ref<HTMLIFrameElement>()
@@ -36,7 +38,7 @@ const IsolatedFrame = defineComponent({
         frameDocument.body.appendChild(host)
         unmount = mountPrismeIsolated(IsolatedDemo, host, { styles: prismeStyles, theme: props.theme }).unmount
       }, { once: true })
-      iframe.value!.srcdoc = '<!doctype html><html><body style="margin: 0"></body></html>'
+      iframe.value!.srcdoc = `<!doctype html><html><head><style>body { margin: 0 } ${props.pageCss}</style></head><body></body></html>`
     })
     onBeforeUnmount(() => unmount?.())
 
@@ -91,6 +93,42 @@ export const Light: Story = {
     const secondary = host.shadowRoot!.querySelectorAll('button')[1]
     await expect(view.getComputedStyle(secondary).borderTopStyle).toBe('solid')
     await expect(view.getComputedStyle(secondary).borderTopWidth).toBe('1px')
+  },
+}
+
+/** A page whose own text settings are far from Prisme's: none of them reaches the component. */
+export const PageWithItsOwnTextStyles: Story = {
+  args: {
+    theme: 'light',
+    pageCss: 'body { font: italic 700 1.6rem serif; letter-spacing: 3px; word-spacing: 5px; text-align: center; text-indent: 20px; text-transform: uppercase; white-space: pre; cursor: help }',
+  },
+  play: async ({ canvasElement }) => {
+    const { host, button, view } = await waitFor(() => findShadowButton(canvasElement))
+    // The text of the component, in the first element of the shadow root after the styles.
+    const inside = view.getComputedStyle(host.shadowRoot!.querySelector('div > div')!)
+
+    await expect(inside.fontSize).toBe('16px')
+    await expect(inside.fontWeight).toBe('400')
+    await expect(inside.fontStyle).toBe('normal')
+    await expect(inside.letterSpacing).toBe('normal')
+    await expect(inside.wordSpacing).toBe('0px')
+    await expect(inside.textAlign).toBe('start')
+    await expect(inside.textIndent).toBe('0px')
+    await expect(inside.textTransform).toBe('none')
+    await expect(inside.whiteSpace).toBe('normal')
+    await expect(view.getComputedStyle(button).textTransform).toBe('none')
+    // Left to the page, which may hide the component (`visibility`) or show it as waiting.
+    await expect(inside.cursor).toBe('help')
+  },
+}
+
+/** `rem` follows the page's <html>, but plain text keeps the reader's own size. */
+export const PageWithSmallRem: Story = {
+  args: { theme: 'light', pageCss: 'html { font-size: 62.5% }' },
+  play: async ({ canvasElement }) => {
+    const { host, view } = await waitFor(() => findShadowButton(canvasElement))
+
+    await expect(view.getComputedStyle(host.shadowRoot!.querySelector('div > div')!).fontSize).toBe('16px')
   },
 }
 

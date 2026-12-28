@@ -44,7 +44,7 @@ describe('registerPrisme after mount', () => {
     expect(rules.prerender[0].eagerness).toBe('moderate')
     expect(rules.prerender[0].where.and).toEqual([
       { href_matches: '/*' },
-      { not: { href_matches: '/*logout*' } },
+      { not: { href_matches: expect.arrayContaining(['/*logout*', '/export', '/*/export', '/*/download', '/*.pdf']) } },
       { not: { selector_matches: '[data-no-prefetch], [download], [target]:not([target="_self"])' } },
     ])
   })
@@ -160,6 +160,29 @@ describe('registerPrisme after mount', () => {
 
     await vi.runAllTimersAsync()
     expect(loader).not.toHaveBeenCalled()
+  })
+
+  it('preloads only the components listed, the eager ones aside', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const loaded: string[] = []
+    for (const name of Object.keys(componentLoaders)) {
+      vi.spyOn(componentLoaders, name).mockImplementation(async () => {
+        loaded.push(name)
+        return { render: () => null }
+      })
+    }
+
+    mountApp({ eager: { PrButton: { render: () => null } }, preload: ['PrSelect', 'PrButton', 'PrDialog', 'AppOwnField'] })
+    await vi.runAllTimersAsync()
+
+    expect(loaded).toEqual(['PrSelect', 'PrDialog'])
+  })
+
+  it('loads no page ahead with Save-Data', () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } })
+    mountApp()
+
+    expect(speculationScript()).toBeNull()
   })
 
   it('waits until a prerendered page is opened before preloading', async () => {

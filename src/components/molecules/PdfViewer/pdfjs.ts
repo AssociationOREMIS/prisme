@@ -24,6 +24,20 @@ export function configurePrPdf(options: PrPdfConfig): void {
   config = { ...config, ...options }
 }
 
+let reachedWorker = ''
+
+/**
+ * PDF.js remembers a worker that did not arrive until the page is reloaded: trying again would always
+ * fail. It is only given one that did, which it then takes from the browser's cache.
+ */
+async function reachWorker(address: string): Promise<void> {
+  if (!address || address === reachedWorker) return
+  const response = await fetch(address)
+  if (!response.ok) throw new Error(`PDF.js's worker could not be fetched (${response.status}): ${address}`)
+  await response.blob()
+  reachedWorker = address
+}
+
 /** Opens a PDF. PDF.js is loaded the first time one is needed; the scripts of a PDF are never run. */
 export async function openPdf(source: PrPdfSource): Promise<{ pdfjs: typeof import('pdfjs-dist'), task: PDFDocumentLoadingTask }> {
   const pdfjs = await import('pdfjs-dist')
@@ -31,6 +45,8 @@ export async function openPdf(source: PrPdfSource): Promise<{ pdfjs: typeof impo
   else if (!pdfjs.GlobalWorkerOptions.workerSrc) {
     console.warn('[prisme] PrPdfViewer: PDF.js needs its worker, call configurePrPdf({ workerSrc }) once (see the README).')
   }
+
+  await reachWorker(pdfjs.GlobalWorkerOptions.workerSrc)
 
   const parameters: DocumentInitParameters = { enableXfa: false }
   if (config.wasmUrl) parameters.wasmUrl = config.wasmUrl

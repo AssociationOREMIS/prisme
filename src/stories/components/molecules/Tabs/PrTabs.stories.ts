@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { PrInput } from '../../../../components/atoms/Input'
 import { PrTabs } from '../../../../components/molecules/Tabs'
 import '../../../stories.css'
 
@@ -243,5 +244,32 @@ export const KeepsManualScroll: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Compteur 0' }))
     await expect(canvas.getByRole('button', { name: 'Compteur 1' })).toBeVisible()
     await expect(row.scrollLeft).toBe(80)
+  },
+}
+
+// `keep-mounted`: a form split into tabs keeps what was typed in a hidden tab, and submits all of it.
+export const FormInTabs: Story = {
+  render: () => ({
+    components: { PrInput, PrTabs },
+    setup: () => ({ formTabs: [{ value: 'identity', label: 'Informations' }, { value: 'contact', label: 'Coordonnées' }] }),
+    template: `
+      <form>
+        <PrTabs :tabs="formTabs" default-value="identity" keep-mounted aria-label="Fiche du bénévole">
+          <template #identity><PrInput name="first_name" label="Prénom" /></template>
+          <template #contact><PrInput name="phone" label="Téléphone" /></template>
+        </PrTabs>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const firstName = canvas.getByRole('textbox', { name: 'Prénom' })
+    await userEvent.type(firstName, 'Camille')
+    await userEvent.click(canvas.getByRole('tab', { name: 'Coordonnées' }))
+    await expect(canvas.getByRole('textbox', { name: 'Téléphone' })).toBeVisible()
+    await expect(firstName).not.toBeVisible()
+    await expect(Object.fromEntries(new FormData(canvasElement.querySelector('form')!))).toEqual({ first_name: 'Camille', phone: '' })
+    await userEvent.click(canvas.getByRole('tab', { name: 'Informations' }))
+    await expect(canvas.getByRole('textbox', { name: 'Prénom' })).toHaveValue('Camille')
   },
 }

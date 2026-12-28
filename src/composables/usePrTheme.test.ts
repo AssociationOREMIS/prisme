@@ -23,6 +23,9 @@ function stubBrowser() {
   }))
 }
 
+// Each fresh copy of the module listens to the same window: the copies of earlier tests must not answer.
+let windowListeners: Array<Parameters<typeof window.removeEventListener>>
+
 async function loadTheme() {
   vi.resetModules()
   return import('./usePrTheme')
@@ -32,11 +35,19 @@ const htmlTheme = () => document.documentElement.dataset.prTheme
 
 beforeEach(() => {
   stubBrowser()
+  windowListeners = []
+  const addEventListener = window.addEventListener.bind(window)
+  vi.spyOn(window, 'addEventListener').mockImplementation((...args: Parameters<typeof addEventListener>) => {
+    windowListeners.push(args)
+    addEventListener(...args)
+  })
   delete document.documentElement.dataset.prTheme
   document.documentElement.style.colorScheme = ''
 })
 
 afterEach(() => {
+  windowListeners.forEach(args => window.removeEventListener(...args))
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -86,6 +97,62 @@ describe('usePrTheme', () => {
     systemListeners.forEach((listener) => listener())
 
     expect(htmlTheme()).toBe('light')
+  })
+})
+
+describe('theme changed in another tab', () => {
+  const key = 'oremis-prisme-theme'
+  const fromOtherTab = (value: string | null) => {
+    if (value === null) delete stored[key]
+    else stored[key] = value
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  }
+  const comeBack = (persisted: boolean) => {
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+  }
+
+  it('applies it without writing it again', async () => {
+    const { usePrTheme } = await loadTheme()
+    const { theme, resolvedTheme } = usePrTheme()
+    const setItem = vi.spyOn(localStorage, 'setItem')
+
+    fromOtherTab('dark')
+
+    expect([theme.value, resolvedTheme.value, htmlTheme()]).toEqual(['dark', 'dark', 'dark'])
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
+  it('goes back to the system theme when the storage is cleared', async () => {
+    stored[key] = 'dark'
+    const { usePrTheme } = await loadTheme()
+    const { theme } = usePrTheme()
+
+    delete stored[key]
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
+
+    expect(theme.value).toBe('system')
+    expect(htmlTheme()).toBe('light')
+  })
+
+  it('is read again when the browser brings the page back from its cache', async () => {
+    const { usePrTheme } = await loadTheme()
+    usePrTheme()
+
+    stored[key] = 'dark'
+    comeBack(false)
+    expect(htmlTheme()).toBe('light')
+    comeBack(true)
+    expect(htmlTheme()).toBe('dark')
+  })
+
+  it('leaves a theme that is not stored', async () => {
+    const { applyPrThemePreference } = await loadTheme()
+    applyPrThemePreference('dark')
+
+    comeBack(true)
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other' }))
+
+    expect(htmlTheme()).toBe('dark')
   })
 })
 

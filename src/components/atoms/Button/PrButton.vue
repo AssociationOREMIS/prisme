@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, type Component } from 'vue'
+import { computed, mergeProps, shallowRef, useAttrs, useSlots, watch, type Component } from 'vue'
 import { PrLink, type PrLinkTo } from '../Link'
 import { opensNewTab, withNewTab } from '../Link/newTab'
 import PrNewTabHint from '../Link/PrNewTabHint.vue'
 import { PrSpinner } from '../Spinner'
 import { PrTooltip } from '../../molecules/Tooltip'
 import { prButtonActions, type PrButtonAction } from './actions'
+import { ButtonTooltipTrigger } from './ButtonTooltipTrigger'
 import { usePrMessages } from '../../../i18n/context'
 
 export interface PrButtonProps {
@@ -19,6 +20,12 @@ export interface PrButtonProps {
   type?: 'button' | 'submit' | 'reset'
   disabled?: boolean
   loading?: boolean
+  /**
+   * Text shown next to the spinner while `loading` (« Connexion… »), in place of the label. Without
+   * it, the spinner alone covers the label, and the button keeps its width. No effect on an icon-only
+   * button.
+   */
+  loadingLabel?: string
   /** Renders a link (`<a>`) styled as a button: for navigation, a button inside a link is not accessible. */
   href?: string
   /** Route of the app's Vue Router: a link that navigates without reloading the page (see `PrLink`). */
@@ -59,6 +66,7 @@ const props = withDefaults(defineProps<PrButtonProps>(), {
   type: 'button',
   disabled: false,
   loading: false,
+  loadingLabel: undefined,
   href: undefined,
   to: undefined,
   pulse: false,
@@ -85,6 +93,7 @@ if (icon.value && !slots.default && !label.value) {
   console.warn('[prisme] PrButton: an icon-only button needs a `label`, its accessible name and tooltip.')
 }
 
+const showsLoadingLabel = computed(() => props.loading && Boolean(props.loadingLabel))
 const isUnavailable = computed(() => props.disabled || props.loading)
 const isLink = computed(() => props.href !== undefined || props.to !== undefined)
 // A link that works goes through PrLink (plain <a>, or the router's link with `to`). A disabled
@@ -111,6 +120,21 @@ const iconOnlyName = computed(() => (showsNewTab.value ? withNewTab(label.value,
 const ariaLabel = computed(() => {
   const given = typeof attrs['aria-label'] === 'string' ? attrs['aria-label'] : undefined
   return showsNewTab.value ? withNewTab(given, messages.common.newTab) : given
+})
+
+// The tooltip of an icon-only button is mounted at its first hover or focus (see ButtonTooltipTrigger).
+const tooltip = shallowRef<{ element: HTMLElement, event: Event }>()
+const tooltipAttrs = shallowRef<Record<string, unknown>>({})
+
+function mountTooltip(event: Event) {
+  if (tooltip.value || isUnavailable.value) return
+  tooltip.value = { element: event.currentTarget as HTMLElement, event }
+}
+
+// A link that becomes unavailable is another element: the next hover starts again from it.
+watch([tag, isIconOnly], () => {
+  tooltip.value = undefined
+  tooltipAttrs.value = {}
 })
 
 function blockWhenAriaDisabled(event: Event) {
@@ -240,10 +264,10 @@ const buttonClass = computed(() => [
 <template>
   <!-- A link when `href` or `to` is given. A disabled link drops its href (not focusable, not
        followed) and is announced as a disabled link. An icon-only button shows its label as a tooltip. -->
-  <PrTooltip v-if="isIconOnly" :content="iconOnlyName" :disabled="isUnavailable">
+  <template v-if="isIconOnly">
     <component
       :is="tag"
-      v-bind="{ ...$attrs, ...linkProps }"
+      v-bind="mergeProps(tooltipAttrs, $attrs, linkProps)"
       :class="buttonClass"
       :type="isLink ? undefined : type"
       :disabled="isNativeDisabled || undefined"
@@ -253,13 +277,19 @@ const buttonClass = computed(() => [
       :aria-label="iconOnlyName"
       :data-loading="loading ? 'true' : 'false'"
       @click.capture="blockWhenAriaDisabled"
+      @pointerenter="mountTooltip"
+      @pointermove="mountTooltip"
+      @focus="mountTooltip"
     >
       <span v-if="loading" class="pr-button__loader pr:absolute pr:inset-0 pr:inline-flex pr:items-center pr:justify-center" aria-hidden="true">
         <PrSpinner size="sm" :aria-label="messages.common.loading" />
       </span>
       <component :is="icon" class="pr-button__icon" :class="{ 'pr:opacity-0': loading }" :size="iconSize[size]" aria-hidden="true" />
     </component>
-  </PrTooltip>
+    <PrTooltip v-if="tooltip" :content="iconOnlyName" :disabled="isUnavailable" :reference="tooltip.element">
+      <ButtonTooltipTrigger v-bind="tooltip" @bind="tooltipAttrs = $event" />
+    </PrTooltip>
+  </template>
   <component
     :is="tag"
     v-else
@@ -275,7 +305,7 @@ const buttonClass = computed(() => [
     @click.capture="blockWhenAriaDisabled"
   >
     <span
-      v-if="loading"
+      v-if="loading && !showsLoadingLabel"
       class="pr-button__loader pr:absolute pr:inset-0 pr:inline-flex pr:items-center pr:justify-center"
       aria-hidden="true"
     >
@@ -284,12 +314,18 @@ const buttonClass = computed(() => [
     <!-- Hidden with opacity, not visibility: the label stays the button's accessible name while it loads. -->
     <span
       class="pr-button__content pr:inline-flex pr:items-center pr:justify-center pr:gap-[inherit]"
-      :class="{ 'pr:opacity-0': loading }"
+      :class="{ 'pr:opacity-0': loading && !showsLoadingLabel }"
     >
-      <component :is="icon" v-if="icon && iconPosition === 'start'" class="pr-button__icon" :size="iconSize[size]" aria-hidden="true" />
-      <slot />
-      <component :is="icon" v-if="icon && iconPosition === 'end'" class="pr-button__icon pr-button__icon--end" :size="iconSize[size]" aria-hidden="true" />
-      <span v-if="showsNewTab" class="pr-button__new-tab pr:inline-flex pr:items-center"><PrNewTabHint /></span>
+      <template v-if="showsLoadingLabel">
+        <span class="pr:inline-flex" aria-hidden="true"><PrSpinner size="sm" /></span>
+        {{ loadingLabel }}
+      </template>
+      <template v-else>
+        <component :is="icon" v-if="icon && iconPosition === 'start'" class="pr-button__icon" :size="iconSize[size]" aria-hidden="true" />
+        <slot />
+        <component :is="icon" v-if="icon && iconPosition === 'end'" class="pr-button__icon pr-button__icon--end" :size="iconSize[size]" aria-hidden="true" />
+        <span v-if="showsNewTab" class="pr-button__new-tab pr:inline-flex pr:items-center"><PrNewTabHint /></span>
+      </template>
     </span>
   </component>
 </template>

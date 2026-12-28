@@ -297,6 +297,47 @@ describe('PrFileUpload', () => {
       expect(events).toEqual([])
     })
 
+    it('keeps the focus on « Réessayer » during the new attempt, then moves it to the name of the file', async () => {
+      const { wrapper, upload, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      transfers[0]!.reject(new Error('Coupure'))
+      await flushPromises()
+      const retry = wrapper.get('button[aria-label^="Réessayer"]')
+      ;(retry.element as HTMLElement).focus()
+
+      for (const attempt of [1, 2]) {
+        await retry.trigger('click')
+        await flushPromises()
+        expect(document.activeElement).toBe(retry.element)
+        expect(retry.attributes('aria-disabled')).toBe('true')
+        // A second press during the attempt sends nothing more.
+        await retry.trigger('click')
+        expect(upload).toHaveBeenCalledTimes(attempt + 1)
+        if (attempt === 1) transfers[1]!.reject(new Error('Coupure'))
+        else transfers[2]!.resolve()
+        await flushPromises()
+        if (attempt === 1) {
+          expect(document.activeElement).toBe(retry.element)
+          expect(retry.attributes('aria-disabled')).toBeUndefined()
+        }
+      }
+      expect(wrapper.find('button[aria-label^="Réessayer"]').exists()).toBe(false)
+      expect(document.activeElement?.textContent?.trim()).toBe('a.png')
+    })
+
+    it('does not take a focus that is elsewhere when the new attempt succeeds', async () => {
+      const { wrapper, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      transfers[0]!.reject(new Error('Coupure'))
+      await flushPromises()
+      await wrapper.get('button[aria-label^="Réessayer"]').trigger('click')
+      const dropzone = wrapper.get('.pr-file-upload__dropzone').element as HTMLElement
+      dropzone.focus()
+      transfers[1]!.resolve()
+      await flushPromises()
+      expect(document.activeElement).toBe(dropzone)
+    })
+
     it('goes on when the app takes the file out of the list itself, or when the component goes', async () => {
       const { wrapper, files, events, transfers, drop } = mountSingle()
       await drop(image('a.png'))

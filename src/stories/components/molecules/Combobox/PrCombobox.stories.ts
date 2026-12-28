@@ -544,3 +544,77 @@ export const LongListLoadedLate: Story = {
     await expect(canvas.getByTestId('value')).toHaveTextContent('v149')
   },
 }
+
+/** Options with a `group`, under its name: a search hides the groups with no result. */
+export const Groups: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({
+      value: ref(''),
+      options: [
+        { label: 'Toutes les antennes', value: 'all' },
+        { label: 'Lyon', value: 'lyon', group: 'Auvergne-Rhône-Alpes' },
+        { label: 'Rennes', value: 'rennes', group: 'Bretagne' },
+        { label: 'Grenoble', value: 'grenoble', group: 'Auvergne-Rhône-Alpes' },
+        { label: 'Brest', value: 'brest', group: 'Bretagne' },
+      ],
+    }),
+    template: `
+      <form data-testid="form" class="story-column" style="min-height: 22rem;" @submit.prevent>
+        <PrCombobox v-model="value" name="branch" label="Antenne" :options="options" />
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Antenne' }))
+    const list = within(await within(document.body).findByRole('listbox'))
+    const names = (group: string) => within(list.getByRole('group', { name: group })).getAllByRole('option').map(option => option.textContent?.trim())
+    await expect(names('Auvergne-Rhône-Alpes')).toEqual(['Lyon', 'Grenoble'])
+    await expect(names('Bretagne')).toEqual(['Rennes', 'Brest'])
+    await expect(list.getByRole('option', { name: 'Toutes les antennes' }).closest('[role="group"]')).toBeNull()
+
+    await userEvent.keyboard('bres')
+    await waitFor(() => expect(list.getAllByRole('option').map(option => option.textContent?.trim())).toEqual(['Brest']))
+    await expect(list.getAllByRole('group').filter(group => group.getBoundingClientRect().height > 0)).toHaveLength(1)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(canvas.getByRole('combobox', { name: 'Antenne' })).toHaveValue('Brest'))
+    await expect(new FormData(canvas.getByTestId<HTMLFormElement>('form')).get('branch')).toBe('brest')
+  },
+}
+
+const longGroups = Array.from({ length: 20 }, (_, index) => ({ label: `Option ${index}`, value: `o${index}`, group: `Groupe ${Math.floor(index / 5)}` }))
+
+/** The name of a group is not a choice, and comes back in sight with the first option of its group. */
+export const GroupNames: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({ options: longGroups, value: ref('') }),
+    template: '<div class="story-column" style="min-height: 24rem;"><PrCombobox v-model="value" label="Antenne" :options="options" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByRole('combobox', { name: 'Antenne' })
+    await userEvent.click(input)
+    const list = await within(document.body).findByRole('listbox')
+    const highlighted = () => list.querySelector('[role="option"][data-highlighted]')
+    const name = within(list).getByText('Groupe 0')
+    await waitFor(() => expect(highlighted()).toHaveTextContent('Option 0'))
+
+    await userEvent.keyboard('{ArrowDown>14/}')
+    await waitFor(() => expect(highlighted()).toHaveTextContent('Option 14'))
+    const viewport = list.querySelector<HTMLElement>('.pr-combobox__viewport')!
+    await waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(100))
+    await userEvent.keyboard('{ArrowUp>14/}')
+    await waitFor(() => expect(highlighted()).toHaveTextContent('Option 0'))
+    await waitFor(() => expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top))
+
+    // A click on the name chooses nothing and leaves the focus in the search field.
+    await userEvent.click(name)
+    await waitFor(() => expect(list).toBeVisible())
+    await expect(input).toHaveFocus()
+    await userEvent.keyboard('19')
+    await waitFor(() => expect(within(list).getAllByRole('option')).toHaveLength(1))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(input).toHaveValue('Option 19'))
+  },
+}

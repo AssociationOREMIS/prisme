@@ -13,7 +13,10 @@ export interface PrQuickExitProps {
   size?: 'sm' | 'md' | 'lg'
   /** Icon (a Lucide component) before the label. */
   icon?: Component
-  /** Pressing Escape twice within a second, anywhere on the page, also leaves. */
+  /**
+   * Pressing Escape twice within a second, anywhere on the page, also leaves. When the second press closes
+   * something (a list, then its dialog), the third one leaves.
+   */
   shortcut?: boolean
   /** Also opens the neutral page in a new tab (the site's tab is replaced anyway). */
   newTab?: boolean
@@ -33,7 +36,7 @@ const emit = defineEmits<{
   exit: []
 }>()
 
-/** Delay (ms) within which the second Escape must come. */
+/** Delay (ms) within which the next Escape must come. */
 const DOUBLE_ESCAPE_DELAY = 1000
 
 const messages = usePrMessages()
@@ -48,20 +51,31 @@ function exit() {
 }
 
 let lastEscape = Number.NEGATIVE_INFINITY
+let presses = 0
 
-function onKeydown(event: KeyboardEvent) {
-  if (!props.shortcut || event.key !== 'Escape') return
-  const now = Date.now()
-  if (now - lastEscape <= DOUBLE_ESCAPE_DELAY) {
-    lastEscape = Number.NEGATIVE_INFINITY
-    exit()
-    return
-  }
-  lastEscape = now
+/** Something Escape closes (reka-ui marks its layers): a dialog, a list, a menu. Not one already closing. */
+function hasOpenLayer() {
+  return document.querySelector('[data-dismissable-layer]:not([data-state="closed"])') !== null
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+function onKeydown(event: KeyboardEvent) {
+  // A key held down repeats: still a single press.
+  if (!props.shortcut || event.key !== 'Escape' || event.repeat) return
+  const now = Date.now()
+  presses = now - lastEscape <= DOUBLE_ESCAPE_DELAY ? presses + 1 : 1
+  lastEscape = now
+  if (presses === 1) return
+  // Closing a list then its dialog is not asking to leave. Never more than one press spared: someone in
+  // danger hits the key repeatedly, and the third press leaves whatever is open.
+  if (presses === 2 && hasOpenLayer()) return
+  presses = 0
+  lastEscape = Number.NEGATIVE_INFINITY
+  exit()
+}
+
+// Capture: read before the press closes the layer.
+onMounted(() => window.addEventListener('keydown', onKeydown, { capture: true }))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown, { capture: true }))
 </script>
 
 <template>

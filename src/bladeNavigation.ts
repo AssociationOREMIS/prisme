@@ -42,8 +42,22 @@ function pageContent(appElement: Element): Element | null {
 /** Marker on the elements Prisme adds, shared with blade.ts. */
 export const MARKER = 'data-prisme'
 
-/** Links never handled: opened elsewhere, downloads, logouts, opted out with `data-prisme-reload`. */
+/** Links never handled: opened elsewhere, downloads, opted out with `data-prisme-reload` (see `isNavigableLink` for the rest). */
 const EXCLUDED_LINKS = '[download], [target]:not([target="_self"]), [data-prisme-reload] a, a[data-prisme-reload]'
+
+/**
+ * Addresses that give a file, by how their path ends. The browser asks for them alone: fetched first,
+ * on hover or on click, the server would make the PDF or the ZIP twice.
+ */
+export const FILE_ENDINGS = [
+  '/download', '/telecharger', '/export', '/pdf',
+  '.pdf', '.zip', '.csv', '.xls', '.xlsx', '.ods', '.doc', '.docx', '.odt', '.ppt', '.pptx', '.odp', '.ics', '.json', '.xml',
+]
+
+function givesFile(url: URL): boolean {
+  const path = url.pathname.toLowerCase().replace(/\/$/, '')
+  return FILE_ENDINGS.some(ending => path.endsWith(ending))
+}
 
 /**
  * What a public page says about itself in its `<head>`, different on every page: its description,
@@ -78,6 +92,10 @@ const FOCUS_AFTER_SUBMIT = '[data-prisme-focus]'
 
 /** A hovered link is fetched after this delay, and the answer kept this long for the click. */
 const HOVER_DELAY = 80
+/** The same for a finger: long enough to see it move when it starts a scroll. */
+const TOUCH_DELAY = 100
+/** A finger that moves further than this (px) scrolls, it does not tap. */
+const TOUCH_SLOP = 4
 const PREFETCH_TTL = 15_000
 
 /** How long a form stays busy while the browser loads the next page, in case it never leaves this one. */
@@ -144,7 +162,7 @@ function isNavigableLink(link: HTMLAnchorElement): boolean {
   if (link.matches(EXCLUDED_LINKS) || isInEditedText(link)) return false
 
   const url = new URL(link.href, location.href)
-  if (url.origin !== location.origin || /logout/i.test(url.pathname)) return false
+  if (url.origin !== location.origin || /logout/i.test(url.pathname) || givesFile(url)) return false
 
   // A link to an anchor of the current page is left to the browser.
   return !(url.hash && url.pathname === location.pathname && url.search === location.search)
@@ -184,6 +202,8 @@ function requestOf(form: HTMLFormElement, submitter: Submitter | null): FormRequ
 
   const body = formDataOf(form, submitter)
   if (method === 'GET') {
+    // An export with its filters: a file, like the links above.
+    if (givesFile(url)) return null
     // Like the browser: the fields replace the query of the action, files are left out.
     const fields = [...body].filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     url.search = new URLSearchParams(fields).toString()
@@ -375,7 +395,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
   const request = (url: string, init: RequestInit = {}): Promise<Response> => fetch(url, {
     ...init,
     credentials: 'same-origin',
-    headers: { Accept: 'text/html', 'X-Prisme-Navigation': '1' },
+    headers: { Accept: 'text/html', 'X-Prisme-Navigation': '1', ...init.headers },
   })
 
   const isHtml = (response: Response): boolean => !!response.headers.get('content-type')?.includes('text/html')
@@ -399,10 +419,14 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     }
   }
 
-  const fetchPage = async (url: string, signal?: AbortSignal): Promise<FetchedPage | null> => {
-    const response = await request(url, { signal })
+  const fetchPage = async (url: string, init?: RequestInit): Promise<FetchedPage | null> => {
+    const response = await request(url, init)
     const finalUrl = new URL(response.url || url)
-    if (finalUrl.origin !== location.origin || !isHtml(response)) return null
+    if (finalUrl.origin !== location.origin || !isHtml(response)) {
+      // A file the address did not tell: not downloaded for nothing.
+      response.body?.cancel().catch(() => undefined)
+      return null
+    }
 
     return parsePage(await response.text(), finalUrl, url)
   }
@@ -419,6 +443,8 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
   }
 
   const progress = progressBar()
+  // Before the first page change: screen readers do not read a region inserted together with its text.
+  announcer()
 
   /** The request under way: one at a time, and Back must know whether it may drop it. */
   const begin = (kind: 'push' | 'pop' | 'submit'): AbortSignal => {
@@ -444,7 +470,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
     let page: FetchedPage | null
     try {
-      page = await (takePrefetched(url) ?? fetchPage(url, signal))
+      page = await (takePrefetched(url) ?? fetchPage(url, { signal }))
     } catch {
       page = null
     } finally {
@@ -844,26 +870,44 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     const url = withoutHash(link.href)
     const entry = prefetched.get(url)
     if (url === currentUrl || (entry && Date.now() - entry.at < PREFETCH_TTL)) return
-    prefetched.set(url, { page: fetchPage(link.href).catch(() => null), at: Date.now() })
+    // The name browsers give such a request: Laravel then does not take it for the last page visited.
+    const page = fetchPage(link.href, { headers: { Purpose: 'prefetch' } }).catch(() => null)
+    prefetched.set(url, { page, at: Date.now() })
   }
 
   // Hover prefetch that works in every browser (Speculation Rules would load pages a swap never uses).
-  let hoverTimer: ReturnType<typeof setTimeout> | undefined
-  document.addEventListener('pointerover', (event) => {
-    const link = prefetchableLink(event.target)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const prefetchAfter = (delay: number, target: EventTarget | null): void => {
+    const link = prefetchableLink(target)
     if (!link) return
 
-    clearTimeout(hoverTimer)
-    hoverTimer = setTimeout(() => prefetch(link), HOVER_DELAY)
-  }, listen)
-  document.addEventListener('pointerout', () => clearTimeout(hoverTimer), listen)
+    clearTimeout(timer)
+    timer = setTimeout(() => prefetch(link), delay)
+  }
+  /** Where the finger was put down. */
+  let pressed: { x: number, y: number } | null = null
+  const cancelPrefetch = (): void => {
+    clearTimeout(timer)
+    pressed = null
+  }
 
-  // A finger never hovers: the page is fetched as soon as it touches a link, a moment before the click.
+  document.addEventListener('pointerover', event => prefetchAfter(HOVER_DELAY, event.target), listen)
+  document.addEventListener('pointerout', cancelPrefetch, listen)
+
+  // A finger never hovers: the page is fetched while it presses the link, a moment before the click.
   document.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse') return
-    const link = prefetchableLink(event.target)
-    if (link) prefetch(link)
+    pressed = { x: event.clientX, y: event.clientY }
+    prefetchAfter(TOUCH_DELAY, event.target)
   }, { ...listen, passive: true })
+  // The finger scrolls the page: its first move says so before the browser does (pointercancel).
+  document.addEventListener('pointermove', (event) => {
+    if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > TOUCH_SLOP) cancelPrefetch()
+  }, { ...listen, passive: true })
+  document.addEventListener('pointercancel', cancelPrefetch, listen)
+  // The click has just asked for the page itself.
+  document.addEventListener('click', cancelPrefetch, listen)
+  app.onUnmount(cancelPrefetch)
 }
 
 function measure(startedAt: number, url: string): void {
@@ -964,16 +1008,29 @@ function announce(container: Element, title: string): void {
     main.focus({ preventScroll: true })
   }
 
-  let region = document.querySelector<HTMLElement>(`[${MARKER}="announcer"]`)
-  if (!region) {
-    region = document.createElement('div')
-    region.setAttribute(MARKER, 'announcer')
-    region.setAttribute('aria-live', 'polite')
-    region.setAttribute('role', 'status')
-    region.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'
-    document.body.append(region)
-  }
-  region.textContent = title
+  const region = announcer()
+  clearTimeout(announceTimer)
+  // Emptied first: the same title again (a form shown with its errors) would not be read.
+  region.textContent = ''
+  announceTimer = setTimeout(() => { region.textContent = title }, ANNOUNCE_DELAY)
+}
+
+/** Screen readers miss a change made too soon after another. */
+const ANNOUNCE_DELAY = 100
+let announceTimer: ReturnType<typeof setTimeout> | undefined
+
+/** The status region the titles are written in, added to the page if needed. */
+function announcer(): HTMLElement {
+  const existing = document.querySelector<HTMLElement>(`[${MARKER}="announcer"]`)
+  if (existing) return existing
+
+  const region = document.createElement('div')
+  region.setAttribute(MARKER, 'announcer')
+  region.setAttribute('aria-live', 'polite')
+  region.setAttribute('role', 'status')
+  region.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'
+  document.body.append(region)
+  return region
 }
 
 /** A thin bar at the top of the window when a page takes a while to come. */

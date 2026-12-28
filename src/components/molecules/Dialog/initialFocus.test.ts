@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { h } from 'vue'
+import { defineAsyncComponent, h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PrButton } from '../../atoms/Button'
 import { PrTextarea } from '../../atoms/Textarea'
@@ -91,6 +91,30 @@ describe('PrDialog initial focus', () => {
     touchScreen()
     const wrapper = await open(() => h(PrTextarea, { label: 'Motif', autofocus: true }))
     expect(document.activeElement).toBe(dialog())
+    wrapper.unmount()
+  })
+
+  // registerPrisme loads the components on demand: at the first opening, the fields come after the dialog.
+  const late = (component: object, delay: number) => defineAsyncComponent(() => new Promise<never>(resolve => setTimeout(() => resolve(component as never), delay)))
+
+  it('follows fields loaded just after the opening', async () => {
+    const [First, Second] = [late(PrTextarea, 60), late(PrTextarea, 30)]
+    const wrapper = await open(() => [h(First, { label: 'Motif' }), h(Second, { label: 'Suite' })])
+    expect(document.activeElement).toBe(dialog().querySelector('.pr-dialog__close'))
+    await vi.waitFor(() => expect(dialog().querySelectorAll('textarea')).toHaveLength(2))
+    await wait()
+    expect(document.activeElement).toBe(dialog().querySelector('textarea'))
+    wrapper.unmount()
+  })
+
+  it('leaves the focus where it is once the person has done something', async () => {
+    const Late = late(PrTextarea, 30)
+    const wrapper = await open(() => [h(Late, { label: 'Motif' }), h('input', { id: 'typing' })])
+    expect(document.activeElement?.id).toBe('typing')
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
+    await vi.waitFor(() => expect(dialog().querySelector('textarea')).toBeTruthy())
+    await wait()
+    expect(document.activeElement?.id).toBe('typing')
     wrapper.unmount()
   })
 

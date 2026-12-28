@@ -400,3 +400,34 @@ export const LongNameOnPhone: Story = {
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
   },
 }
+
+// « Réessayer » keeps the focus of the click. The person goes on to the rest of the form meanwhile:
+// the end of the upload moves the focus to the file's name without bringing the page back up.
+export const RetryKeepsScroll: Story = {
+  render: () => ({
+    components: { PrFileUpload },
+    setup() {
+      const files = ref<File[]>([])
+      let attempts = 0
+      const upload = () => new Promise<void>((resolve, reject) => {
+        attempts += 1
+        if (attempts === 1) reject(new Error('Coupure'))
+        else setTimeout(resolve, 400)
+      })
+      return { files, upload }
+    },
+    template: '<div class="story-column" style="min-height: 3000px"><PrFileUpload v-model="files" label="Justificatif" :upload="upload" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.upload(fileInput(canvasElement), pdf('justificatif.pdf'))
+    const retry = await canvas.findByRole('button', { name: /^Réessayer/ })
+    await userEvent.click(retry)
+    await expect(retry).toHaveFocus()
+    window.scrollTo({ top: 1500, behavior: 'instant' })
+    await expect(window.scrollY).toBe(1500)
+    await waitFor(() => expect(canvas.getByText('justificatif.pdf')).toHaveFocus())
+    await expect(window.scrollY).toBe(1500)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  },
+}

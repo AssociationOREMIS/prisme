@@ -156,3 +156,28 @@ export const TestimonialsOnPhone: Story = {
     }
   },
 }
+
+// Lower on the page, the row waits for the visitor instead of using the battery, then starts from its
+// first card.
+export const TestimonialsBelowTheScreen: Story = {
+  args: { variant: 'testimonials', items: testimonials, ariaLabel: 'Témoignages', secondsPerCard: 4 },
+  render: args => ({
+    components: { PrCarousel },
+    setup: () => ({ args }),
+    template: '<div><p style="height: 200vh">Plus haut dans la page</p><PrCarousel v-bind="args" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    await pause(500)
+    await expect(trackOffset(canvasElement)).toBeCloseTo(0, 5)
+
+    canvasElement.querySelector('.pr-carousel')!.scrollIntoView()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    await waitFor(() => expect(trackOffset(canvasElement)).toBeLessThan(-2))
+    window.scrollTo(0, 0)
+    await pause(200)
+    const leftAt = trackOffset(canvasElement)
+    await pause(500)
+    await expect(trackOffset(canvasElement)).toBe(leftAt)
+  },
+}

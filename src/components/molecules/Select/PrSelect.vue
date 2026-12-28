@@ -3,10 +3,12 @@ import { Check, ChevronDown, ChevronUp } from '@lucide/vue'
 import { computed, useId } from 'vue'
 import {
   SelectContent,
+  SelectGroup,
   SelectIcon,
   SelectItem,
   SelectItemIndicator,
   SelectItemText,
+  SelectLabel,
   SelectPortal,
   SelectRoot,
   SelectScrollDownButton,
@@ -22,11 +24,14 @@ import { useFieldValue } from '../../fieldValue'
 import { useControlAttrs } from '../../controlAttrs'
 import { warnWithoutName } from '../../accessibleName'
 import { fieldControlPaddingClass, fieldControlSizeClass, type PrFieldSize } from '../../fieldSize'
+import { groupOptions, optionSection } from '../../optionGroups'
 
 export interface PrSelectOption {
   label: string
   value: string
   disabled?: boolean
+  /** Name of the group the option is listed under; without it, the option is outside any group. */
+  group?: string
 }
 
 export interface PrSelectProps {
@@ -90,6 +95,9 @@ const toInternal = (value: string | undefined) => (value === '' ? EMPTY : value)
 const itemValue = (value: string) => (value === '' ? EMPTY : value)
 const toExternal = (value: string) => (value === EMPTY ? '' : value)
 const hasEmptyOption = computed(() => props.options.some((option) => option.value === ''))
+
+const sections = computed(() => groupOptions(props.options))
+const SelectSection = optionSection(SelectGroup, SelectLabel, 'pr-select')
 
 // The value shown: with v-model, the parent's; without (a Blade form, `model-value` or
 // `default-value` as a starting point), the field's own, so a choice sticks instead of snapping back
@@ -166,18 +174,20 @@ function triggerAttrs() {
               <ChevronUp :size="16" aria-hidden="true" />
             </SelectScrollUpButton>
             <SelectViewport class="pr-select__viewport pr:p-[var(--pr-space-2)]">
-              <SelectItem
-                v-for="option in options"
-                :key="option.value"
-                class="pr-select__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:outline-none pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:text-[color:var(--pr-color-text-subtle)]"
-                :value="itemValue(option.value)"
-                :disabled="option.disabled"
-              >
-                <SelectItemText>{{ option.label }}</SelectItemText>
-                <SelectItemIndicator class="pr-select__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
-                  <Check :size="16" aria-hidden="true" />
-                </SelectItemIndicator>
-              </SelectItem>
+              <SelectSection v-for="section in sections" :key="section.key" :group="section.group">
+                <SelectItem
+                  v-for="option in section.options"
+                  :key="option.value"
+                  class="pr-select__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:outline-none pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:text-[color:var(--pr-color-text-subtle)]"
+                  :value="itemValue(option.value)"
+                  :disabled="option.disabled"
+                >
+                  <SelectItemText>{{ option.label }}</SelectItemText>
+                  <SelectItemIndicator class="pr-select__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
+                    <Check :size="16" aria-hidden="true" />
+                  </SelectItemIndicator>
+                </SelectItem>
+              </SelectSection>
             </SelectViewport>
             <SelectScrollDownButton class="pr-select__scroll-button pr:grid pr:h-7 pr:place-items-center pr:text-[color:var(--pr-color-text-muted)]">
               <ChevronDown :size="16" aria-hidden="true" />

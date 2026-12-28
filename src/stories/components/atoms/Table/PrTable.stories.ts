@@ -195,3 +195,38 @@ export const AlignedByClass: Story = {
     await expect([name.paddingTop, empty.paddingTop, empty.paddingLeft]).toEqual(['12px', '24px', '12px'])
   },
 }
+
+// `min-width`: fixed columns are no longer squeezed on a phone, the table scrolls in its frame. A
+// table without it keeps the width of its frame, and the cards of `stacked` ignore it.
+export const MinWidth: Story = {
+  render: () => ({
+    components: { PrButton, PrTable },
+    setup: () => ({
+      tables: [
+        { id: 'default', props: {} },
+        { id: 'min-width', props: { minWidth: '36rem' } },
+        { id: 'stacked', props: { minWidth: '36rem', stacked: true } },
+      ],
+    }),
+    template: `
+      <component is="style">.fixed-columns table { table-layout: fixed; }</component>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; width: 358px; max-width: 100%;">
+        <div v-for="table in tables" :key="table.id" :data-testid="table.id">
+          <PrTable v-bind="table.props" class="fixed-columns" caption="Équipe" caption-hidden variant="borderless">
+            <thead><tr><th style="width: 34%">Bénévole</th><th style="width: 26%">Postes</th><th style="width: 22%">Dernière connexion</th><th style="width: 18%"><span class="pr:sr-only">Fiche</span></th></tr></thead>
+            <tbody><tr><td>Camille MARTIN</td><td>Formatrice</td><td>12/09/2026 à 14:05</td><td><PrButton size="sm" variant="ghost">Voir dans PIO</PrButton></td></tr></tbody>
+          </PrTable>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const width = (id: string) => canvas.getByTestId(id).querySelector('table')!.getBoundingClientRect().width
+    await expect(width('default')).toBe(358)
+    await expect(width('min-width')).toBe(576)
+    await expect(width('stacked')).toBe(358)
+    await waitFor(() => expect(canvas.getByTestId('min-width').querySelector('.pr-table-wrap')).toHaveAttribute('data-scroll-more', 'right'))
+    await expect(canvas.getByTestId('min-width').getBoundingClientRect().width).toBe(358)
+  },
+}

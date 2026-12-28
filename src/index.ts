@@ -285,7 +285,7 @@ export { prMessagesFr } from './i18n/messages'
 export { prMessagesEn } from './i18n/en'
 export { usePrMessages } from './i18n/context'
 export type { PrMessages } from './i18n/messages'
-export type { PrMessagesOverride } from './i18n/context'
+export type { PrMessagesOverride } from './i18n/provide'
 
 export {
   applyPrThemePreference,
@@ -325,7 +325,7 @@ export { usePrUnsavedGuard } from './composables/usePrUnsavedGuard'
 export type { PrUnsavedGuardOptions, PrUnsavedGuardReturn } from './composables/usePrUnsavedGuard'
 
 export { mountPrismeIsolated } from './composables/mountPrismeIsolated'
-export { getPrLoadFailedScript, getPrSkeletonStyles, prSkeletonFor } from './skeleton'
+export { getPrLoadFailedScript, getPrSkeletonStyles, prSkeletonBlock, prSkeletonFor } from './skeleton'
 export type { PrLoadFailedScriptOptions } from './skeleton'
 export type {
   PrIsolatedMountOptions,

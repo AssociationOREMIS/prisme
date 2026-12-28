@@ -7,6 +7,7 @@ import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 import { acceptLabel } from './acceptLabel'
 import { isPreviewable } from './fileKind'
 import FileUploadEntry from './FileUploadEntry.vue'
@@ -63,6 +64,8 @@ export interface PrFileUploadProps {
    * « Descendre » buttons, as PrSortableList. The v-model, and the files a form posts, follow it.
    */
   sortable?: boolean
+  /** `lg`: a 16 px label and instructions, the drop zone of a public site's form. */
+  size?: PrFieldSize
 }
 
 /** What the `file` slot receives, to add the app's own fields under each file. */
@@ -94,6 +97,7 @@ const props = withDefaults(defineProps<PrFileUploadProps>(), {
   hideRejected: false,
   previews: false,
   sortable: false,
+  size: 'md',
 })
 
 const slots = defineSlots<{
@@ -443,7 +447,7 @@ const sortableClass = [
 
 <template>
   <div ref="rootRef" class="pr-file-upload pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :id="labelId" :for="fieldId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="fieldId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <!-- `aria-required` is not allowed on a button: the word is in the description of the drop zone. -->
     <span v-if="required" :id="requiredId" hidden>{{ messages.fileUpload.required }}</span>
     <!-- Outside the dropzone (a role="button" cannot hold another control) and out of the tab
@@ -495,7 +499,7 @@ const sortableClass = [
         aria-hidden="true"
       />
       <div>
-        <p :id="instructionsId" class="pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:text-[color:var(--pr-color-text)]">
+        <p :id="instructionsId" class="pr:m-0 pr:font-semibold pr:text-[color:var(--pr-color-text)]" :class="fieldLabelSizeClass[size]">
           {{ messages.fileUpload.drop }} <span class="pr:text-[color:var(--pr-color-primary)]">{{ messages.fileUpload.choose }}</span>
         </p>
         <p v-if="accept || maxSize" :id="constraintsId" class="pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text-muted)]">

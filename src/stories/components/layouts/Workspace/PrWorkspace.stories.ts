@@ -273,6 +273,9 @@ export const OpenedFromTheWork: Story = {
     await waitFor(() => expect(last).toContainElement(document.activeElement as HTMLElement))
     column.style.width = '900px'
     await waitFor(() => expect(canvas.getByRole('region', { name: 'Dossier documentaire' })).toHaveFocus())
+    // And stays there, once the sheet is gone for good.
+    await new Promise(resolve => setTimeout(resolve, 400))
+    await expect(canvas.getByRole('region', { name: 'Dossier documentaire' })).toHaveFocus()
   },
 }
 

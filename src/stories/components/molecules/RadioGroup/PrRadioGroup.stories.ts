@@ -180,3 +180,14 @@ export const RequiredLeftEmpty: Story = {
     window.scrollTo(0, 0)
   },
 }
+
+/** The dot is in the middle of the circle, in a page without Tailwind's reset too: the browser's own padding pushed it. */
+export const CenteredDot: Story = {
+  args: { options, defaultValue: 'normal' },
+  play: async ({ canvasElement }) => {
+    const item = canvasElement.querySelector('.pr-radio-group__item[data-state="checked"]')!.getBoundingClientRect()
+    const dot = canvasElement.querySelector('.pr-radio-group__indicator svg')!.getBoundingClientRect()
+    await expect(Math.abs((dot.left + dot.right) - (item.left + item.right)) / 2).toBeLessThan(0.5)
+    await expect(Math.abs((dot.top + dot.bottom) - (item.top + item.bottom)) / 2).toBeLessThan(0.5)
+  },
+}

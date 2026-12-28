@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { focusTarget, type PrFormError } from '../../../composables/usePrForm'
 import { usePrMessages } from '../../../i18n/context'
+import { rootOf } from '../../rootNode'
 import { PrAlert } from '../Alert'
 
 /** Laravel's `$errors->toArray()`: each field's name and its messages. */
@@ -72,17 +73,17 @@ function namesOf(field: string): Array<[name: string, index: number]> {
 }
 
 /** The field of that name: several files or choices share one field, so past the last one it is the first. */
-function fieldNamed([name, index]: [name: string, index: number]): HTMLElement | undefined {
+function fieldNamed(root: Document | ShadowRoot, [name, index]: [name: string, index: number]): HTMLElement | undefined {
   // PrCombobox and PrTagInput post hidden inputs, one per choice and none while empty: they mark their text field.
-  const marked = [...document.querySelectorAll<HTMLElement>('[data-pr-field]')].filter(element => element.dataset.prField === name)
-  const fields = marked.length ? marked : document.getElementsByName(name)
+  const marked = [...root.querySelectorAll<HTMLElement>('[data-pr-field]')].filter(element => element.dataset.prField === name)
+  const fields = marked.length ? marked : [...root.querySelectorAll<HTMLElement>('[name]')].filter(element => element.getAttribute('name') === name)
   return fields[index] ?? fields[0]
 }
 
 /** The focusable control of a field: by id, then by name; a hidden input or native twin leads to the control around it. */
-function controlOf(field: string): HTMLElement | null {
-  const found = document.getElementById(field)
-    ?? namesOf(field).map(fieldNamed).find(Boolean)
+function controlOf(root: Document | ShadowRoot, field: string): HTMLElement | null {
+  const found = root.getElementById(field)
+    ?? namesOf(field).map(name => fieldNamed(root, name)).find(Boolean)
   let node: HTMLElement | null = found ?? null
   for (let depth = 0; node && depth < 4; depth += 1) {
     const target = focusTarget(node)
@@ -93,7 +94,7 @@ function controlOf(field: string): HTMLElement | null {
 }
 
 function goTo(event: MouseEvent, field: string) {
-  const control = controlOf(field)
+  const control = controlOf(rootOf(event.currentTarget as Element), field)
   if (!control) return
   event.preventDefault()
   control.focus()

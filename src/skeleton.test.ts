@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getPrLoadFailedScript, getPrSkeletonStyles, PR_SKELETON_COLORS, prSkeletonFor } from './skeleton'
+import { getPrLoadFailedScript, getPrSkeletonStyles, PR_SKELETON_COLORS, prSkeletonBlock, prSkeletonFor } from './skeleton'
 
 const stylesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'styles')
 const read = (file: string) => fs.readFileSync(path.join(stylesDir, file), 'utf8')
@@ -15,9 +15,10 @@ function declarations(css: string): Record<string, string> {
 
 const palette = declarations(read('tokens.css'))
 const themesCss = read('themes.css')
+const darkStart = themesCss.indexOf('[data-pr-theme="dark"],')
 const themes = {
-  light: declarations(themesCss.slice(0, themesCss.indexOf('[data-pr-theme="dark"],'))),
-  dark: declarations(themesCss.slice(themesCss.indexOf('[data-pr-theme="dark"],'), themesCss.indexOf('@media'))),
+  light: declarations(themesCss.slice(0, darkStart)),
+  dark: declarations(themesCss.slice(darkStart, themesCss.indexOf('@media', darkStart))),
 }
 
 function tokenValue(theme: Record<string, string>, token: string): string {
@@ -64,6 +65,24 @@ describe('prSkeletonFor', () => {
 
     expect(wrapper.findAll('.pr-sk').map(bone => bone.classes())).toEqual([['pr-sk', 'pr-sk--label'], ['pr-sk', 'pr-sk--field']])
     expect(wrapper.find('[aria-hidden="true"]').exists()).toBe(true)
+  })
+
+  it.each(['PrNumberInput', 'PrFileUpload', 'PrRadioGroup', 'PrCheckboxGroup', 'PrCard'])('has a shape for %s, drawn with the classes of the styles', (name) => {
+    const wrapper = mount(prSkeletonFor(name)!)
+    const styles = getPrSkeletonStyles()
+
+    expect(wrapper.findAll('.pr-sk').length).toBeGreaterThan(1)
+    for (const element of [wrapper, ...wrapper.findAll('*')]) {
+      for (const name of element.classes()) expect(styles).toContain(`.${name} {`)
+    }
+  })
+
+  it('draws a block of the height given, for a component of the app', () => {
+    const block = mount(prSkeletonBlock('12rem'))
+
+    expect(block.classes()).toEqual(['pr-sk', 'pr-sk--block'])
+    expect(block.attributes('style')).toBe('height: 12rem;')
+    expect(block.attributes('aria-hidden')).toBe('true')
   })
 
   it('leaves components without a usual shape empty', () => {

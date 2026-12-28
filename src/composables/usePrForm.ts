@@ -1,4 +1,4 @@
-import { computed, hasInjectionContext, nextTick, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, hasInjectionContext, nextTick, ref, toRaw, watch, type ComputedRef, type Ref } from 'vue'
 import { usePrMessages } from '../i18n/context'
 import { prMessagesFr } from '../i18n/messages'
 
@@ -46,6 +46,7 @@ export interface PrFormReturn<S extends PrFormSchema> {
   validate: () => boolean
   validateField: (field: keyof S) => boolean
   reset: () => void
+  /** Validates, then runs `fn`. Resolves to false when refused, or when a submit is already running (`fn` is not called again). */
   handleSubmit: (fn: () => Promise<void> | void) => Promise<boolean>
   isValid: ComputedRef<boolean>
   isDirty: ComputedRef<boolean>
@@ -71,7 +72,14 @@ export function focusTarget(invalid: HTMLElement): HTMLElement | null {
 
 /** Deep-clones a field value so mutating a form field never mutates the schema's initial value (or a previous snapshot of it). */
 function cloneFieldValue<T>(value: T): T {
-  return value === null || typeof value !== 'object' ? value : structuredClone(value)
+  // A value taken from a parent's `ref` is a reactive proxy, at any depth: `structuredClone` refuses them.
+  const raw = toRaw(value)
+  if (raw === null || typeof raw !== 'object') return raw
+  if (Array.isArray(raw)) return raw.map(cloneFieldValue) as T
+  if (Object.getPrototypeOf(raw) === Object.prototype) {
+    return Object.fromEntries(Object.entries(raw).map(([key, item]) => [key, cloneFieldValue(item)])) as T
+  }
+  return structuredClone(raw)
 }
 
 function isFieldValueEqual(a: unknown, b: unknown): boolean {
@@ -124,6 +132,15 @@ export function usePrForm<S extends PrFormSchema>(schema: S, options: PrFormOpti
     return true
   }
 
+  // An error leaves as soon as its field is right, without waiting for the next submit. A field without
+  // error is never checked while it is being filled. `sync`: a value changed just before the errors of
+  // a 422 are set must not clear them afterwards.
+  for (const key in schema) {
+    watch(fields[key], () => {
+      if (errors[key].value !== null) validateField(key)
+    }, { deep: true, flush: 'sync' })
+  }
+
   function validate(): boolean {
     let valid = true
     for (const key in schema) {
@@ -149,6 +166,8 @@ export function usePrForm<S extends PrFormSchema>(schema: S, options: PrFormOpti
   }
 
   async function handleSubmit(fn: () => Promise<void> | void): Promise<boolean> {
+    // A double click, or Enter pressed twice: the record would be created twice.
+    if (isSubmitting.value) return false
     generalErrors.value = []
     if (!validate()) {
       if (options.focusOnError !== false) await focusFirstError()
@@ -164,14 +183,17 @@ export function usePrForm<S extends PrFormSchema>(schema: S, options: PrFormOpti
         ?.response
       if (response?.status === 422 && response.data?.errors) {
         generalErrors.value = fromLaravelErrors({ errors } as Pick<PrFormReturn<S>, 'errors'>, response.data.errors)
-        if (options.focusOnError !== false) await focusFirstError()
-        return false
       }
-      throw err
+      else {
+        throw err
+      }
     }
     finally {
       isSubmitting.value = false
     }
+    // Once `isSubmitting` is false: fields disabled during the submit cannot take the focus before.
+    if (options.focusOnError !== false) await focusFirstError()
+    return false
   }
 
   const isValid = computed(() =>
@@ -236,15 +258,18 @@ export const pattern =
     return regex.test(value) || message
   }
 
+// An optional number left empty: `required()` is the rule that refuses it, as for the texts above.
+const isEmptyNumber = (value: unknown) => value === null || value === undefined || value === ''
+
 export const min =
   (minVal: number, message = validationMessages().min(minVal)): PrValidationRule<number> =>
   (value) =>
-    value >= minVal || message
+    isEmptyNumber(value) || value >= minVal || message
 
 export const max =
   (maxVal: number, message = validationMessages().max(maxVal)): PrValidationRule<number> =>
   (value) =>
-    value <= maxVal || message
+    isEmptyNumber(value) || value <= maxVal || message
 
 // Laravel 422 error integration
 export type LaravelValidationErrors = Record<string, string[]>

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseAst } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -27,6 +28,14 @@ describe('guides', () => {
 
     expect(lines.length).toBeGreaterThan(0)
     expect(lines.filter(line => !line.includes('vite.config.js'))).toEqual([])
+  })
+
+  // TypeScript syntax there stops Vite from reading a vite.config.js.
+  it('gives Vite config examples that are valid JavaScript', () => {
+    const examples = [...readme.matchAll(/^```\w+\n(\/\/ vite\.config\.[\s\S]*?)^```/gm)].map(([, code]) => code)
+
+    expect(examples.length).toBeGreaterThan(0)
+    examples.forEach(code => expect(() => parseAst(code)).not.toThrow())
   })
 
   it.each(['README.md', '.storybook/docs/Introduction.mdx'])('loads the fonts with the styles in %s', (file) => {

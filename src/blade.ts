@@ -2,8 +2,9 @@ import { defineAsyncComponent, type App, type Component } from 'vue'
 import { componentLoaders } from './components/loaders.generated'
 import { PrCrawlable } from './components/atoms/Crawlable'
 import { LOAD_RETRY_DELAYS, loadErrorFor } from './bladeLoadError'
-import { enableSwapNavigation, MARKER } from './bladeNavigation'
-import { providePrMessages, resolvePrMessages, type PrMessagesOverride } from './i18n/context'
+import { enableSwapNavigation, FILE_ENDINGS, MARKER } from './bladeNavigation'
+import { resolvePrMessages } from './i18n/context'
+import { providePrMessages, type PrMessagesOverride } from './i18n/provide'
 
 export interface RegisterPrismeOptions {
   /**
@@ -24,14 +25,16 @@ export interface RegisterPrismeOptions {
    * Loads the page behind a link while the pointer rests on it (Speculation Rules, Chromium only):
    * `'prerender'` (default) also runs its scripts, so Vue is already mounted on click; `'prefetch'`
    * only downloads the HTML; `false` turns it off. Links with `data-no-prefetch`, `download` or a
-   * `target`, to another site or to a logout URL are left alone.
+   * `target`, to another site, to a logout URL or to a file (`/export`, `.pdf`...) are left alone.
+   * Skipped with Save-Data.
    */
   prefetch?: 'prerender' | 'prefetch' | false
   /**
    * Downloads every lazy component once the page is idle (default `'idle'`), so the next pages find
-   * them in the browser cache and show no skeleton. `false` turns it off. Skipped with Save-Data.
+   * them in the browser cache and show no skeleton. A list of names (`['PrSelect', 'PrDialog']`)
+   * downloads only those, `false` turns it off. Skipped with Save-Data.
    */
-  preload?: 'idle' | false
+  preload?: 'idle' | string[] | false
   /**
    * Keeps the navbar and sidebar still and fades the content between two pages (cross-document View
    * Transitions), once Vue has mounted: a page still hidden by `v-cloak` shows up as usual. Default true.
@@ -81,7 +84,7 @@ type PrerenderingDocument = Document & { prerendering?: boolean }
  */
 export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): void {
   const eager = options.eager ?? {}
-  const lazyLoaders: Array<() => Promise<unknown>> = []
+  const lazyLoaders = new Map<string, () => Promise<unknown>>()
 
   providePrMessages(app, options.messages)
   if (options.delimiters) app.config.compilerOptions.delimiters = options.delimiters
@@ -95,7 +98,7 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
 
   for (const [name, loader] of Object.entries(componentLoaders)) {
     if (name in components) continue
-    lazyLoaders.push(loader)
+    lazyLoaders.set(name, loader)
     app.component(name, defineAsyncComponent({
       loader,
       loadingComponent: options.loading?.(name),
@@ -115,7 +118,8 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
 
   if (typeof document === 'undefined') return
 
-  const prefetch = options.prefetch ?? 'prerender'
+  const prefetch = !prefersSavingData() && (options.prefetch ?? 'prerender')
+  const preload = options.preload ?? 'idle'
   const mount = app.mount
 
   app.mount = (...args: Parameters<App['mount']>) => {
@@ -129,14 +133,17 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
     // A swap fetches pages itself: prerendered documents would never be used.
     if (prefetch && !swap) addSpeculationRules(prefetch)
     if (options.transitions ?? true) addViewTransitions({ betweenDocuments: !swap })
-    if ((options.preload ?? 'idle') && !prefersSavingData()) whenShown(() => preloadWhenIdle(lazyLoaders))
+    if (preload && !prefersSavingData()) {
+      const loaders = preload === 'idle' ? [...lazyLoaders.values()] : preload.flatMap(name => lazyLoaders.get(name) ?? [])
+      whenShown(() => preloadWhenIdle(loaders))
+    }
 
     return instance
   }
 }
 
 /**
- * Same-origin links worth loading ahead: not opened elsewhere, not downloads, not logouts
+ * Same-origin links worth loading ahead: not opened elsewhere, not files, not logouts
  * (a GET logout would end the session on hover), not opted out with `data-no-prefetch`.
  */
 function speculationRules(action: 'prerender' | 'prefetch'): object {
@@ -145,7 +152,7 @@ function speculationRules(action: 'prerender' | 'prefetch'): object {
       where: {
         and: [
           { href_matches: '/*' },
-          { not: { href_matches: '/*logout*' } },
+          { not: { href_matches: ['/*logout*', ...FILE_ENDINGS.flatMap(ending => ending.startsWith('/') ? [ending, `/*${ending}`] : `/*${ending}`)] } },
           { not: { selector_matches: '[data-no-prefetch], [download], [target]:not([target="_self"])' } },
         ],
       },
@@ -268,4 +275,4 @@ export { componentLoaders }
 export type { PrBeforeNavigateDetail, PrNavigatedDetail, PrSubmitFailedDetail } from './utils/navigationEvents'
 
 /** Placeholders for `registerPrisme(app, { loading: prSkeletonFor })`, styled by `getPrSkeletonStyles()`. */
-export { prSkeletonFor } from './skeleton'
+export { prSkeletonBlock, prSkeletonFor } from './skeleton'

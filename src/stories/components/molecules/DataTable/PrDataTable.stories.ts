@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { reactive } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   ArrowDown,
   ArrowRight,
@@ -13,6 +13,8 @@ import {
 } from '@lucide/vue'
 import { PrBadge } from '../../../../components/atoms/Badge'
 import { PrDataTable } from '../../../../components/molecules/DataTable'
+import { mountPrismeIsolated } from '../../../../composables/mountPrismeIsolated'
+import prismeStyles from '../../../../styles/prisme.css?inline'
 import '../../../stories.css'
 
 // Requests followed by volunteers: fictional people and situations.
@@ -175,31 +177,21 @@ export const ServerSide: Story = {
         state.isLoading = false
       }
 
-      fetchPage()
+      // One watch rather than a request in each event: a filter may also change the page.
+      watch(() => [state.page, state.pageSize, state.sort, state.filter], fetchPage, { immediate: true })
 
-      return {
-        args,
-        state,
-        onPage: (page: number) => { state.page = page; fetchPage() },
-        onPageSize: (pageSize: number) => { state.pageSize = pageSize; fetchPage() },
-        onSort: (sort: typeof state.sort) => { state.sort = sort; fetchPage() },
-        onFilter: (filter: string) => { state.filter = filter; fetchPage() },
-      }
+      return { args, state }
     },
     template: `
       <PrDataTable
         v-bind="args"
         :rows="state.rows"
         :total-rows="state.totalRows"
-        :page="state.page"
-        :page-size="state.pageSize"
-        :sort="state.sort"
-        :filter="state.filter"
+        v-model:page="state.page"
+        v-model:page-size="state.pageSize"
+        v-model:sort="state.sort"
+        v-model:filter="state.filter"
         :loading="state.isLoading"
-        @update:page="onPage"
-        @update:page-size="onPageSize"
-        @update:sort="onSort"
-        @update:filter="onFilter"
       />
     `,
   }),
@@ -241,5 +233,174 @@ export const KeyboardPagination: Story = {
     await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'true'))
     await expect(next).toHaveFocus()
     await waitFor(() => expect(canvasElement.querySelector('[role="status"]')).toHaveTextContent('Page 2 sur 2'))
+  },
+}
+
+const manyRows = Array.from({ length: 60 }, (_, index) => ({ id: index + 1, title: `Demande ${index + 1}`, status: 'En cours' }))
+const manyColumns = [{ key: 'title', label: 'Objet' }, { key: 'status', label: 'Statut' }]
+
+/** Where the first row starts, from the top of the window. */
+const firstRowTop = (table: Element) => table.querySelector('tbody tr')!.getBoundingClientRect().top
+
+// « Page suivante » at the bottom of a long page: the new page shows from its first row, in the page
+// as in a panel that scrolls. Nothing moves with `keep-scroll-position`, nor when the top already shows.
+export const PageChangeShowsTop: Story = {
+  render: () => ({
+    components: { PrDataTable },
+    setup: () => ({ manyColumns, manyRows }),
+    template: `
+      <div style="display: flex; flex-direction: column; gap: 2rem;">
+        <div data-testid="panel" style="height: 20rem; overflow-y: auto;">
+          <PrDataTable caption="Dans un panneau" :columns="manyColumns" :rows="manyRows" :page-size="25" />
+        </div>
+        <PrDataTable data-testid="page" caption="Dans la page" :columns="manyColumns" :rows="manyRows" :page-size="25" />
+        <PrDataTable data-testid="kept" caption="Sans remonter" :columns="manyColumns" :rows="manyRows" :page-size="25" keep-scroll-position />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const next = (id: string) => within(canvas.getByTestId(id)).getByRole('button', { name: 'Page suivante' })
+    // `click()` leaves the focus where it is, like a finger: no visible focus to keep in sight.
+    const turnPage = async (id: string) => {
+      next(id).click()
+      await waitFor(() => expect(canvas.getByTestId(id)).toHaveTextContent('Page 2 sur 3'))
+    }
+
+    await step('In the page', async () => {
+      next('page').scrollIntoView({ block: 'end' })
+      await expect(firstRowTop(canvas.getByTestId('page'))).toBeLessThan(0)
+      await turnPage('page')
+      await waitFor(() => expect(firstRowTop(canvas.getByTestId('page'))).toBeGreaterThanOrEqual(0))
+      await expect(firstRowTop(canvas.getByTestId('page'))).toBeLessThan(200)
+    })
+
+    await step('Off with keep-scroll-position', async () => {
+      next('kept').scrollIntoView({ block: 'end' })
+      const before = window.scrollY
+      await turnPage('kept')
+      await expect(window.scrollY).toBe(before)
+    })
+
+    await step('In a panel, without moving the page around it', async () => {
+      window.scrollTo(0, 0)
+      const panel = canvas.getByTestId('panel')
+      panel.scrollTop = panel.scrollHeight
+      await turnPage('panel')
+      await waitFor(() => expect(firstRowTop(panel)).toBeGreaterThanOrEqual(panel.getBoundingClientRect().top))
+      await expect(firstRowTop(panel)).toBeLessThan(panel.getBoundingClientRect().top + 200)
+      await expect(window.scrollY).toBe(0)
+
+      const before = panel.scrollTop
+      within(panel).getByRole('button', { name: 'Page précédente' }).click()
+      await waitFor(() => expect(panel).toHaveTextContent('Page 1 sur 3'))
+      await expect(panel.scrollTop).toBe(before)
+    })
+  },
+}
+
+// Turned with the keyboard, the page of the table does not take the focused button out of sight.
+export const KeyboardPageChangeKeepsFocusInSight: Story = {
+  render: () => ({
+    components: { PrDataTable },
+    setup: () => ({ manyColumns, manyRows }),
+    template: '<PrDataTable caption="Demandes" :columns="manyColumns" :rows="manyRows" :page-size="25" />',
+  }),
+  play: async ({ canvasElement }) => {
+    const next = within(canvasElement).getByRole('button', { name: 'Page suivante' })
+    next.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(canvasElement).toHaveTextContent('Page 2 sur 3'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const { top, bottom } = next.getBoundingClientRect()
+    await expect(top).toBeGreaterThanOrEqual(0)
+    await expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+  },
+}
+
+// Same in a shadow root, where `document.activeElement` is only the host of the table.
+export const KeyboardPageChangeInShadowRoot: Story = {
+  render: () => ({
+    setup() {
+      const host = ref<HTMLElement>()
+      let unmount: (() => void) | undefined
+      onMounted(() => {
+        unmount = mountPrismeIsolated(PrDataTable, host.value!, {
+          styles: prismeStyles,
+          theme: 'light',
+          props: { caption: 'Demandes', columns: manyColumns, rows: manyRows, pageSize: 25 },
+        }).unmount
+      })
+      onBeforeUnmount(() => unmount?.())
+      return { host }
+    },
+    template: '<div ref="host" data-testid="host" style="background: #fff;"></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const root = within(canvasElement).getByTestId('host').shadowRoot!
+    const table = root.querySelector<HTMLElement>('.pr-data-table')!
+    const next = within(table).getByRole('button', { name: 'Page suivante' })
+    next.focus()
+    await expect(next.matches(':focus-visible')).toBe(true)
+    await expect(firstRowTop(table)).toBeLessThan(0)
+    const before = window.scrollY
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(table).toHaveTextContent('Page 2 sur 3'))
+    await new Promise(resolve => setTimeout(resolve, 50))
+    await expect(root.activeElement).toBe(next)
+    await expect(window.scrollY).toBe(before)
+  },
+}
+
+// « Masquer » removes the column together with the button that had the focus: it goes to the button
+// that shows the column again, or to the nearest header, and the change is announced.
+export const HideColumnKeepsFocus: Story = {
+  render: () => ({
+    components: { PrDataTable },
+    setup: () => ({ manyColumns, manyRows }),
+    template: `
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem;">
+        <PrDataTable data-testid="view" caption="Avec le bouton Colonnes" :columns="manyColumns" :rows="manyRows" :page-size="2" />
+        <PrDataTable data-testid="no-view" caption="Sans le bouton Colonnes" :columns="manyColumns" :rows="manyRows" :page-size="2" selectable hide-view-options />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(canvasElement.ownerDocument.body)
+    async function hideStatus(id: string) {
+      const table = within(canvas.getByTestId(id))
+      table.getByRole('button', { name: 'Statut' }).focus()
+      await userEvent.keyboard('{Enter}')
+      const item = await body.findByRole('menuitem', { name: 'Masquer' })
+      item.focus()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() => expect(table.queryByRole('columnheader', { name: 'Statut' })).toBeNull())
+      // The menu gives the focus back a little later.
+      await new Promise(resolve => setTimeout(resolve, 200))
+      return table
+    }
+
+    const table = await hideStatus('view')
+    await expect(table.getByRole('button', { name: 'Colonnes' })).toHaveFocus()
+    await expect(table.getByRole('status')).toHaveTextContent('Colonne Statut masquée')
+
+    await expect((await hideStatus('no-view')).getByRole('button', { name: 'Objet' })).toHaveFocus()
+  },
+}
+
+// On a 390 px phone (358 px between the margins), the search field and « Colonnes » share one line.
+export const ToolbarOnPhone: Story = {
+  render: () => ({
+    components: { PrDataTable },
+    setup: () => ({ manyColumns, manyRows }),
+    template: '<div style="width: 358px; max-width: 100%;"><PrDataTable caption="Demandes" :columns="manyColumns" :rows="manyRows" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready
+    const field = canvasElement.querySelector('.pr-data-table__toolbar input')!.getBoundingClientRect()
+    const button = within(canvasElement).getByRole('button', { name: 'Colonnes' }).getBoundingClientRect()
+    await expect(button.top).toBeLessThan(field.bottom)
+    await expect(button.left).toBeGreaterThan(field.right)
   },
 }

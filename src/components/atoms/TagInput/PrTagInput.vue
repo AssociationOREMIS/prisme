@@ -6,6 +6,7 @@ import { usePrMessages } from '../../../i18n/context'
 import { useFieldValue } from '../../fieldValue'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldControlHeightClass, fieldControlTextClass, fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrTagInputProps {
   modelValue?: string[]
@@ -19,6 +20,8 @@ export interface PrTagInputProps {
   maxTags?: number
   id?: string
   name?: string
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrTagInputProps>(), {
@@ -33,6 +36,7 @@ const props = withDefaults(defineProps<PrTagInputProps>(), {
   maxTags: undefined,
   id: undefined,
   name: undefined,
+  size: 'md',
 })
 
 warnWithoutName('PrTagInput', props.label)
@@ -165,7 +169,8 @@ defineOptions({ inheritAttrs: false })
   <div ref="rootRef" class="pr-tag-input pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <label
       v-if="label"
-      class="pr-tag-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      class="pr-tag-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      :class="fieldLabelSizeClass[size]"
       :for="inputId"
     >
       <span>{{ label }}</span>
@@ -173,25 +178,26 @@ defineOptions({ inheritAttrs: false })
     </label>
     <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- a mouse shortcut to the inner input, which keyboard users reach directly -->
     <div
-      class="pr-tag-input__field pr:flex pr:min-h-[2.375rem] pr:w-full pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-2)] pr:py-[var(--pr-space-1)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
-      :class="{
+      class="pr-tag-input__field pr:flex pr:w-full pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:py-[var(--pr-space-1)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
+      :class="[fieldControlHeightClass[size], size === 'lg' ? 'pr:px-[var(--pr-space-3)]' : 'pr:px-[var(--pr-space-2)]', {
         'pr:border-[var(--pr-color-danger)]': Boolean(errorText),
         'pr:cursor-text': !disabled,
         'pr:cursor-not-allowed pr:opacity-60': disabled,
-      }"
+      }]"
       :aria-disabled="disabled || undefined"
       @click="focusInput"
     >
       <span
         v-for="(tag, index) in tags"
         :key="index"
-        class="pr-tag-input__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]"
+        class="pr-tag-input__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]"
+        :class="size === 'lg' ? 'pr:text-[length:var(--pr-font-size-sm)]' : 'pr:text-[length:var(--pr-font-size-xs)]'"
       >
         {{ tag }}
         <button
           v-if="!disabled"
           type="button"
-          class="pr-tag-input__remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+          class="pr-tag-input__remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
           :aria-label="messages.tagInput.remove(tag)"
           @click.stop="removeTagAndFocus(index)"
         >
@@ -205,7 +211,8 @@ defineOptions({ inheritAttrs: false })
         enterkeyhint="enter"
         v-bind="$attrs"
         :data-pr-field="name"
-        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)] pr:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        :class="size === 'lg' ? fieldControlTextClass.lg : 'pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)]'"
         type="text"
         :placeholder="tags.length === 0 ? (placeholder ?? messages.tagInput.placeholder) : undefined"
         :disabled="disabled"

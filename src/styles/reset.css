@@ -19,6 +19,19 @@ html,
 
 :host {
   color: var(--pr-color-text);
+  /* Text properties inherit through a shadow root: without these, a page with `text-transform` or
+     `text-align` on its body changed every label inside. `medium` is the reader's own text size,
+     whatever the page sets on <html>. `visibility` and `cursor` stay inherited, so the page can
+     still hide the component. */
+  font-size: medium;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+  text-transform: none;
+  white-space: normal;
 }
 
 body {

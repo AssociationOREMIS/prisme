@@ -4,9 +4,11 @@ import {
   ComboboxAnchor,
   ComboboxContent,
   ComboboxEmpty,
+  ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
   ComboboxItemIndicator,
+  ComboboxLabel,
   ComboboxPortal,
   ComboboxRoot,
   ComboboxTrigger,
@@ -21,12 +23,16 @@ import { useFieldValue } from '../../fieldValue'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { useControlAttrs } from '../../controlAttrs'
 import { warnWithoutName } from '../../accessibleName'
-import { fieldRowClass } from '../../fieldSize'
+import { fieldControlHeightClass, fieldControlPaddingClass, fieldControlTextClass, fieldRowClass, type PrFieldSize } from '../../fieldSize'
+import { groupOptions, optionSection } from '../../optionGroups'
+import { rootOf } from '../../rootNode'
 
 export interface PrComboboxOption {
   label: string
   value: string
   disabled?: boolean
+  /** Name of the group the option is listed under; without it, the option is outside any group. */
+  group?: string
 }
 
 export interface PrComboboxProps {
@@ -60,6 +66,8 @@ export interface PrComboboxProps {
   minChars?: number
   /** Milliseconds without typing before searching. */
   debounce?: number
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrComboboxProps>(), {
@@ -81,6 +89,7 @@ const props = withDefaults(defineProps<PrComboboxProps>(), {
   searchParam: 'q',
   minChars: 2,
   debounce: 250,
+  size: 'md',
 })
 
 warnWithoutName('PrCombobox', props.label)
@@ -144,6 +153,9 @@ const visibleOptions = computed(() => {
   if (longListTerm.value) return first
   return [...matches.value.slice(MAX_SHOWN).filter(option => choicesOnOpening.value.includes(option.value)), ...first]
 })
+
+const sections = computed(() => groupOptions(visibleOptions.value))
+const ComboboxSection = optionSection(ComboboxGroup, ComboboxLabel, 'pr-combobox')
 
 function remember(options: PrComboboxOption[]) {
   for (const option of options) knownLabels.set(option.value, option.label)
@@ -330,10 +342,12 @@ const hasValue = computed(() => {
 // Tags of a multiple combobox: the box then wraps them on several lines.
 const hasTags = computed(() => props.multiple && Array.isArray(currentValue.value) && currentValue.value.length > 0)
 
+const fieldElement = () => rootOf(anchorRef.value?.$el as HTMLElement | undefined).getElementById(inputId.value)
+
 function clearValueAndFocus() {
   setValue(props.multiple ? [] : '')
   // The clear button disappears with the value: the focus goes back to the field.
-  void nextTick(() => document.getElementById(inputId.value)?.focus())
+  void nextTick(() => fieldElement()?.focus())
 }
 
 function removeValue(value: string) {
@@ -346,7 +360,7 @@ function removeValue(value: string) {
   void nextTick(() => {
     const anchor = anchorRef.value?.$el as HTMLElement | undefined
     const buttons = anchor ? Array.from(anchor.querySelectorAll<HTMLElement>('.pr-combobox__tag-remove')) : []
-    const target = buttons[index] ?? buttons[index - 1] ?? document.getElementById(inputId.value)
+    const target = buttons[index] ?? buttons[index - 1] ?? fieldElement()
     target?.focus()
   })
 }
@@ -358,7 +372,7 @@ function labelFor(value: string) {
 
 <template>
   <div v-bind="rootAttrs()" class="pr-combobox pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :id="labelId" :for="inputId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="inputId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <div :class="fieldRowClass(Boolean($slots.append))">
       <ComboboxRoot
         ref="rootRef"
@@ -373,8 +387,10 @@ function labelFor(value: string) {
       >
         <ComboboxAnchor
           ref="anchorRef"
-          class="pr-combobox__anchor pr:inline-flex pr:min-h-[2.375rem] pr:w-full pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:px-[var(--pr-space-3)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
+          class="pr-combobox__anchor pr:inline-flex pr:w-full pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
           :class="[
+            fieldControlHeightClass[size],
+            fieldControlPaddingClass[size],
             // Disabled as a text field is: grey, and still readable.
             disabled ? 'pr:cursor-not-allowed pr:bg-[var(--pr-color-surface-subtle)]' : 'pr:bg-[var(--pr-color-surface)]',
             { 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) },
@@ -386,14 +402,14 @@ function labelFor(value: string) {
             <span
               v-for="value in multiple && Array.isArray(currentValue) ? currentValue : []"
               :key="value"
-              class="pr-combobox__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:wrap-anywhere"
-              :class="disabled ? 'pr:bg-[var(--pr-color-surface)]' : 'pr:bg-[var(--pr-color-surface-subtle)]'"
+              class="pr-combobox__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:wrap-anywhere"
+              :class="[disabled ? 'pr:bg-[var(--pr-color-surface)]' : 'pr:bg-[var(--pr-color-surface-subtle)]', size === 'lg' ? 'pr:text-[length:var(--pr-font-size-sm)]' : 'pr:text-[length:var(--pr-font-size-xs)]']"
             >
               {{ labelFor(value) }}
               <button
                 v-if="!disabled"
                 type="button"
-                class="pr-combobox__tag-remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+                class="pr-combobox__tag-remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
                 :aria-label="messages.combobox.remove(labelFor(value))"
                 @click.stop="removeValue(value)"
               >
@@ -404,8 +420,8 @@ function labelFor(value: string) {
               v-bind="controlAttrs()"
               :id="inputId"
               :data-pr-field="name"
-              class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:text-[length:var(--pr-font-size-field)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)]"
-              :class="[hasTags ? 'pr:py-[var(--pr-space-1)]' : 'pr:py-[var(--pr-space-2)]', hasTags && !disabled ? 'pr:w-20' : 'pr:w-0']"
+              class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)]"
+              :class="[fieldControlTextClass[size], hasTags ? 'pr:py-[var(--pr-space-1)]' : 'pr:py-[var(--pr-space-2)]', hasTags && !disabled ? 'pr:w-20' : 'pr:w-0']"
               :display-value="multiple ? undefined : displayValue"
               :placeholder="fieldPlaceholder"
               :required="required && !hasValue"
@@ -423,7 +439,7 @@ function labelFor(value: string) {
           <button
             v-if="hasValue && !disabled"
             type="button"
-            class="pr-combobox__clear pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+            class="pr-combobox__clear pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
             :aria-label="messages.combobox.clear"
             @click.stop="clearValueAndFocus"
           >
@@ -459,18 +475,20 @@ function labelFor(value: string) {
               <ComboboxEmpty v-if="!isRemote" class="pr-combobox__empty pr:py-[var(--pr-space-4)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">
                 {{ messages.common.noResults }}
               </ComboboxEmpty>
-              <ComboboxItem
-                v-for="option in visibleOptions"
-                :key="option.value"
-                class="pr-combobox__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-50"
-                :value="option.value"
-                :disabled="option.disabled"
-              >
-                {{ option.label }}
-                <ComboboxItemIndicator class="pr-combobox__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
-                  <Check :size="14" aria-hidden="true" />
-                </ComboboxItemIndicator>
-              </ComboboxItem>
+              <ComboboxSection v-for="section in sections" :key="section.key" :group="section.group">
+                <ComboboxItem
+                  v-for="option in section.options"
+                  :key="option.value"
+                  class="pr-combobox__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-50"
+                  :value="option.value"
+                  :disabled="option.disabled"
+                >
+                  {{ option.label }}
+                  <ComboboxItemIndicator class="pr-combobox__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
+                    <Check :size="14" aria-hidden="true" />
+                  </ComboboxItemIndicator>
+                </ComboboxItem>
+              </ComboboxSection>
               <!-- Announced on opening: a plain div here, as the status above. -->
               <div v-if="isCut" class="pr-combobox__more pr:p-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">
                 {{ messages.combobox.more(MAX_SHOWN) }}

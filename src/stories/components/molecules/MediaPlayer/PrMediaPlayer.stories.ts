@@ -141,6 +141,27 @@ export const Narrow: Story = {
   },
 }
 
+// `show-error`: a media that does not load says it, and can be tried again. Here at 320 px.
+export const NotLoading: Story = {
+  args: { src: 'data:video/webm;base64,AAAA', showError: true, allowMarkers: false },
+  render: args => ({
+    components: { PrMediaPlayer },
+    setup: () => ({ args }),
+    template: '<div data-testid="column" style="width: 320px; max-width: 100%;"><PrMediaPlayer v-bind="args" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Le média ne se charge pas')
+    const alert = canvas.getByRole('alert').getBoundingClientRect()
+    await expect(alert.right).toBeLessThanOrEqual(canvas.getByTestId('column').getBoundingClientRect().right)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Réessayer' }))
+    await expect(canvas.getByRole('button', { name: 'Lecture' })).toHaveFocus()
+    // Still unreadable: the message comes back.
+    await expect(await canvas.findByRole('alert')).toBeVisible()
+  },
+}
+
 /** The visible time of the player, « 0:05 / 0:12 ». */
 const timeOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.pr-media-player__time')?.textContent ?? ''
 

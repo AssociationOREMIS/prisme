@@ -150,17 +150,29 @@ export function getPrLoadFailedScript(options: PrLoadFailedScriptOptions = {}): 
 
 const bone = (shape: string, style?: string): VNode => h('span', { class: `pr-sk pr-sk--${shape}`, style, 'aria-hidden': 'true' })
 
-const labelled = (shape: string): Component => defineComponent(() => () => h('div', { class: 'pr-sk-stack' }, [bone('label'), bone(shape)]))
+const labelled = (shape: string, style?: string): Component => defineComponent(() => () => h('div', { class: 'pr-sk-stack' }, [bone('label'), bone(shape, style)]))
 
-const inline = (shape: string, width: string): Component => defineComponent(() => () => h('div', { class: 'pr-sk-row' }, [bone(shape, width), bone('text', 'width: 10rem')]))
+const line = (shape: string, size: string): VNode => h('div', { class: 'pr-sk-row' }, [bone(shape, size), bone('text', 'width: 10rem')])
+
+const inline = (shape: string, size: string): Component => defineComponent(() => () => line(shape, size))
+
+/** A group of radios or boxes: two options, the fewest it can have, so the real one never pulls the page up. */
+const options = (size: string): Component => defineComponent(() => () => h('div', { class: 'pr-sk-stack' }, [bone('label'), line('text', size), line('text', size)]))
 
 // Vue renders a placeholder without the component's props: each one draws the usual shape of
-// that component, not its content. A closed dialog only shows its trigger, a button.
+// that component, not its content. A closed dialog only shows its trigger, a button. A component whose
+// height is all in its props (a table, tabs) has none: a wrong height moves the page as much as no height.
+// Only classes and inline styles: the CSS an app wrote at its last install must still draw them.
 const shapes: Record<string, Component> = {
   PrSelect: labelled('field'),
   PrCombobox: labelled('field'),
   PrDatePicker: labelled('field'),
+  PrNumberInput: labelled('field'),
   PrTextarea: labelled('textarea'),
+  PrFileUpload: labelled('block', 'height: 8rem'),
+  PrRadioGroup: options('width: 1.125rem; height: 1.125rem; border-radius: 999px'),
+  PrCheckboxGroup: options('width: 1.125rem; height: 1.125rem'),
+  PrCard: defineComponent(() => () => h('div', { class: 'pr-sk-page__card' }, [bone('label'), bone('text')])),
   PrSwitch: inline('switch', ''),
   PrCheckbox: inline('text', 'width: 1rem; height: 1rem'),
   PrDialog: defineComponent(() => () => bone('button')),
@@ -174,4 +186,13 @@ const shapes: Record<string, Component> = {
  */
 export function prSkeletonFor(name: string): Component | undefined {
   return shapes[name]
+}
+
+/**
+ * A plain placeholder of the height you give, for a component of the app loaded on demand, or for one
+ * `prSkeletonFor` does not know: `loadingComponent: prSkeletonBlock('12rem')`. Give the height it has
+ * with little content: a page that grows a little disturbs less than one that shrinks.
+ */
+export function prSkeletonBlock(height = '4rem'): Component {
+  return defineComponent(() => () => bone('block', `height: ${height}`))
 }

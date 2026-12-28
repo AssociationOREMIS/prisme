@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrCheckbox } from '../../../../components/atoms/Checkbox'
 import { PrSwitch } from '../../../../components/atoms/Switch'
@@ -336,6 +336,95 @@ export const LongOptions: Story = {
     await expect(long.above).toBeGreaterThan(5)
     if (matchMedia('(pointer: fine)').matches) await expect(short.height).toBe(36)
     await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
+  },
+}
+
+/**
+ * Options with a `group`: under the group's name, which a screen reader says with them. Those without one
+ * (« Aucune ») stay outside any group. The form posts the value, as without groups.
+ */
+export const Groups: Story = {
+  render: () => ({
+    components: { PrSelect },
+    setup: () => ({
+      value: ref('ecoute'),
+      options: [
+        { label: 'Aucune', value: '' },
+        { label: 'Accueillir la parole', value: 'ecoute', group: 'Écoute' },
+        { label: 'Reconnaître le harcèlement', value: 'reperer', group: 'Repérage' },
+        { label: 'Écouter un témoin', value: 'temoin', group: 'Écoute' },
+        { label: 'Session complète', value: 'complete', group: 'Repérage', disabled: true },
+      ],
+    }),
+    template: `
+      <form data-testid="form" style="max-width: 20rem; min-height: 22rem;" @submit.prevent>
+        <PrSelect v-model="value" name="formation" label="Formation" :options="options" />
+        <PrSelect name="native" label="Sans option vide" default-value="reperer" :options="options.slice(1)" />
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const form = canvas.getByTestId<HTMLFormElement>('form')
+    const field = canvas.getByLabelText('Formation')
+    await expect(field).toHaveTextContent('Accueillir la parole')
+    await expect(Object.fromEntries(new FormData(form))).toEqual({ formation: 'ecoute', native: 'reperer' })
+
+    await userEvent.click(field)
+    const list = within(await within(document.body).findByRole('listbox'))
+    const names = (group: string) => within(list.getByRole('group', { name: group })).getAllByRole('option').map(option => option.textContent?.trim())
+    await expect(names('Écoute')).toEqual(['Accueillir la parole', 'Écouter un témoin'])
+    await expect(names('Repérage')).toEqual(['Reconnaître le harcèlement', 'Session complète'])
+    await expect(list.getByRole('option', { name: 'Aucune' }).closest('[role="group"]')).toBeNull()
+    // The names of the groups are not options.
+    await expect(list.getAllByRole('option')).toHaveLength(5)
+
+    // The arrows go from one group to the next.
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Accueillir la parole'))
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Reconnaître le harcèlement'))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(field).toHaveTextContent('Reconnaître le harcèlement'))
+    await expect(new FormData(form).get('formation')).toBe('reperer')
+
+    await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+    await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
+  },
+}
+
+const longGroups = Array.from({ length: 20 }, (_, index) => ({ label: `Option ${index}`, value: `o${index}`, group: `Groupe ${Math.floor(index / 5)}` }))
+
+/** The name of a group is not a choice, and comes back in sight with the first option of its group. */
+export const GroupNames: Story = {
+  render: () => ({
+    components: { PrSelect },
+    setup: () => ({ options: longGroups, value: ref('') }),
+    template: '<div style="max-width: 20rem; min-height: 24rem;"><PrSelect v-model="value" label="Formation" :options="options" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const field = within(canvasElement).getByLabelText('Formation')
+    await userEvent.click(field)
+    const list = await within(document.body).findByRole('listbox')
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Option 0'))
+    const name = within(list).getByText('Groupe 0')
+
+    // Without a handled mousedown, a tap on the name goes to the option next to it.
+    await expect(fireEvent.mouseDown(name)).toBe(false)
+    await userEvent.click(name)
+    await waitFor(() => expect(list).toBeVisible())
+    await expect(field).toHaveTextContent('Sélectionner')
+
+    await userEvent.keyboard('{ArrowDown>14/}')
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Option 14'))
+    const viewport = list.querySelector<HTMLElement>('.pr-select__viewport')!
+    await waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(100))
+    await userEvent.keyboard('{ArrowUp>14/}')
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Option 0'))
+    await waitFor(() => expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top))
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
     await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
   },
 }

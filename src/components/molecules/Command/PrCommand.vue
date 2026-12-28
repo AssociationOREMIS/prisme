@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { Search } from '@lucide/vue'
 import { usePrMessages } from '../../../i18n/context'
 
@@ -28,12 +28,17 @@ const emit = defineEmits<{
   select: [item: PrCommandItem]
 }>()
 
+/** Without case nor accents: « benevole » finds « Bénévoles ». */
+function searchable(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 const query = ref('')
 const filteredItems = computed(() => {
-  const value = query.value.trim().toLowerCase()
+  const value = searchable(query.value.trim())
   if (!value) return props.items
   return props.items.filter((item) =>
-    `${item.label} ${item.description ?? ''}`.toLowerCase().includes(value),
+    searchable(`${item.label} ${item.description ?? ''}`).includes(value),
   )
 })
 
@@ -81,6 +86,16 @@ function highlightStep(step: 1 | -1) {
 // or the `items` prop itself), so keyboard users always have a sane default.
 watch(filteredItems, highlightFirst, { immediate: true })
 
+// The focus stays in the field, so the browser does not scroll the list by itself. Only for the keyboard:
+// under the mouse, the list must not move. The options listen to mousemove, not mouseenter: an option
+// that scrolls under a still mouse must not take the highlight back.
+const list = ref<HTMLElement>()
+async function revealHighlighted() {
+  await nextTick()
+  list.value?.querySelector('.pr-command__item--highlighted')?.scrollIntoView({ block: 'nearest' })
+}
+watch(query, revealHighlighted)
+
 function selectHighlighted() {
   const item = filteredItems.value[highlightedIndex.value]
   if (item && !item.disabled) emit('select', item)
@@ -91,18 +106,22 @@ function onKeydown(event: KeyboardEvent) {
     case 'ArrowDown':
       event.preventDefault()
       highlightStep(1)
+      void revealHighlighted()
       break
     case 'ArrowUp':
       event.preventDefault()
       highlightStep(-1)
+      void revealHighlighted()
       break
     case 'Home':
       event.preventDefault()
       highlightFirst()
+      void revealHighlighted()
       break
     case 'End':
       event.preventDefault()
       highlightLast()
+      void revealHighlighted()
       break
     case 'Enter':
       event.preventDefault()
@@ -130,7 +149,7 @@ function onKeydown(event: KeyboardEvent) {
       >
     </label>
     <!-- A listbox must hold options: with no result, the container is a plain region announcing the empty text. -->
-    <div :id="listId" class="pr-command__list pr:grid pr:max-h-72 pr:overflow-y-auto pr:p-[var(--pr-space-2)]" :role="filteredItems.length > 0 ? 'listbox' : undefined">
+    <div :id="listId" ref="list" class="pr-command__list pr:grid pr:max-h-72 pr:overflow-y-auto pr:p-[var(--pr-space-2)]" :role="filteredItems.length > 0 ? 'listbox' : undefined">
       <button
         v-for="(item, index) in filteredItems"
         :id="itemId(item)"
@@ -141,7 +160,7 @@ function onKeydown(event: KeyboardEvent) {
         role="option"
         :aria-selected="index === highlightedIndex ? 'true' : undefined"
         :disabled="item.disabled"
-        @mouseenter="!item.disabled && (highlightedIndex = index)"
+        @mousemove="!item.disabled && (highlightedIndex = index)"
         @focus="!item.disabled && (highlightedIndex = index)"
         @click="emit('select', item)"
       >

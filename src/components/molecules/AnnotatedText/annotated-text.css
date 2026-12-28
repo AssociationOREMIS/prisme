@@ -24,23 +24,26 @@
   --pr-annotation-gray-line: var(--pr-neutral-600);
 }
 
-[data-pr-theme="dark"] .pr-annotated-text,
-:host([data-pr-theme="dark"]) .pr-annotated-text {
-  --pr-annotation-yellow-bg: var(--pr-yellow-900);
-  --pr-annotation-yellow-line: var(--pr-yellow-300);
-  --pr-annotation-green-bg: var(--pr-green-900);
-  --pr-annotation-green-line: var(--pr-green-300);
-  --pr-annotation-blue-bg: var(--pr-blue-800);
-  --pr-annotation-blue-line: var(--pr-blue-300);
-  --pr-annotation-purple-bg: var(--pr-purple-900);
-  --pr-annotation-purple-line: var(--pr-purple-300);
-  --pr-annotation-red-bg: var(--pr-red-900);
-  --pr-annotation-red-line: var(--pr-red-300);
-  --pr-annotation-gray-bg: var(--pr-neutral-700);
-  --pr-annotation-gray-line: var(--pr-neutral-300);
+/* The dark colors are for the screen: paper gets the light highlights, like the text (themes.css). */
+@media screen {
+  [data-pr-theme="dark"] .pr-annotated-text,
+  :host([data-pr-theme="dark"]) .pr-annotated-text {
+    --pr-annotation-yellow-bg: var(--pr-yellow-900);
+    --pr-annotation-yellow-line: var(--pr-yellow-300);
+    --pr-annotation-green-bg: var(--pr-green-900);
+    --pr-annotation-green-line: var(--pr-green-300);
+    --pr-annotation-blue-bg: var(--pr-blue-800);
+    --pr-annotation-blue-line: var(--pr-blue-300);
+    --pr-annotation-purple-bg: var(--pr-purple-900);
+    --pr-annotation-purple-line: var(--pr-purple-300);
+    --pr-annotation-red-bg: var(--pr-red-900);
+    --pr-annotation-red-line: var(--pr-red-300);
+    --pr-annotation-gray-bg: var(--pr-neutral-700);
+    --pr-annotation-gray-line: var(--pr-neutral-300);
+  }
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-pr-theme]) .pr-annotated-text,
   :host(:not([data-pr-theme])) .pr-annotated-text {
     --pr-annotation-yellow-bg: var(--pr-yellow-900);

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrColorPicker } from '../../../../components/molecules/ColorPicker'
+import { withMediaRules } from '../../../withMediaRules'
 import '../../../stories.css'
 
 const meta = {
@@ -92,5 +93,20 @@ export const Narrow: Story = {
       await expect(box.width).toBe(24)
       await expect(box.height).toBe(24)
     }
+  },
+}
+
+// Windows high contrast replaces backgrounds: 64 identical squares, and a sample without its color.
+export const ForcedColors: Story = {
+  ...Default,
+  play: async ({ canvasElement }) => {
+    const styleOf = (selector: string) => getComputedStyle(canvasElement.querySelector(selector)!)
+    const adjust = (selector: string) => styleOf(selector).getPropertyValue('forced-color-adjust')
+    await withMediaRules('(forced-colors: active)', async () => {
+      await expect(adjust('.pr-color-picker__swatch')).toBe('none')
+      await expect(adjust('.pr-color-picker__sample-box')).toBe('none')
+      await expect(styleOf('.pr-color-picker__swatch[aria-pressed="true"]').outlineStyle).toBe('solid')
+      await expect(styleOf('.pr-color-picker__swatch[aria-pressed="false"]').outlineStyle).toBe('none')
+    })
   },
 }

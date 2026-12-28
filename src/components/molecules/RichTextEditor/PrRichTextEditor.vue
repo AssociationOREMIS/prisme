@@ -42,7 +42,6 @@ import {
 } from '@lucide/vue'
 import { Extension, type AnyExtension, type Editor } from '@tiptap/core'
 import { CharacterCount } from '@tiptap/extension-character-count'
-import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { Emoji, emojis as defaultEmojis } from '@tiptap/extension-emoji'
 import { Highlight } from '@tiptap/extension-highlight'
@@ -60,9 +59,9 @@ import { StarterKit } from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { NodeSelection, type Transaction } from '@tiptap/pm/state'
-import type { SuggestionFloatingUiOptions, SuggestionProps } from '@tiptap/suggestion'
-import { common, createLowlight } from 'lowlight'
+import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state'
+import { findTable } from '@tiptap/pm/tables'
+import { exitSuggestion, type SuggestionFloatingUiOptions, type SuggestionProps } from '@tiptap/suggestion'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance, type Ref } from 'vue'
 import { AccessibleImage, imageWidthAttributes, PR_IMAGE_WIDTHS, type PrImageWidth } from '../../../tiptap/accessible-image'
 import { AccessibleTaskItem, taskText } from '../../../tiptap/accessible-task-item'
@@ -81,7 +80,8 @@ import { PrLabel } from '../../atoms/Label'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import type { PrRichTextEditorBlock } from '../../../i18n/messages'
-import { BlockKeys, htmlToSource, SlashCommand, type PrBlockMoveResult, type PrRichTextEditorSlashItem, type PrSlashMenuRenderer } from './blocks'
+import { BlockKeys, htmlToSource, SlashCommand, slashMenuPluginKey, type PrBlockMoveResult, type PrRichTextEditorSlashItem, type PrSlashMenuRenderer } from './blocks'
+import { CodeBlock } from './codeBlock'
 import { contentIssues, type PrContentIssues } from './checks'
 import { completeHref } from './links'
 import { dropUnreachableImages, imageFilesOf, isBlankSlice } from './paste'
@@ -159,8 +159,6 @@ const emit = defineEmits<{
 }>()
 
 defineOptions({ inheritAttrs: false })
-
-const lowlight = createLowlight(common)
 
 const TEXT_ALIGNMENTS = [
   { align: 'left' as const, label: messages.richTextEditor.alignLeft, icon: AlignLeft },
@@ -241,6 +239,9 @@ function contentAttributes(): Record<string, string> {
 
 const isUploadingImage = ref(false)
 const uploadError = ref<string | null>(null)
+// The form was sent during the upload: it was held, or it would have gone without the image.
+const isFormWaiting = ref(false)
+const formWaitingRef = ref<HTMLElement | null>(null)
 // A link or video the editor refused: its address, or the place of the cursor.
 const addressError = ref<string | null>(null)
 // Polite status of the image upload, for screen readers (the hourglass icon only shows it).
@@ -305,6 +306,7 @@ async function handleImageUpload(file: File): Promise<string | null> {
   }
   finally {
     isUploadingImage.value = false
+    isFormWaiting.value = false
   }
 }
 
@@ -373,6 +375,8 @@ const slash = reactive({
 })
 let slashCommand: ((item: PrRichTextEditorSlashItem) => void) | null = null
 let slashUnmount: (() => void) | null = null
+// Said once, not again at each letter that still matches nothing.
+let isSlashEmptySaid = false
 const slashMenuRef = ref<ComponentPublicInstance<{ root: HTMLElement | null, optionId: (index: number) => string }> | null>(null)
 
 const slashFloatingUi: SuggestionFloatingUiOptions = {
@@ -401,6 +405,17 @@ function takeSlashProps(suggestion: SuggestionProps<PrRichTextEditorSlashItem, P
   slash.items = suggestion.items
   if (!sameItems) slash.index = 0
   slashCommand = suggestion.command
+
+  // The items come after a first call without any, while they are looked for.
+  if (suggestion.loading) return
+  const isEmpty = suggestion.items.length === 0
+  if (isEmpty && !isSlashEmptySaid) announce(messages.richTextEditor.slashEmpty)
+  isSlashEmptySaid = isEmpty
+}
+
+/** The menu goes with the focus. Another window in front is not leaving: the text is still the active element. */
+function closeSlashMenuOnBlur(instance: Editor) {
+  if (slash.open && document.activeElement !== instance.view.dom) exitSuggestion(instance.view, slashMenuPluginKey)
 }
 
 function slashRenderer(): PrSlashMenuRenderer {
@@ -448,6 +463,7 @@ function slashRenderer(): PrSlashMenuRenderer {
       slash.open = false
       slash.items = []
       slashCommand = null
+      isSlashEmptySaid = false
       syncSlashAria()
       // After the plugin's own update: a choice has already replaced the "/".
       void nextTick(removeLoneSlash)
@@ -658,24 +674,36 @@ function syncHiddenInput(): string | null {
   return latest
 }
 
+function holdForm(event: Event) {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
 /**
- * An image still described in its panel goes with the text: the form was sent without it, and
- * without a word. Without its alternative text (a `novalidate` form), the form waits.
+ * What is still in a panel goes with the text: the form was sent without it, and without a word. An
+ * image without its alternative text (a `novalidate` form), or still uploading, holds the form.
  */
 function onFormSubmit(event: Event) {
-  if (imagePanel.value) {
-    // First: loading the code afterwards would replace the text, and the image with it.
-    if (currentView.value !== 'write') showView('write')
-    // The focus stays on the button that sent the form, unless it was in the panel, which closes.
-    if (!confirmImagePanel(Boolean(imagePanelRef.value?.contains(document.activeElement)), true)) {
-      event.preventDefault()
-      event.stopImmediatePropagation()
+  if (isUploadingImage.value) {
+    holdForm(event)
+    isFormWaiting.value = true
+    // At the bottom of the editor, maybe far above the button that sent the form.
+    void nextTick(() => formWaitingRef.value?.scrollIntoView?.({ block: 'nearest' }))
 
-      return
-    }
-    syncHiddenInput()
+    return
   }
-  else if (isBlocks) syncHiddenInput()
+
+  const hasOpenPanel = Boolean(imagePanel.value) || isTablePanelOpen.value
+  // First: loading the code afterwards would replace the text, and what the panels add to it.
+  if (hasOpenPanel && currentView.value !== 'write') showView('write')
+  // The focus stays on the button that sent the form, unless it was in the panel, which closes.
+  if (imagePanel.value && !confirmImagePanel(Boolean(imagePanelRef.value?.contains(document.activeElement)), true)) {
+    holdForm(event)
+
+    return
+  }
+  if (isTablePanelOpen.value) confirmTablePanel(Boolean(tablePanelRef.value?.contains(document.activeElement)))
+  if (hasOpenPanel || isBlocks) syncHiddenInput()
 }
 
 function onFormData(event: FormDataEvent) {
@@ -760,7 +788,7 @@ const editor = useEditor({
       nested: true,
       a11y: { checkboxLabel: node => messages.richTextEditor.taskCheckbox(taskText(node)) },
     }),
-    CodeBlockLowlight.configure({ lowlight }),
+    CodeBlock,
     CharacterCount,
     Details.configure({
       persist: true,
@@ -828,12 +856,16 @@ const editor = useEditor({
   },
   onCreate: ({ editor: instance }) => checkContent(instance),
   onTransaction: ({ editor: instance, transaction, appendedTransactions }) => {
-    for (const change of [transaction, ...appendedTransactions]) followPanelImage(change)
+    for (const change of [transaction, ...appendedTransactions]) {
+      followPanelImage(change)
+      followPanelTable(change)
+    }
     if (!transaction.docChanged) return
     checkContent(instance)
     // The person went on working: a link or a video refused earlier is no longer the subject.
     addressError.value = null
   },
+  onBlur: ({ editor: instance }) => closeSlashMenuOnBlur(instance),
   onUpdate: ({ editor: instance }) => {
     html.value = instance.getHTML()
     emit('update:modelValue', html.value)
@@ -842,6 +874,9 @@ const editor = useEditor({
 
 
 watch(() => props.modelValue, (value) => {
+  // The value this editor has just sent, coming back through the `v-model`: `getHTML()` below reads
+  // the whole text again, which is felt at each letter of a long one.
+  if (value === html.value) return
   html.value = value
   if (editor.value && value !== editor.value.getHTML()) {
     editor.value.commands.setContent(value, { emitUpdate: false })
@@ -1086,6 +1121,10 @@ const tablePanelRef = ref<HTMLElement | null>(null)
 const tableCaption = ref('')
 const tableColumnWidth = ref<PrColumnWidth | 'auto' | null>(null)
 let tablePanelReturnFocus: HTMLElement | null = null
+// The cell the panel is about: the cursor may be elsewhere when the panel is saved.
+let tablePanelPosition = 0
+// Only a width chosen in the panel is saved: the one shown may be out of date, or another column's.
+let isColumnWidthChosen = false
 
 /** Width of the column holding the cursor, as one of the panel's choices (`null`: another width). */
 function currentColumnWidth(): PrColumnWidth | 'auto' | null {
@@ -1104,9 +1143,21 @@ async function openTablePanel() {
   tablePanelReturnFocus = active instanceof HTMLElement && toolbarRef.value?.contains(active) ? active : null
   tableCaption.value = String(instance.getAttributes('table').caption ?? '')
   tableColumnWidth.value = currentColumnWidth()
+  tablePanelPosition = instance.state.selection.from
+  isColumnWidthChosen = false
   isTablePanelOpen.value = true
   await nextTick()
   tablePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
+}
+
+/** For the column holding the cursor at that moment, wherever it goes before the panel is saved. */
+function chooseColumnWidth(width: PrColumnWidth | 'auto') {
+  tableColumnWidth.value = width
+  isColumnWidthChosen = true
+  const instance = editor.value
+  if (!instance) return
+  const { doc, selection } = instance.state
+  if (tableStartAt(doc, selection.from) === tableStartAt(doc, tablePanelPosition)) tablePanelPosition = selection.from
 }
 
 function closeTablePanel(returnFocus: boolean) {
@@ -1116,11 +1167,72 @@ function closeTablePanel(returnFocus: boolean) {
   tablePanelReturnFocus = null
 }
 
-function confirmTablePanel() {
+function tableStartAt(doc: ProseMirrorNode, position: number): number | null {
+  return position <= doc.content.size ? findTable(doc.resolve(position))?.pos ?? null : null
+}
+
+function tableStarts(doc: ProseMirrorNode): number[] {
+  const starts: number[] = []
+  doc.descendants((node, position) => {
+    if (node.type.name === 'table') starts.push(position)
+  })
+
+  return starts
+}
+
+/** Like the image panel: it stays on its table when the text changes, and closes when that table is removed. */
+function followPanelTable(change: Transaction) {
+  if (!isTablePanelOpen.value || !change.docChanged) return
+
+  const start = tableStartAt(change.before, tablePanelPosition)
+  const mapped = change.mapping.map(tablePanelPosition)
+  if (tableStartAt(change.doc, mapped) !== null) {
+    tablePanelPosition = mapped
+
+    return
+  }
+
+  // The whole text loaded back (the HTML code, a value of the app): the table is still there.
+  const before = tableStarts(change.before)
+  const after = tableStarts(change.doc)
+  const newStart = start !== null && before.length === after.length ? after[before.indexOf(start)] : undefined
+  const table = newStart === undefined ? null : change.doc.nodeAt(newStart)
+  if (start === null || newStart === undefined || !table) {
+    closeTablePanel(false)
+
+    return
+  }
+  const inside = Math.min(newStart + tablePanelPosition - start, newStart + table.nodeSize - 1)
+  tablePanelPosition = Selection.near(change.doc.resolve(inside), -1).from
+}
+
+function confirmTablePanel(focusText = true) {
+  const instance = editor.value
+  if (!instance) return
+
   const width = tableColumnWidth.value
-  const chain = editor.value?.chain().focus().setTableCaption(tableCaption.value)
-  if (width !== null) chain?.setColumnWidth(width === 'auto' ? null : width)
-  chain?.run()
+  const { selection } = instance.state
+  // The commands work where the cursor is: back in the panel's cell for them, when it has left it.
+  const hasLeft = selection.from !== tablePanelPosition
+  const chain = instance.chain().focus(focusText ? null : false)
+  if (hasLeft) {
+    chain.command(({ tr }) => {
+      tr.setSelection(Selection.near(tr.doc.resolve(tablePanelPosition)))
+
+      return true
+    })
+  }
+  chain.setTableCaption(tableCaption.value)
+  if (isColumnWidthChosen && width !== null) chain.setColumnWidth(width === 'auto' ? null : width)
+  if (hasLeft) {
+    chain.command(({ tr }) => {
+      // Neither command moves the text: the same positions.
+      tr.setSelection(Selection.fromJSON(tr.doc, selection.toJSON()))
+
+      return true
+    })
+  }
+  chain.run()
   closeTablePanel(false)
 }
 
@@ -1879,13 +1991,13 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
               size="sm"
               :variant="tableColumnWidth === option.width ? 'primary' : 'secondary'"
               :aria-pressed="tableColumnWidth === option.width"
-              @click="tableColumnWidth = option.width"
+              @click="chooseColumnWidth(option.width)"
             >
               {{ option.label }}
             </PrButton>
           </div>
           <div class="pr:flex pr:flex-wrap pr:gap-[var(--pr-space-2)]">
-            <PrButton size="sm" @click="confirmTablePanel">
+            <PrButton size="sm" @click="confirmTablePanel()">
               {{ messages.richTextEditor.imageSave }}
             </PrButton>
             <PrButton size="sm" variant="ghost" @click="closeTablePanel(true)">
@@ -2011,6 +2123,9 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
         {{ uploadStatus }}
       </p>
 
+      <p v-if="isFormWaiting" ref="formWaitingRef" class="pr-rich-text-editor__form-waiting pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-danger)]" role="alert">
+        {{ messages.richTextEditor.imageStillUploading }}
+      </p>
       <p v-if="uploadError" class="pr-rich-text-editor__upload-error pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-danger)]" role="alert">
         {{ uploadError }}
       </p>

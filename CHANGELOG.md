@@ -16,6 +16,9 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - Nouvelle option `stacked` de `PrTable` (desactivee par defaut) : dans moins de 48rem de large, chaque ligne devient une carte, et ses boutons restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte.
 - Nouveaux textes `combobox.more` et `fileUpload.required` dans les messages, en francais et en anglais.
 - **Nouvelle option `position="top-right"`** (`PrToastProvider`, `bottom-right` par defaut) : place les toasts en haut a droite, sous la navbar, quand le coin du bas est deja pris, par exemple par le bouton d'envoi d'un chat. Les variables CSS `--pr-toast-offset-top` et `--pr-toast-offset-bottom` reglent la distance au bord.
+- Nouvelle fonction `prSkeletonBlock(hauteur)` : un bloc gris de la hauteur donnee, pour les composants de l'app charges a la demande.
+- Nouveau texte `richTextEditor.imageStillUploading` dans les messages, en francais et en anglais.
+- Nouvelle entree facultative `@oremis/prisme/tokens.css` : les variables `--pr-*` et les themes clair et sombre, sans aucun composant (environ 4 ko compresses au lieu de 29). Pour un petit module pose sur un autre site, y compris dans un shadow root. Inutile avec `styles.css`, qui garde tout.
 
 ### Corrections
 
@@ -149,6 +152,70 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - README : le guide Laravel Blade donne l'alias de Vue a ajouter dans la configuration Vite de l'app (`vite.config.js` ou `vite.config.ts`), sans lequel la page reste vide, et ses exemples chargent aussi les polices (`fonts.css`).
 - README : ajout d'un sommaire, et correction de ce que `styles.css` change dans toute la page et de ce que verifie la CI.
 - Storybook : la page d'introduction est reecrite (installation avec les polices, app Vue, page Blade, entrees a part, sites publics).
+- `PrSelect` et `PrCombobox` : une option peut porter un `group`. Les options du meme groupe sont listees ensemble sous son nom, qu'un lecteur d'ecran lit avec elles ; celles sans groupe restent a leur place. Dans `PrCombobox`, une recherche masque les groupes sans resultat. Le formulaire envoie la meme chose qu'avant.
+- `PrCombobox`, `PrDatePicker`, `PrNumberInput`, `PrTagInput`, `PrSwitch` et `PrFileUpload` acceptent `size="lg"`, comme les autres champs : 50 px de haut et texte de 17 px pour les champs d'une ligne, libelle de 16 px. Sans `size`, rien ne change.
+- `PrInput` et `PrTextarea` : un champ en lecture seule (`readonly`) a un fond legerement gris, avec un texte de couleur normale. Il ressemblait a un champ a remplir.
+- `PrRubric` : sur un critere note en points, le message d'erreur est relie a son champ et s'affiche juste dessous. Un lecteur d'ecran disait « invalide » sans dire pourquoi.
+- `PrCheckboxGroup` : une question obligatoire est annoncee « (obligatoire) » aux lecteurs d'ecran, qui ne voyaient pas l'etoile. Le texte se change avec le message `checkboxGroup.required`.
+- `PrRadioGroup` : le point du bouton choisi est au centre dans une page sans Tailwind. Il etait decale de 2 px.
+- `PrCombobox`, `PrSlider`, `PrErrorSummary` et `PrMediaPlayer` gardent le focus dans un composant monte avec `mountPrismeIsolated` : ils cherchaient leurs elements dans la page, hors du shadow root. Le bouton plein ecran de `PrMediaPlayer` y propose aussi de quitter le plein ecran.
+- `PrButton` : nouvelle prop facultative `loading-label`, un texte qui reste visible a cote de l'indicateur d'attente pendant `loading` (« Connexion… »). Sans elle, rien ne change.
+- `PrButton` avec seulement une icone s'affiche environ quatre fois plus vite : son infobulle n'est creee qu'au premier survol ou au premier focus. Le nom lu, l'infobulle, le clavier et Echap fonctionnent comme avant. L'attribut `data-state` n'est plus pose sur le bouton avant ce premier survol.
+- `PrTooltip` : nouvelle prop facultative `reference`, l'element que la bulle designe quand ce n'est pas celui du slot.
+- `PrMediaPlayer` : nouvel evenement `error` quand le media ne se charge pas, et nouvelle prop `show-error` qui affiche un message avec un bouton « Réessayer », qui reprend au meme endroit. Le message est desactive par defaut.
+- `PrMediaPlayer` : un indicateur d'attente apparait, et est annonce aux lecteurs d'ecran, quand la lecture attend la connexion plus d'une demi-seconde.
+- `PrFileUpload` : le bouton « Réessayer » garde le focus pendant le nouvel envoi, au lieu de le renvoyer en haut de la page. Apres un envoi reussi, le focus va au nom du fichier, sans faire defiler la page.
+- `usePrForm` : une valeur initiale venue d'un `ref` parent ne fait plus planter la page, un second `handleSubmit` pendant un envoi est ignore, un message d'erreur part des que le champ est corrige, et le focus apres une erreur 422 fonctionne aussi quand les champs sont desactives pendant l'envoi.
+- `usePrForm` : les regles `min` et `max` acceptent maintenant un champ vide, comme `email` et `minLength`. Ajoutez `required()` pour un nombre obligatoire.
+- `PrDialog` et `PrToast` : sur un ecran tactile, la croix de fermeture repond sur une zone de 44 px. Son dessin ne change pas, et rien ne change a la souris.
+- `PrQuickExit` : fermer une liste puis sa fenetre avec Echap ne fait plus quitter le site, et garder la touche enfoncee compte pour un seul appui. Deux appuis sans rien d'ouvert quittent toujours la page, et un troisieme appui de suite la quitte dans tous les cas.
+- `PrDropdownMenu` : apres une fenetre ouverte depuis une entree du menu (`PrDialog`, `PrAlertDialog`, `PrSheet`), le focus revient sur le bouton du menu au lieu de repartir en haut de la page, y compris quand le menu s'ouvre au survol (`openOnHover`).
+- `PrToastProvider` : la prop `duration` s'applique enfin aux toasts qui n'ont pas leur propre duree. Un toast `danger` reste affiche jusqu'a sa fermeture.
+- `usePrToast` : quand le premier `PrToastProvider` de la page disparait, le suivant affiche les messages au lieu de les perdre.
+- `PrCommand` : la liste suit la selection au clavier, meme quand la souris est posee dessus, et la recherche ne tient plus compte des accents (« benevole » trouve « Bénévoles »).
+- `PrSidebar` : sur telephone, le menu ouvert affiche les noms et les descriptions en entier, sur plusieurs lignes, au lieu de les couper par des points de suspension. Avec un texte agrandi, il prend aussi plus de largeur et garde les mots longs a l'interieur.
+- `PrTabs` : nouvelle prop `keep-mounted`, pour un formulaire reparti dans des onglets. Les champs des onglets caches gardent leur valeur et partent avec le formulaire. Sans elle, rien ne change.
+- `PrTable` : nouvelle prop `min-width` (`min-width="36rem"`), pour qu'un tableau a colonnes fixes defile dans son cadre sur un telephone au lieu d'ecraser ses colonnes. Sans elle, rien ne change.
+- `PrDataTable` : au changement de page, le tableau remonte a sa premiere ligne quand son haut est hors de l'ecran. Rien ne bouge au clavier, ni avec `keep-scroll-position`.
+- `PrDataTable` en `server-side` : `update:page` n'est emis que si la page change vraiment, juste avant `update:filter`, `update:sort` ou `update:page-size`. Taper dans le filtre n'envoie plus rien avant la fin de la frappe.
+- `PrDataTable` en `server-side` : quand l'app change elle-meme le tri, le filtre ou la taille de page (vue enregistree, bouton Retour), le tableau garde la page donnee par l'app au lieu de revenir a la page 1.
+- `PrDataTable` : masquer une colonne depuis son menu garde le focus dans le tableau (bouton « Colonnes », ou en-tete voisin) et l'annonce aux lecteurs d'ecran.
+- `PrDataTable` : les cases vides sont toujours a la fin, en tri croissant comme decroissant.
+- `PrDataTable` : le bouton « Vue » s'appelle « Colonnes », et le nombre de lignes selectionnees s'accorde (« 1 ligne sélectionnée sur 12 », « 3 lignes sélectionnées sur 12 »).
+- `prSkeletonFor` dessine aussi `PrNumberInput`, `PrFileUpload`, `PrRadioGroup`, `PrCheckboxGroup` et `PrCard` : la page saute moins pendant le chargement. Les classes n'ont pas change, les styles deja generes dans les apps suffisent.
+- Un lien ou un formulaire GET vers un fichier (adresse terminee par `/download`, `/telecharger`, `/export`, `/pdf` ou une extension comme `.pdf`, `.zip`, `.csv`) n'est plus precharge au survol et est laisse au navigateur : le serveur ne prepare plus le fichier deux fois.
+- Le prechargement d'une page envoie l'en-tete `Purpose: prefetch`, reconnu par Laravel (`$request->prefetch()`).
+- Sur un ecran tactile, un doigt qui bouge pour faire defiler la page en partant d'un lien ne telecharge plus la page liee : elle n'est prechargee que si le doigt reste immobile 100 ms. Aucune page n'est prechargee en economie de donnees (Save-Data).
+- Un clic tres rapide sur un lien ne demande plus la page deux fois.
+- Navigation sans rechargement : la zone qui annonce le titre des pages aux lecteurs d'ecran existe des le depart, pour que le premier changement de page soit lu lui aussi, comme un titre identique au precedent.
+- `registerPrisme` accepte une liste dans `preload` (`preload: ['PrSelect', 'PrDialog']`) pour ne telecharger d'avance que ces composants. `'idle'` reste la valeur par defaut.
+- Le message affiche apres une erreur du serveur est plus compact : sur ordinateur, il est large et bas et ne cache plus le lien de retour ; sur telephone, ses deux boutons sont cote a cote.
+- `PrRichTextEditor` : une legende saisie ou une largeur de colonne choisie dans le panneau du tableau part avec le formulaire, meme sans cliquer sur « Enregistrer » du panneau. Avant, elle etait perdue sans un mot. La legende va toujours sur le tableau pour lequel le panneau a ete ouvert, meme si le curseur est passe dans un autre.
+- `PrRichTextEditor` : enregistrer le panneau du tableau ne change plus la largeur d'une colonne si on n'en a pas choisi une dans le panneau. Avant, ajouter une legende pouvait effacer la largeur de la colonne ou se trouvait le curseur. Une largeur choisie va a la colonne ou etait le curseur au moment du choix.
+- **Changement de comportement** - `PrRichTextEditor` : un formulaire envoye pendant l'envoi d'une image est retenu, avec un message qui demande d'attendre puis d'enregistrer de nouveau. Avant, il partait sans l'image.
+- `PrRichTextEditor` (`variant="blocks"`) : « Aucun bloc ne correspond » est annonce aux lecteurs d'ecran, et le menu « / » se ferme quand on quitte le texte.
+- `PrRichTextEditor` : la coloration du code se charge juste apres l'affichage de l'editeur, qui arrive plus vite sur une connexion lente. Les blocs de code deja enregistres se colorent ensuite, sans changer le texte ni le signaler comme modifie.
+- `PrRichTextEditor` : avec un `v-model`, le texte n'est plus converti en HTML deux fois a chaque lettre, ce qui se sentait sur un tres long texte.
+- `PrColorPicker` : en contraste eleve Windows, les pastilles et l'echantillon « Aa » gardent leurs vraies couleurs, et la pastille choisie a un contour visible.
+- `PrPdfViewer` : au clavier, la colonne des miniatures ne compte plus que pour un seul arret de Tab. Les fleches haut et bas, Debut et Fin passent d'une miniature a l'autre, Entree affiche la page.
+- `PrPdfViewer`, `PrPdfFieldFiller` et `PrPdfFieldEditor` : quand l'adresse du PDF ne repond pas (reseau coupe, erreur du serveur), le message ne parle plus d'un mauvais fichier et un bouton « Réessayer » relance le chargement. L'evenement `error` garde ses valeurs (`invalid`, puis la cause).
+- `PrPdfViewer`, `PrPdfFieldFiller` et `PrPdfFieldEditor` : quand le worker de PDF.js n'a pas pu etre telecharge, un nouvel essai fonctionne des que le reseau revient, sans recharger la page. Le worker est maintenant demande une premiere fois par `fetch`, puis repris dans le cache du navigateur.
+- `PrPdfViewer` : la barre n'affiche plus « sur 0 » quand aucun document n'est ouvert.
+- **Imprimer une page en theme sombre donne un texte fonce sur blanc**, au lieu d'un gris tres pale. A l'impression (ou en PDF), le lien « Aller au contenu », la navbar, le menu lateral, `PrFab` et les toasts ne sortent plus, et le contenu de `PrAppShell` prend toute la largeur. Les parties de `PrReveal` pas encore vues a l'ecran sont imprimees aussi, et les passages surlignes de `PrAnnotatedText` prennent leurs couleurs claires. Rien ne change a l'ecran.
+- Au premier chargement, les titres et les textes s'affichent dans une police de secours de meme largeur (`fonts.css`) : la page se decale beaucoup moins quand Nunito Sans et Poppins arrivent. L'aspect final ne change pas.
+- `PrButton` avec `pulse` : le halo ne fait plus redessiner la page 60 fois par seconde, ce qui economise la batterie des telephones. Il apparait maintenant en fondu au lieu de grandir ; a son maximum, il est identique.
+- `PrCarousel` avec `variant="testimonials"` : la rangee ne calcule plus rien quand elle est hors de l'ecran, en pause, ou quand la personne a demande moins d'animations. Elle reprend la ou elle etait, sans saut.
+- `styles/editor-content.css` importe apres `styles.css` ne remet plus les petits coins : dans Chrome et Edge, les cartes et les boutons de Formation ont les memes arrondis que les autres apps. Importe seul, il garde ses propres valeurs.
+- Dans Chrome et Edge, les ronds et les interrupteurs des squelettes de chargement restent ronds, sans regenerer le squelette des apps. Le README explique comment garder rond un element dessine par une app (`corner-shape: round`).
+- Le build affiche le poids compresse de `styles.css` et s'arrete au-dela de 32 ko, pour qu'une hausse ne passe plus inapercue.
+- Un theme choisi dans un onglet s'applique aussi aux autres onglets ouverts de la meme app, et a une page retrouvee avec le bouton Retour du navigateur.
+- `mountPrismeIsolated()` avec `styles.css` : les reglages de texte de la page hote (majuscules, espacement, alignement, italique, taille du `body`) n'entrent plus dans le composant isole. Un texte sans taille precise prend la taille de texte choisie par le lecteur dans son navigateur.
+- `mountPrismeIsolated()` : apres `unmount()`, le meme element peut servir a un nouveau montage, au lieu d'une erreur.
+- `mountPrismeIsolated()` n'embarque plus tous les textes francais de Prisme quand le composant n'en affiche aucun : le script de la bulle du chat perd environ 10 Ko compresses.
+- README : le script `getPrThemeInitScript()` sert aussi dans une SPA, avec un exemple de plugin Vite et le cas d'une CSP avec nonce.
+- README : les tailles en `rem` d'un composant isole suivent toujours la taille de texte de la balise `<html>` de la page hote ; la section « Taille du texte » dit quoi faire. Avec `tokens.css` seul, les reglages de texte de la page entrent aussi : il faut les fixer sur `:host`.
+- `PrDialog` : le premier champ recoit aussi le focus a la toute premiere ouverture dans une page Blade, quand ses composants arrivent juste apres la fenetre.
+- `PrSheet` et `PrPopover` : la croix se touche sur 44 px sur ecran tactile, comme celle de `PrDialog`.
 
 ## 1.0.0-rc.29 (2026-12-24)
 

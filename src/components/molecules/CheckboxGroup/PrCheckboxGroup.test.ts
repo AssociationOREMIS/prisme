@@ -14,12 +14,20 @@ describe('PrCheckboxGroup', () => {
     const wrapper = mount(PrCheckboxGroup, { props: { label: 'Rôles', options, hint: 'Un ou plusieurs', error: ['Choisissez un rôle.'], required: true } })
     const fieldset = wrapper.find('fieldset')
 
-    expect(fieldset.find('legend').text()).toBe('Rôles*')
+    // The asterisk is hidden from screen readers: the word says it to them, a fieldset has no `aria-required`.
+    expect(fieldset.find('legend').text()).toBe('Rôles* (obligatoire)')
+    expect(fieldset.find('legend [aria-hidden="true"]').text()).toBe('*')
     expect(fieldset.attributes('aria-invalid')).toBe('true')
     const [first, second] = fieldset.attributes('aria-describedby')!.split(' ')
     expect(wrapper.find(`[id="${first}"]`).text()).toBe('Choisissez un rôle.')
     expect(wrapper.find(`[id="${second}"]`).text()).toBe('Un ou plusieurs')
     expect(wrapper.findAll('button[role="checkbox"]')).toHaveLength(3)
+  })
+
+  it('says nothing more in the legend of an optional question', () => {
+    const wrapper = mount(PrCheckboxGroup, { props: { label: 'Rôles', options } })
+
+    expect(wrapper.find('legend').text()).toBe('Rôles')
   })
 
   it('emits the ticked values in the options\' order', async () => {

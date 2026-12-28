@@ -97,6 +97,10 @@ export interface PrMessages {
     roleDescription: string
     slideRoleDescription: string
   }
+  checkboxGroup: {
+    /** Read to screen readers after the question of a required group, in brackets. */
+    required: string
+  }
   chat: {
     /** Name of the list of messages (`PrChatThread`), a polite live region. */
     thread: string
@@ -185,6 +189,8 @@ export interface PrMessages {
     sortAscending: string
     sortDescending: string
     hideColumn: string
+    /** Read to screen readers once a column has been hidden from its own menu. */
+    columnHidden: (label: string) => string
     firstPage: string
     previousPage: string
     nextPage: string
@@ -328,6 +334,9 @@ export interface PrMessages {
     fit: (percent: number) => string
     password: string
     invalid: string
+    /** The address did not answer with a file: a network or server failure, with a `retry` button. */
+    unreachable: string
+    retry: string
     /** Read on a page made of an image only (a scan). */
     noText: string
   }
@@ -462,6 +471,9 @@ export interface PrMessages {
     download: string
     /** Shown inside the media element by a browser that cannot play it. */
     unsupported: string
+    /** Shown with `show-error` when the media does not load: the title, then what to do. */
+    failed: string
+    failedHint: string
     /** The summary of the list of keyboard shortcuts, then the shortcuts. */
     shortcuts: string
     shortcutsList: string[]
@@ -626,6 +638,8 @@ export interface PrMessages {
     /** Live status while an image uploads, and once it is uploaded. */
     imageUploading: string
     imageUploaded: string
+    /** The form was sent while an image was still uploading: it waits, instead of going without it. */
+    imageStillUploading: string
     /** Toolbar button that opens the alternative text and width of the selected image. */
     imageProperties: string
     /** Title of the panel asking for the image's alternative text. */
@@ -940,6 +954,9 @@ export const prMessagesFr: PrMessages = {
     roleDescription: 'carrousel',
     slideRoleDescription: 'élément',
   },
+  checkboxGroup: {
+    required: 'obligatoire',
+  },
   chat: {
     thread: 'Conversation',
     you: 'Vous',
@@ -1009,13 +1026,14 @@ export const prMessagesFr: PrMessages = {
     rowActions: (label) => `Actions pour ${label}`,
     results: (count) => (count === 0 ? 'Aucun résultat' : `${count} résultat${count > 1 ? 's' : ''}`),
     columns: 'Colonnes',
-    selectedRows: (selected, total) => `${selected} sur ${total} ligne(s) sélectionnée(s).`,
+    selectedRows: (selected, total) => `${selected} ${selected > 1 ? 'lignes sélectionnées' : 'ligne sélectionnée'} sur ${total}`,
     rowsPerPage: 'Lignes par page',
     pageOf: (page, pageCount) => `Page ${page} sur ${pageCount}`,
-    view: 'Vue',
+    view: 'Colonnes',
     sortAscending: 'Croissant',
     sortDescending: 'Décroissant',
     hideColumn: 'Masquer',
+    columnHidden: (label) => `Colonne ${label} masquée`,
     firstPage: 'Première page',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
@@ -1134,6 +1152,8 @@ export const prMessagesFr: PrMessages = {
     fit: percent => `Zoom ${percent} %, ajuster à la largeur`,
     password: 'Ce PDF est protégé par un mot de passe. Enregistrez-en une copie sans mot de passe, puis réessayez.',
     invalid: 'Ce document ne peut pas être affiché. Vérifiez qu’il s’agit bien d’un PDF, puis réessayez.',
+    unreachable: 'Le document n’a pas pu être chargé. Réessayez dans un instant.',
+    retry: 'Réessayer',
     noText: 'Cette page est une image : son texte ne peut pas être lu à voix haute.',
   },
   pdfFieldEditor: {
@@ -1249,6 +1269,8 @@ export const prMessagesFr: PrMessages = {
     exitFullscreen: 'Quitter le plein écran',
     download: 'Télécharger le média',
     unsupported: 'Votre navigateur ne sait pas lire ce média. La transcription en donne le contenu.',
+    failed: 'Le média ne se charge pas',
+    failedHint: 'Vérifiez votre connexion, puis réessayez.',
     shortcuts: 'Raccourcis clavier',
     shortcutsList: [
       'Espace ou K : lecture ou pause',
@@ -1384,6 +1406,7 @@ export const prMessagesFr: PrMessages = {
     uploadFailed: 'L\'envoi de l\'image a échoué. Réessayez avec un fichier JPG, PNG ou WebP de moins de 8 Mo.',
     imageUploading: 'Envoi de l\'image en cours…',
     imageUploaded: 'Image envoyée.',
+    imageStillUploading: 'Votre image est encore en cours d\'envoi. Attendez la fin de l\'envoi, puis enregistrez de nouveau.',
     imageProperties: 'Texte alternatif et taille de l\'image',
     imagePanelTitle: 'Description de l\'image',
     imageAlt: 'Texte alternatif',

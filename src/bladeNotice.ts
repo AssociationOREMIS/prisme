@@ -6,12 +6,14 @@ import type { PrMessages } from './i18n/messages'
  */
 
 const MARKER_VALUE = 'notice'
-const BUTTON = 'box-sizing:border-box;display:inline-flex;align-items:center;min-height:2.75rem;padding:0.5rem 0.875rem;'
-  + 'border:1px solid var(--pr-color-border-strong);border-radius:var(--pr-radius-md);background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer'
-const BOX = 'box-sizing:border-box;display:grid;gap:0.75rem;padding:1rem;border:1px solid var(--pr-color-danger-border);border-left:4px solid var(--pr-color-danger);'
-  + 'border-radius:var(--pr-radius-lg);background:var(--pr-color-surface-raised);color:var(--pr-color-text);font-family:var(--pr-font-sans, inherit);font-size:1rem;line-height:1.5;text-align:start;overflow-wrap:anywhere'
-const FLOATING = ';position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:var(--pr-z-toast);width:min(40rem, calc(100vw - 2rem));'
-  + 'max-height:calc(100vh - 2rem);overflow:auto;box-shadow:var(--pr-shadow-md)'
+const BUTTON = 'box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:0.25rem 0.75rem;'
+  + 'border:1px solid var(--pr-color-border-strong);border-radius:var(--pr-radius-md);background:transparent;color:inherit;font:inherit;font-size:0.9375rem;line-height:1.25;font-weight:600;text-decoration:none;cursor:pointer'
+// The buttons sit beside the text, under it on a phone.
+const BOX = 'box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem 1rem;padding:0.75rem;border:1px solid var(--pr-color-danger-border);border-left:4px solid var(--pr-color-danger);'
+  + 'border-radius:var(--pr-radius-lg);background:var(--pr-color-surface-raised);color:var(--pr-color-text);font-family:var(--pr-font-sans, inherit);font-size:1rem;line-height:1.4;text-align:start;overflow-wrap:anywhere'
+// Wide and low: on a computer it covers the navbar, not the back link and the title under it.
+const FLOATING = ';position:fixed;top:0.5rem;left:50%;transform:translateX(-50%);z-index:var(--pr-z-toast);width:max-content;max-width:min(72rem, calc(100vw - 2rem));'
+  + 'max-height:calc(100vh - 1rem);overflow:auto;box-shadow:var(--pr-shadow-md)'
 
 export interface NoticeOptions {
   text: string
@@ -43,17 +45,19 @@ export function showNotice({ text, messages, form, link, focus }: NoticeOptions)
   box.tabIndex = -1
 
   const paragraph = document.createElement('p')
-  paragraph.style.cssText = 'margin:0;white-space:pre-line'
+  // The minimum counts in the width of the floating box: a short text keeps the button beside it.
+  paragraph.style.cssText = 'flex:1 1 20rem;min-width:min(20rem, calc(100vw - 8rem));margin:0;white-space:pre-line'
   paragraph.textContent = text
 
   const actions = document.createElement('div')
-  actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:0.5rem'
+  actions.style.cssText = 'flex:0 1 auto;display:flex;flex-wrap:wrap;gap:0.5rem'
   if (link) {
     const anchor = document.createElement('a')
     anchor.href = link.href
     anchor.target = '_blank'
     anchor.textContent = link.label
-    anchor.style.cssText = BUTTON
+    // Its long text may take two lines, to leave room for the other button beside it.
+    anchor.style.cssText = `${BUTTON};flex:1 1 9rem;text-align:center`
     actions.append(anchor)
   }
   const button = document.createElement('button')
@@ -77,6 +81,8 @@ export function showNotice({ text, messages, form, link, focus }: NoticeOptions)
   const dialog = form?.isConnected ? form.closest('dialog, [role="dialog"], [role="alertdialog"]') : null
   if (form && dialog && dialog.getAttribute('data-state') !== 'closed') {
     box.style.cssText = `${BOX};margin-bottom:1rem`
+    // The dialog gives the width here, and may be narrower than that minimum.
+    paragraph.style.minWidth = '0'
     form.before(box)
     box.scrollIntoView?.({ block: 'nearest' })
   } else {

@@ -28,6 +28,12 @@ export interface PrTabsProps {
    * above a list. The tabs wrap on a narrow screen instead of scrolling.
    */
   variant?: 'underline' | 'pills'
+  /**
+   * Keeps the hidden panels in the page: the fields of a form split into tabs keep their value and are
+   * all submitted. An empty `required` field in a hidden panel blocks the submission without any
+   * message (the browser cannot focus it): check those fields on the server instead.
+   */
+  keepMounted?: boolean
 }
 
 const props = withDefaults(defineProps<PrTabsProps>(), {
@@ -37,6 +43,7 @@ const props = withDefaults(defineProps<PrTabsProps>(), {
   orientation: 'horizontal',
   ariaLabel: undefined,
   variant: 'underline',
+  keepMounted: false,
 })
 
 const listClass = computed(() => {
@@ -91,6 +98,7 @@ async function onChange(value: string) {
     :model-value="modelValue"
     :default-value="defaultValue"
     :orientation="orientation"
+    :unmount-on-hide="!keepMounted"
     @update:model-value="onChange"
   >
     <TabsList

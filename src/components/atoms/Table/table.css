@@ -58,7 +58,8 @@
 
   .pr-table-wrap--stacked > .pr-table-wrap > .pr-table {
     display: block;
-    min-width: 0;
+    /* Over the inline `minWidth`, which is for the columns. */
+    min-width: 0 !important;
   }
 
   .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(caption, tbody, tfoot) {

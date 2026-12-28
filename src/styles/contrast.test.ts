@@ -20,13 +20,13 @@ function declarations(css: string): Record<string, string> {
 const palette = declarations(read('tokens.css'))
 const themesCss = read('themes.css')
 const light = declarations(themesCss.slice(0, themesCss.indexOf('[data-pr-theme="dark"],')))
-const dark = declarations(themesCss.slice(themesCss.indexOf('[data-pr-theme="dark"],'), themesCss.indexOf('@media')))
+const dark = declarations(themesCss.slice(themesCss.indexOf('[data-pr-theme="dark"],'), themesCss.indexOf('@media screen and')))
 
 // The "Charte OREMIS" brand theme only overrides some tokens of the light and dark themes.
 const brandCss = read('brand-charte.css')
 const brandDarkStart = brandCss.indexOf('[data-pr-brand="charte"][data-pr-theme="dark"],')
 const charteLight = { ...light, ...declarations(brandCss.slice(0, brandDarkStart)) }
-const charteDark = { ...dark, ...declarations(brandCss.slice(brandDarkStart, brandCss.indexOf('@media'))) }
+const charteDark = { ...dark, ...declarations(brandCss.slice(brandDarkStart, brandCss.indexOf('@media screen and'))) }
 
 type Rgba = [number, number, number, number]
 
@@ -147,16 +147,16 @@ describe.each([
 
 describe('dark theme blocks', () => {
   // The dark theme is written twice: for data-pr-theme="dark" and for the system preference
-  // (@media prefers-color-scheme). A token changed in one only would make them drift apart.
+  // (@media screen and prefers-color-scheme). A token changed in one only would make them drift apart.
   it('declare the same tokens with the same values', () => {
-    const media = themesCss.slice(themesCss.indexOf('@media'))
+    const media = themesCss.slice(themesCss.indexOf('@media screen and'))
     expect(declarations(media)).toEqual(dark)
   })
 })
 
 describe('charte dark blocks', () => {
   it('declare the same tokens with the same values', () => {
-    const media = brandCss.slice(brandCss.indexOf('@media'))
-    expect(declarations(media)).toEqual(declarations(brandCss.slice(brandDarkStart, brandCss.indexOf('@media'))))
+    const media = brandCss.slice(brandCss.indexOf('@media screen and'))
+    expect(declarations(media)).toEqual(declarations(brandCss.slice(brandDarkStart, brandCss.indexOf('@media screen and'))))
   })
 })

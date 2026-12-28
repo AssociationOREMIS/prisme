@@ -12,7 +12,7 @@ export interface PrToastProps {
   defaultOpen?: boolean
   title?: string
   description?: string
-  /** Milliseconds before closing. Default 5000, except `danger`: stays until dismissed. `Infinity` never closes. */
+  /** Milliseconds before closing. Default: the provider's (5000), except `danger`: stays until dismissed. `Infinity` never closes. */
   duration?: number
   variant?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'
   actionLabel?: string

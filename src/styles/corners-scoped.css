@@ -23,7 +23,10 @@
   [class*='radius-full'],
   [class*='rounded-full'],
   [class*='radius-full']::before,
-  [class*='radius-full']::after {
+  [class*='radius-full']::after,
+  .pr-sk--circle,
+  .pr-sk--switch,
+  .pr-sk[style*='999px'] {
     corner-shape: round;
   }
 }

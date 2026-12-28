@@ -887,3 +887,87 @@ export const ImageToDescribeFromAnotherTab: Story = {
     await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
   },
 }
+
+// The form is sent while the image is still uploading: it waits, and the editor says why.
+export const FormSentDuringAnUpload: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploading = ref<((url: string) => void) | null>(null)
+      const uploadImage = () => new Promise<string>((resolve) => { uploading.value = resolve })
+      const finish = () => uploading.value?.('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')
+      const sent = ref(false)
+      return { uploadImage, uploading, finish, sent }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="sent = true">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <PrButton variant="ghost" :disabled="!uploading" @click="finish">Terminer l'envoi</PrButton>
+        <output data-testid="sent">{{ sent ? 'Envoyé' : '' }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const finish = canvas.getByRole('button', { name: 'Terminer l\'envoi' })
+    await waitFor(() => expect(finish).toBeEnabled())
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(canvas.getByRole('alert')).toBeVisible())
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Votre image est encore en cours d\'envoi')
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
+
+    await userEvent.click(finish)
+    await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    await expect(canvas.queryByRole('alert')).toBeNull()
+  },
+}
+
+// "/zzz" matches nothing: said to screen readers, and the menu closes when Tab leaves the text.
+export const BlocksSlashMenuLeft: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p></p>" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+
+    await userEvent.click(editable)
+    await userEvent.keyboard('/zzz')
+    await expect(await canvas.findByRole('listbox')).toHaveTextContent('Aucun bloc ne correspond')
+    await waitFor(() => expect(canvas.getAllByRole('status')[0]).toHaveTextContent('Aucun bloc ne correspond'))
+
+    await userEvent.tab()
+    await expect(editable).not.toHaveFocus()
+    await waitFor(() => expect(canvas.queryByRole('listbox')).toBeNull())
+
+    // Back in the text, it stays closed (as after Escape) until another "/".
+    await userEvent.click(editable)
+    await expect(editable).toHaveFocus()
+    await expect(canvas.queryByRole('listbox')).toBeNull()
+  },
+}
+
+// The colors of the code arrive after the editor: they do not change the text.
+export const CodeColors: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p>Bonjour 😀 <span data-name="tada" data-type="emoji">🎉</span></p><pre><code class="language-php">$name = \'Camille\';</code></pre>')
+      const changes = ref(0)
+      return { value, changes }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" @update:model-value="changes++" /><output data-testid="changes">{{ changes }}</output></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvasElement.querySelector('.tiptap .hljs-string')).toHaveTextContent('\'Camille\''), { timeout: 10_000 })
+    await expect(canvasElement.querySelector('.tiptap [data-name="tada"]')).toHaveTextContent('🎉')
+    await expect(canvas.getByTestId('changes')).toHaveTextContent('0')
+  },
+}

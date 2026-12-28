@@ -223,17 +223,19 @@
 
 
 /* The halo of PrButton `pulse`: a glow that breathes in and out around the button, at most 8 px
-   wide (a ring of 4 px and a blur), never scaled. Starts and ends invisible so the loop has no jump. */
+   wide (a ring of 4 px and a blur), never scaled. Drawn once: only its opacity moves, which the
+   graphics card does alone. An animated box-shadow redrew the page 60 times a second for as long as
+   the button was on screen. Invisible at rest: the loop has no jump, and nothing stays with reduced
+   motion. */
+.pr-button--pulse::after {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--pr-color-primary) 22%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--pr-color-primary) 30%, transparent);
+  opacity: 0;
+}
+
 @keyframes pr-pulse-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 0 color-mix(in srgb, var(--pr-color-primary) 0%, transparent),
-      0 0 0 0 color-mix(in srgb, var(--pr-color-primary) 0%, transparent);
-  }
   50% {
-    box-shadow:
-      0 0 0 4px color-mix(in srgb, var(--pr-color-primary) 22%, transparent),
-      0 0 14px 2px color-mix(in srgb, var(--pr-color-primary) 30%, transparent);
+    opacity: 1;
   }
 }

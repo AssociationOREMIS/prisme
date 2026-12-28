@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PrToastProvider, usePrToast } from '.'
 import { toastQueue } from './queue'
@@ -45,5 +45,44 @@ describe('usePrToast', () => {
     await flushPromises()
 
     expect(toastTitles().filter(text => text.includes('Une seule fois'))).toHaveLength(1)
+  })
+
+  it('hands the queue over to the next provider when the first one goes', async () => {
+    const first = ref(true)
+    const Page = defineComponent({
+      components: { PrToastProvider },
+      setup: () => ({ first }),
+      template: '<PrToastProvider v-if="first" /><PrToastProvider />',
+    })
+    mounted.push(mount(Page, { attachTo: document.body }))
+    first.value = false
+    await flushPromises()
+    usePrToast().toast({ title: 'Toujours là' })
+    await flushPromises()
+
+    expect(toastTitles().filter(text => text.includes('Toujours là'))).toHaveLength(1)
+  })
+
+  it('closes after the duration of the provider, except an error or a toast with its own', async () => {
+    mounted.push(mount(PrToastProvider, { props: { duration: 10_000 }, attachTo: document.body }))
+    const { toast } = usePrToast()
+    toast({ title: 'Durée du provider' })
+    toast({ title: 'Sa propre durée', duration: 2000 })
+    toast({ title: 'Erreur', variant: 'danger' })
+    await flushPromises()
+
+    const bar = (title: string) => [...document.querySelectorAll('.pr-toast')]
+      .find(element => element.textContent?.includes(title))!.querySelector<HTMLElement>('.pr-toast__progress')
+    expect(bar('Durée du provider')?.style.animationDuration).toBe('10000ms')
+    expect(bar('Sa propre durée')?.style.animationDuration).toBe('2000ms')
+    expect(bar('Erreur')).toBeNull()
+  })
+
+  it('has a 44 px close target on a touch screen', async () => {
+    mounted.push(mount(PrToastProvider, { attachTo: document.body }))
+    usePrToast().toast({ title: 'Bénévole ajouté' })
+    await flushPromises()
+
+    expect(document.querySelector('.pr-toast__close')!.classList).toContain('pr:pointer-coarse:after:-inset-1.5')
   })
 })

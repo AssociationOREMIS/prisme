@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import { useErrorText, type PrFieldError } from '../../fieldError'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrSwitchProps {
   modelValue?: boolean
@@ -22,6 +23,8 @@ export interface PrSwitchProps {
    * control's own value wins when on. Not for a shared array name (`options[]`).
    */
   uncheckedValue?: string
+  /** `lg`: a 16 px label, the switch of a public site's form. */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrSwitchProps>(), {
@@ -37,6 +40,7 @@ const props = withDefaults(defineProps<PrSwitchProps>(), {
   name: undefined,
   value: undefined,
   uncheckedValue: undefined,
+  size: 'md',
 })
 
 // One message, or the first of Laravel's array of messages.
@@ -76,7 +80,7 @@ const switchClass = computed(() => [
   <label :class="switchClass">
     <span v-if="label || description || $slots.default" class="pr-switch__text pr:grid pr:min-w-0 pr:gap-[var(--pr-space-1)]">
       <!-- The label names the switch, the description describes it (both made up its name). -->
-      <span :id="labelTextId" class="pr-switch__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]">
+      <span :id="labelTextId" class="pr-switch__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]" :class="fieldLabelSizeClass[size]">
         <slot>{{ label }}</slot>
         <span v-if="required" class="pr-label__required pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
       </span>

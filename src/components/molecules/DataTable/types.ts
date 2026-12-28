@@ -55,7 +55,12 @@ export interface PrDataTableProps {
   selectable?: boolean
   hidePagination?: boolean
   hideViewOptions?: boolean
-  /** Shows « 3 sur 40 ligne(s) sélectionnée(s) » under a `selectable` table. */
+  /**
+   * Keeps the scroll position when the page of the table changes. By default, the new page shows from
+   * its first row when the top of the table is out of sight above (a long page on a phone).
+   */
+  keepScrollPosition?: boolean
+  /** Shows « 3 lignes sélectionnées sur 40 » under a `selectable` table. */
   showSelectedRowsCount?: boolean
   filterKey?: string
   filterPlaceholder?: string
@@ -71,6 +76,10 @@ export interface PrDataTableProps {
    * filtering are no longer computed locally: `page`, `sort` and `filter`
    * become controlled inputs, and their changes are emitted instead of
    * applied, so the parent can refetch from the server.
+   *
+   * One action may change two of them (a filter also goes back to page 1, emitted first): fetch in a
+   * single `watch` on the four values rather than in each event, for one request per action. When the
+   * app itself changes the sort, the filter or the page size, the page stays the one it gives.
    */
   serverSide?: boolean
   /** Total row count across all pages. Required when `serverSide` is true. */

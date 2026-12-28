@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, provide } from 'vue'
+import { onBeforeUnmount, provide, toRef } from 'vue'
 import { ToastProvider } from 'reka-ui'
-import { prToastProviderKey } from './context'
+import { prToastDurationKey, prToastProviderKey } from './context'
 import PrToastTimerVisibility from './PrToastTimerVisibility.vue'
 import PrToastContent from './PrToastContent.vue'
 import PrToastViewport from './PrToastViewport.vue'
@@ -9,6 +9,7 @@ import { claimToastQueue, dismissToast, releaseToastQueue, toastQueue } from './
 import { usePrMessages } from '../../../i18n/context'
 
 export interface PrToastProviderProps {
+  /** Milliseconds before a toast without a duration of its own closes (5000). A `danger` toast stays until dismissed. */
   duration?: number
   /** Name for screen readers (the element shows no text of its own). */
   ariaLabel?: string
@@ -21,7 +22,7 @@ export interface PrToastProviderProps {
   position?: 'bottom-right' | 'top-right'
 }
 
-withDefaults(defineProps<PrToastProviderProps>(), {
+const props = withDefaults(defineProps<PrToastProviderProps>(), {
   duration: 5000,
   ariaLabel: undefined,
   swipeDirection: 'right',
@@ -32,8 +33,9 @@ withDefaults(defineProps<PrToastProviderProps>(), {
 const messages = usePrMessages()
 
 provide(prToastProviderKey, true)
+provide(prToastDurationKey, toRef(props, 'duration'))
 
-// Toasts sent with usePrToast() show here, in the first provider of the page.
+// Toasts sent with usePrToast() show here, in the first provider of the page. When it goes, the next one takes over.
 const owner = Symbol('pr-toast-provider')
 const showsQueue = claimToastQueue(owner)
 onBeforeUnmount(() => releaseToastQueue(owner))

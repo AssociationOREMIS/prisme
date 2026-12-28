@@ -29,8 +29,8 @@ const themes = {
     ...declarations(annotationCss.slice(0, darkStart)),
   },
   dark: {
-    ...declarations(themesCss.slice(themesCss.indexOf('[data-pr-theme="dark"],'), themesCss.indexOf('@media'))),
-    ...declarations(annotationCss.slice(darkStart, annotationCss.indexOf('@media'))),
+    ...declarations(themesCss.slice(themesCss.indexOf('[data-pr-theme="dark"],'), themesCss.indexOf('@media screen and'))),
+    ...declarations(annotationCss.slice(darkStart, annotationCss.indexOf('@media screen and'))),
   },
 }
 
@@ -62,6 +62,6 @@ it('gives every color a background and an underline in both themes', () => {
     expect(annotationCss).toContain(`.pr-annotation[data-color="${color}"]`)
   }
   // The media query of the system's dark theme repeats the dark values.
-  const media = annotationCss.slice(annotationCss.indexOf('@media (prefers-color-scheme: dark)'))
-  expect(declarations(media.slice(0, media.indexOf('}\n}')))).toEqual(declarations(annotationCss.slice(darkStart, annotationCss.indexOf('@media'))))
+  const media = annotationCss.slice(annotationCss.indexOf('@media screen and (prefers-color-scheme: dark)'))
+  expect(declarations(media.slice(0, media.indexOf('}\n}')))).toEqual(declarations(annotationCss.slice(darkStart, annotationCss.indexOf('@media screen and'))))
 })

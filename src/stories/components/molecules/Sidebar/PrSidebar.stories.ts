@@ -529,3 +529,37 @@ export const FixedHeightOnItsSide: Story = {
     await expect(box(canvasElement, '.pr-sidebar').bottom).toBeLessThanOrEqual(window.innerHeight)
   },
 }
+
+// A phone with the text of the browser at 200 %: the open menu shows the names whole, on several lines.
+export const PhoneLargeText: Story = {
+  name: 'Phone: names whole in a large text',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '32px'
+    return () => {
+      document.documentElement.style.fontSize = ''
+    }
+  },
+  render: () => shellStory(`
+    <PrSidebar>
+      <PrSidebarItem :icon="FileText" label="Toutes les demandes d'accompagnement en cours" description="Reçues, attribuées et terminées" href="/demandes" />
+      <PrSidebarItem :icon="Users" label="Ajouter une personne à l'équipe" href="/equipe" default-expanded>
+        <PrSidebarItem :icon="Building2" label="Coordonnateurs départementaux" href="/equipe/departements" />
+      </PrSidebarItem>
+    </PrSidebar>
+  `),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Menu' }))
+    // As wide as the screen allows, 48 px left beside it, once its opening is over.
+    await waitFor(() => expect(box(canvasElement, '.pr-sidebar').width).toBe(342))
+    const texts = canvasElement.querySelectorAll<HTMLElement>('.pr-sidebar-item__label, .pr-sidebar-item__description')
+    await expect(texts).toHaveLength(4)
+    // A missing line would be at least 30 px; the tight line height alone lets letters stick out by 2.
+    for (const text of texts) {
+      await expect(text.scrollHeight).toBeLessThan(text.clientHeight + 10)
+      // A long word stays inside the menu.
+      await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(box(canvasElement, '.pr-sidebar').right)
+      await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth)
+    }
+  },
+}

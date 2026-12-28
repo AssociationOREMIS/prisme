@@ -68,6 +68,25 @@
     forced-color-adjust: none;
   }
 
+  /* PrColorPicker: the colors to choose from, all the same background otherwise. The ring of the
+     chosen one is a shadow in a theme color: an outline in its place. */
+  .pr-color-picker__swatch,
+  .pr-color-picker__sample-box {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
+  .pr-color-picker__swatch[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  .pr-color-picker__swatch:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
   /* PrPagination: the current page. */
   .pr-pagination__button--active {
     forced-color-adjust: none;

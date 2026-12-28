@@ -16,6 +16,11 @@ export interface PrTableProps {
    * Give a `data-label` to the cells that need the name of their column. No link nor button in the header.
    */
   stacked?: boolean
+  /**
+   * Width under which the table scrolls sideways in its frame instead of squeezing its columns
+   * (`36rem`). For a `table-layout: fixed` table, whose columns shrink without limit on a phone.
+   */
+  minWidth?: string
 }
 
 const props = withDefaults(defineProps<PrTableProps>(), {
@@ -24,6 +29,7 @@ const props = withDefaults(defineProps<PrTableProps>(), {
   ariaLabel: undefined,
   variant: 'default',
   stacked: false,
+  minWidth: undefined,
 })
 
 if (!props.caption && !props.ariaLabel) {
@@ -55,10 +61,11 @@ const { scrollAttrs } = useScrollHint(wrap, () => props.caption ?? props.ariaLab
   >
     <table
       :aria-label="caption ? undefined : ariaLabel"
-      class="pr-table pr:w-full pr:min-w-[min(36rem,100%)] pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:[&_td]:border-b pr:[&_td]:border-[var(--pr-color-border)] pr:[&_th]:border-b pr:[&_th]:border-[var(--pr-color-border)]"
+      class="pr-table pr:w-full pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:[&_td]:border-b pr:[&_td]:border-[var(--pr-color-border)] pr:[&_th]:border-b pr:[&_th]:border-[var(--pr-color-border)]"
       :class="borderless
         ? 'pr:[&_th]:font-bold pr:[&_th]:text-[color:var(--pr-color-text-muted)] pr:[&_td]:align-middle pr:[&_tbody_tr:last-child_td]:border-b-0 pr:[&_tbody_tr:hover_td]:bg-[var(--pr-color-surface-subtle)]'
         : 'pr:[&_th]:bg-[var(--pr-color-surface-subtle)] pr:[&_th]:font-[750]'"
+      :style="{ minWidth }"
     >
       <caption v-if="caption" class="pr-table__caption pr:text-left pr:text-[color:var(--pr-color-text-muted)]" :class="captionHidden ? 'pr:sr-only' : 'pr:p-[var(--pr-space-3)]'">{{ caption }}</caption>
       <slot />

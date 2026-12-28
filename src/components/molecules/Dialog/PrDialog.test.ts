@@ -386,3 +386,12 @@ describe('a click outside', () => {
     wrapper.unmount()
   })
 })
+
+it('has a 44 px close target on a touch screen, the button drawn as before', async () => {
+  const wrapper = mount(PrDialog, { props: { defaultOpen: true, title: 'Modifier' }, attachTo: document.body })
+  await new Promise(resolve => setTimeout(resolve))
+  const close = document.querySelector('.pr-dialog__close')!
+  expect(close.classList).toContain('pr:size-8')
+  expect(close.classList).toContain('pr:pointer-coarse:after:-inset-1.5')
+  wrapper.unmount()
+})

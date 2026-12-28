@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { PrCommand } from '../../../../components/molecules/Command'
 import '../../../stories.css'
 
@@ -123,5 +123,68 @@ export const NoResults: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole('status')).toHaveTextContent('Aucune action ne correspond a cette recherche.')
     await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument()
+  },
+}
+
+// A long list follows the arrows, and a search needs neither accents nor capitals.
+export const LongList: Story = {
+  args: {
+    items: Array.from({ length: 21 }, (_, index) => ({ label: index === 20 ? 'Bénévoles' : `Antenne ${index + 1}`, value: `item-${index}` })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole('combobox', { name: 'Rechercher une action' })
+    const list = canvas.getByRole('listbox')
+    const expectInView = () => waitFor(() => {
+      const box = canvasElement.querySelector('.pr-command__item--highlighted')!.getBoundingClientRect()
+      const view = list.getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(view.top - 1)
+      expect(box.bottom).toBeLessThanOrEqual(view.bottom + 1)
+    })
+
+    input.focus()
+    await userEvent.keyboard('{ArrowDown>14/}')
+    await expect(list.scrollTop).toBeGreaterThan(0)
+    await expectInView()
+    await userEvent.keyboard('{End}')
+    await expectInView()
+    // The first result of a search, too.
+    await userEvent.type(input, 'antenne')
+    await expectInView()
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'BENEVOLE')
+    await expect(canvas.getAllByRole('option')).toHaveLength(1)
+    await expect(canvas.getByRole('option')).toHaveTextContent('Bénévoles')
+  },
+}
+
+// The mouse rests on the list (a palette opened by a click): the arrows scroll the options under it,
+// and the highlight still moves one by one.
+export const KeyboardUnderStillMouse: Story = {
+  args: { items: Array.from({ length: 21 }, (_, index) => ({ label: `Antenne ${index + 1}`, value: `item-${index}` })) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole('combobox', { name: 'Rechercher une action' })
+    const options = canvas.getAllByRole('option')
+
+    input.focus()
+    await userEvent.hover(options[2])
+    await expect(input).toHaveAttribute('aria-activedescendant', options[2].id)
+    const { left, top, width, height } = options[2].getBoundingClientRect()
+    let under = options[2]
+    for (let step = 1; step <= 14; step++) {
+      await userEvent.keyboard('{ArrowDown}')
+      await waitFor(() => expect(options[2 + step]).toHaveClass('pr-command__item--highlighted'))
+      // What the browser does when a scroll brings another option under a mouse that has not moved.
+      const now = document.elementFromPoint(left + width / 2, top + height / 2)?.closest<HTMLElement>('[role=option]')
+      if (now && now !== under) {
+        now.dispatchEvent(new MouseEvent('mouseenter'))
+        now.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+        under = now
+      }
+      await expect(input).toHaveAttribute('aria-activedescendant', options[2 + step].id)
+    }
+    await expect(under).not.toBe(options[2])
   },
 }

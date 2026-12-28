@@ -184,16 +184,16 @@ describe("registerPrisme navigation: 'swap'", () => {
   it('loads the page normally when it brings other scripts, or is not HTML', async () => {
     stubServer({
       '/map': { html: pageHtml('Carte', '<h1>Carte</h1>', '<script src="/map.js"></script>') },
-      '/export': { html: 'a,b', type: 'text/csv' },
+      '/report': { html: 'a,b', type: 'text/csv' },
     })
-    mountFirstPage('<h1>Accueil</h1><a id="map" href="/map">Carte</a><a id="export" href="/export">Export</a>')
+    mountFirstPage('<h1>Accueil</h1><a id="map" href="/map">Carte</a><a id="report" href="/report">Rapport</a>')
 
     click('#map')
     await settle()
-    click('#export')
+    click('#report')
     await settle()
 
-    expect(loads.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/map', '/export'])
+    expect(loads.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(['/map', '/report'])
     expect(location.pathname).toBe('/')
   })
 
@@ -366,11 +366,28 @@ describe("registerPrisme navigation: 'swap'", () => {
     stubServer({ '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') } })
     mountFirstPage('<a id="to-users" href="/users">Benevoles</a>')
 
+    // There and empty before the first change of page: a region inserted with its text is not read.
+    const region = document.querySelector('[data-prisme="announcer"]')
+    expect(region?.textContent).toBe('')
+
     click('#to-users')
     await settle()
 
-    expect(document.querySelector('[data-prisme="announcer"]')?.textContent).toBe('Benevoles')
     expect(document.activeElement).toBe(document.querySelector('main'))
+    await vi.waitFor(() => expect(region?.textContent).toBe('Benevoles'))
+    expect(document.querySelectorAll('[data-prisme="announcer"]')).toHaveLength(1)
+  })
+
+  it('announces the same title again, a change after the region was emptied', async () => {
+    stubServer({ '/users': { html: pageHtml('Benevoles', '<a id="again" href="/users?page=2">Page 2</a>') } })
+    mountFirstPage('<a id="to-users" href="/users">Benevoles</a>')
+    const region = document.querySelector('[data-prisme="announcer"]')
+
+    click('#to-users')
+    await vi.waitFor(() => expect(region?.textContent).toBe('Benevoles'))
+    click('#again')
+    await vi.waitFor(() => expect(region?.textContent).toBe(''))
+    await vi.waitFor(() => expect(region?.textContent).toBe('Benevoles'))
   })
 })
 
@@ -1000,30 +1017,149 @@ describe("registerPrisme navigation: 'swap', feedback and touch", () => {
     expect(button.hasAttribute('aria-disabled')).toBe(false)
     expect(document.querySelector('form')!.hasAttribute('aria-busy')).toBe(false)
   })
+})
 
-  it('fetches a link as soon as a finger touches it, not on a mouse press', async () => {
-    const fetchMock = stubServer({ '/regions': { html: pageHtml('Regions', '<h1>Regions</h1>') } })
-    document.body.innerHTML = new DOMParser().parseFromString(pageHtml('Accueil', '<a id="regions" href="/regions">Regions</a>'), 'text/html').body.innerHTML
+describe("registerPrisme navigation: 'swap', pages fetched ahead", () => {
+  function mountWithPrefetch(content: string) {
+    document.body.innerHTML = new DOMParser().parseFromString(pageHtml('Accueil', content), 'text/html').body.innerHTML
     const app = createApp({})
     app.component('ShellCounter', ShellCounter)
     registerPrisme(app, { navigation: 'swap', prefetch: 'prefetch', preload: false, transitions: false, measure: false })
     app.mount('#app')
     mountedApp = app
+  }
 
-    const press = (pointerType: string) => {
-      const event = new Event('pointerdown', { bubbles: true })
-      Object.defineProperty(event, 'pointerType', { value: pointerType })
-      document.getElementById('regions')!.dispatchEvent(event)
-    }
-    press('mouse')
+  function pointer(type: string, selector: string, pointerType: string, clientY = 0) {
+    const event = Object.assign(new Event(type, { bubbles: true }), { pointerType, clientX: 0, clientY })
+    document.querySelector(selector)!.dispatchEvent(event)
+  }
+
+  const wait = (delay: number) => new Promise(resolve => setTimeout(resolve, delay))
+  const regionsLink = '<a id="regions" href="/regions">Regions</a>'
+  const regions = { '/regions': { html: pageHtml('Regions', '<h1>Regions</h1>') } }
+
+  it('fetches a link a finger stays on, not on a mouse press', async () => {
+    const fetchMock = stubServer(regions)
+    mountWithPrefetch(regionsLink)
+
+    pointer('pointerdown', '#regions', 'mouse')
+    await wait(100)
     expect(fetchMock).not.toHaveBeenCalled()
-    press('touch')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    pointer('pointerdown', '#regions', 'touch')
+    // A finger is never quite still.
+    pointer('pointermove', '#regions', 'touch', 2)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
 
     click('#regions')
     await settle()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(document.querySelector('main h1')?.textContent).toBe('Regions')
+  })
+
+  it('fetches nothing when the finger scrolls the page from a link', async () => {
+    const fetchMock = stubServer(regions)
+    mountWithPrefetch(regionsLink)
+
+    pointer('pointerover', '#regions', 'touch')
+    pointer('pointerdown', '#regions', 'touch')
+    await wait(30)
+    pointer('pointermove', '#regions', 'touch', -10)
+    // The browser only takes the gesture over later (measured: 50 to 130 ms after the press).
+    await wait(100)
+    pointer('pointercancel', '#regions', 'touch')
+    await wait(50)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('asks once for a link clicked before the hover delay', async () => {
+    // Still on its way when the delay ends.
+    const fetchMock = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchMock)
+    mountWithPrefetch(regionsLink)
+
+    pointer('pointerover', '#regions', 'mouse')
+    click('#regions')
+    await wait(120)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the server a page is fetched ahead, not one that is opened', async () => {
+    const fetchMock = stubServer({ ...regions, '/users': { html: pageHtml('Benevoles', '') } })
+    mountWithPrefetch(`${regionsLink}<a id="users" href="/users">Benevoles</a>`)
+
+    pointer('pointerover', '#regions', 'mouse')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    click('#users')
+    await settle()
+
+    const purposes = (fetchMock.mock.calls as unknown as Array<[string, RequestInit]>).map(([, init]) => (init.headers as Record<string, string>).Purpose)
+    expect(purposes).toEqual(['prefetch', undefined])
+  })
+
+  it('fetches nothing ahead with Save-Data', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+    onTestFinished(() => { delete (navigator as { connection?: unknown }).connection })
+    const fetchMock = stubServer(regions)
+    mountWithPrefetch(regionsLink)
+
+    pointer('pointerover', '#regions', 'mouse')
+    await wait(120)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    '/formations/12/export', '/formations/12/export?any_size=1', '/receipts/4/pdf/download', '/documents/3/recu.PDF', '/import-guide/formation.json',
+  ])('leaves the file %s to the browser, which asks for it once', async (href) => {
+    const fetchMock = stubServer({})
+    mountWithPrefetch(`<a id="file" href="${href}">Fichier</a>`)
+
+    pointer('pointerover', '#file', 'mouse')
+    await wait(120)
+    const event = click('#file')
+    expect(event.defaultPrevented).toBe(false)
+    event.preventDefault()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('still opens without reloading a page whose address only looks like a file', async () => {
+    const fetchMock = stubServer({ '/exports': { html: pageHtml('Exports', '<h1>Exports</h1>') } })
+    mountWithPrefetch('<a id="exports" href="/exports">Exports</a>')
+
+    expect(click('#exports').defaultPrevented).toBe(true)
+    await settle()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(document.querySelector('main h1')?.textContent).toBe('Exports')
+  })
+
+  it('leaves to the browser an export sent with its filters', () => {
+    const fetchMock = stubServer({})
+    mountWithPrefetch('<form action="/activity/export"><input name="year" value="2026"><button id="send">Exporter</button></form>')
+    let prevented = true
+    window.addEventListener('submit', (event) => {
+      prevented = event.defaultPrevented
+      event.preventDefault()
+    }, { once: true })
+
+    submit('#send')
+
+    expect(prevented).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('does not download to the end a file its address did not tell', async () => {
+    const cancel = vi.fn()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({ cancel }), { headers: { 'content-type': 'application/zip' } })))
+    mountWithPrefetch('<a id="report" href="/report">Rapport</a>')
+
+    click('#report')
+    await settle()
+
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(loads).toHaveBeenCalledOnce()
   })
 })
 

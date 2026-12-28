@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { build } from 'vite'
 import { scopeUtilities } from './scope-utilities.mjs'
+import { tokenStyles } from './token-styles.mjs'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(dirname, '..')
@@ -92,7 +94,7 @@ async function buildLibrary() {
  * by a consumer's read-only render), so it's copied to `dist/styles/` rather
  * than run through a Vite lib build.
  *
- * It's PREPENDED with `tokens.css` + `themes.css` rather than plain-copied:
+ * It's PREPENDED with `tokenStyles()` rather than plain-copied:
  * `editor-content.css`'s own rules are all `var(--pr-color-*)`/`var(--pr-space-*)`
  * references, and those custom properties are defined in `tokens.css`/
  * `themes.css`, not in this file. A consumer importing ONLY
@@ -103,14 +105,30 @@ function copyStaticStyles() {
   const outDir = path.resolve(root, 'dist/styles')
   fs.mkdirSync(outDir, { recursive: true })
 
-  const tokens = fs.readFileSync(path.resolve(root, 'src/styles/tokens.css'), 'utf-8')
-  const themes = fs.readFileSync(path.resolve(root, 'src/styles/themes.css'), 'utf-8')
   const editorContent = fs.readFileSync(path.resolve(root, 'src/styles/editor-content.css'), 'utf-8')
 
   fs.writeFileSync(
     path.resolve(outDir, 'editor-content.css'),
-    `${tokens}\n${themes}\n${editorContent}`,
+    `${tokenStyles()}\n${editorContent}`,
   )
+}
+
+/** `dist/tokens.css`: the variables alone, for a page that uses no component (the chat's bubble on another site). */
+function writeTokenStyles() {
+  fs.writeFileSync(path.resolve(root, 'dist/tokens.css'), tokenStyles())
+}
+
+/**
+ * Every page of every app waits for `styles.css` before it shows, and it grew by a third in a few
+ * versions without anyone seeing it. Past this weight the build stops, to look at what was added;
+ * raise the limit when it is worth it.
+ */
+const MAX_STYLES_KILOBYTES = 32
+
+function checkStylesWeight() {
+  const kilobytes = gzipSync(fs.readFileSync(path.resolve(root, 'dist/styles.css'))).length / 1000
+  console.log(`dist/styles.css: ${kilobytes.toFixed(1)} kB gzip (${MAX_STYLES_KILOBYTES} at most)`)
+  if (kilobytes > MAX_STYLES_KILOBYTES) throw new Error('dist/styles.css is too heavy: see checkStylesWeight() in scripts/build.mjs')
 }
 
 /**
@@ -172,4 +190,6 @@ await buildLibrary()
 await buildScopedStyles()
 writeComponentEntryDeclarations()
 copyStaticStyles()
+writeTokenStyles()
 copyFonts()
+checkStylesWeight()

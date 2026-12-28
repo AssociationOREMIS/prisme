@@ -1,6 +1,6 @@
-import type { Ref } from 'vue'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { fromLaravelErrors, min, minLength, required, usePrForm } from './usePrForm'
+import { nextTick, ref, type Ref } from 'vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { fromLaravelErrors, max, min, minLength, required, usePrForm } from './usePrForm'
 
 describe('usePrForm — isDirty / reset with non-primitive fields', () => {
   it('is not dirty right after creation for an array field', () => {
@@ -133,6 +133,77 @@ describe('usePrForm — handleSubmit', () => {
       throw new Error('boom')
     })).rejects.toThrow('boom')
     expect(form.isSubmitting.value).toBe(false)
+  })
+})
+
+describe('usePrForm, in a page', () => {
+  it('takes initial values from a parent\'s ref, and keeps its own copy', () => {
+    const parent = ref({ roles: ['volunteer'], people: [{ name: 'Camille' }], since: new Date(0) })
+    const form = usePrForm({
+      roles: { initialValue: parent.value.roles },
+      // A plain array holding reactive objects: a proxy further down.
+      people: { initialValue: [...parent.value.people] },
+      since: { initialValue: parent.value.since },
+    })
+
+    form.fields.roles.value.push('trainer')
+    form.fields.people.value[0]!.name = 'Alex'
+    expect(parent.value.roles).toEqual(['volunteer'])
+    expect(parent.value.people[0]!.name).toBe('Camille')
+    expect(form.isDirty.value).toBe(true)
+    form.reset()
+    expect(form.isDirty.value).toBe(false)
+    expect(form.fields.people.value).toEqual([{ name: 'Camille' }])
+    expect(form.fields.since.value).toEqual(new Date(0))
+  })
+
+  it('submits once when called again during the submit', async () => {
+    const form = usePrForm({ name: { initialValue: 'Camille' } })
+    let finish!: () => void
+    const save = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+
+    const first = form.handleSubmit(save)
+    expect(await form.handleSubmit(save)).toBe(false)
+    expect(form.isSubmitting.value).toBe(true)
+    finish()
+    expect(await first).toBe(true)
+    expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears an error as soon as the field is right, and checks no field before it has an error', async () => {
+    const form = usePrForm({
+      name: { initialValue: '', rules: [required(), minLength(3)] },
+      roles: { initialValue: [] as string[], rules: [required()] },
+    })
+    form.fields.name.value = 'C'
+    expect(form.errors.name.value).toBeNull()
+
+    await form.handleSubmit(() => {})
+    expect(form.errors.name.value).toContain('3')
+    form.fields.name.value = 'Camille'
+    form.fields.roles.value.push('volunteer')
+    expect(form.isValid.value).toBe(true)
+    form.fields.name.value = 'C'
+    expect(form.errors.name.value).toBeNull()
+  })
+
+  it('keeps the errors of a 422 when the submit itself changed the field', async () => {
+    const form = usePrForm({ name: { initialValue: ' Camille ', rules: [required()] } })
+    await form.handleSubmit(() => {
+      form.fields.name.value = 'Camille'
+      throw { response: { status: 422, data: { errors: { name: ['Ce nom est déjà pris.'] } } } }
+    })
+    await nextTick()
+    expect(form.errors.name.value).toBe('Ce nom est déjà pris.')
+  })
+
+  it('leaves an empty optional number to `required`', () => {
+    for (const empty of [null, undefined, ''] as unknown as number[]) {
+      expect(min(1)(empty)).toBe(true)
+      expect(max(5)(empty)).toBe(true)
+    }
+    expect(min(1)(0)).not.toBe(true)
+    expect(max(5)(6)).not.toBe(true)
   })
 })
 
