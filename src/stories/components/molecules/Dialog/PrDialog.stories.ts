@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
 import { PrSlider } from '../../../../components/atoms/Slider'
+import { PrTextarea } from '../../../../components/atoms/Textarea'
 import { PrColorPicker } from '../../../../components/molecules/ColorPicker'
 import { PrCombobox } from '../../../../components/molecules/Combobox'
 import { PrPopover } from '../../../../components/molecules/Popover'
@@ -255,5 +256,113 @@ export const PopoverAndSentForm: Story = {
     await within(dialog).findByText('Bouton enregistre')
     await clickOutside()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  },
+}
+
+/** The text of the browser at 200 % (a 32 px root) for one story. */
+function largeText() {
+  document.documentElement.style.fontSize = '32px'
+  return () => { document.documentElement.style.fontSize = '' }
+}
+
+const cancelStudy: Story['render'] = args => ({
+  components: { PrButton, PrDialog, PrTextarea },
+  setup: () => ({ args }),
+  template: `
+    <PrDialog v-bind="args" default-open>
+      <template #trigger><PrButton>Ouvrir</PrButton></template>
+      <PrTextarea label="Motif" />
+      <template #footer>
+        <PrButton variant="secondary">Retour</PrButton>
+        <PrButton variant="danger">Annuler cette étude de cas</PrButton>
+      </template>
+    </PrDialog>
+  `,
+})
+const cancelStudyArgs = {
+  title: 'Annuler cette étude de cas ?',
+  description: 'Camille MARTIN ne pourra plus la terminer, et ses réponses ne seront pas corrigées. Une nouvelle étude de cas pourra lui être proposée plus tard. Le motif lui sera envoyé par courriel.',
+}
+
+// A large text on a phone: the title and the description alone are taller than the screen. The whole
+// dialog scrolls, its body keeping a usable height, instead of leaving no room for the field and the buttons.
+export const LargeTextOnPhone: Story = {
+  args: cancelStudyArgs,
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  beforeEach: largeText,
+  render: cancelStudy,
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0))
+    const body = dialog.querySelector<HTMLElement>('.pr-dialog__body')!
+    await expect(body.clientHeight).toBeGreaterThan(200)
+    await expect(getComputedStyle(dialog).overflowY).toBe('auto')
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth)
+    dialog.scrollTop = dialog.scrollHeight
+    const button = within(dialog).getByRole('button', { name: 'Annuler cette étude de cas' })
+    await expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom)
+    // WCAG 1.4.12, the spacing a reader may add: nothing sticks out on the side either.
+    dialog.style.letterSpacing = '0.12em'
+    dialog.style.wordSpacing = '0.16em'
+    await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth)
+    dialog.style.letterSpacing = ''
+    dialog.style.wordSpacing = ''
+    dialog.scrollTop = 0
+  },
+}
+
+// A phone held sideways, normal text: the header and the buttons stay in place, only the body scrolls,
+// and a hidden element far down in it (a native file input) does not make the dialog itself scroll.
+export const PhoneSideways: Story = {
+  args: { title: 'Modifier la fiche', description: undefined },
+  parameters: { viewport: { options: { sideways: { name: 'Sideways', styles: { width: '844px', height: '390px' } } } } },
+  globals: { viewport: { value: 'sideways' } },
+  render: args => ({
+    components: { PrButton, PrDialog, PrInput },
+    setup: () => ({ args }),
+    template: `
+      <PrDialog v-bind="args" default-open>
+        <template #trigger><PrButton>Ouvrir</PrButton></template>
+        <div class="story-column">
+          <PrInput v-for="n in 8" :key="n" :label="'Champ ' + n" />
+          <span class="pr:sr-only">Fin de la fiche</span>
+        </div>
+        <template #footer><PrButton>Enregistrer</PrButton></template>
+      </PrDialog>
+    `,
+  }),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0))
+    const body = dialog.querySelector<HTMLElement>('.pr-dialog__body')!
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight)
+    await expect(dialog.scrollHeight).toBe(dialog.clientHeight)
+    const save = within(dialog).getByRole('button', { name: 'Enregistrer' })
+    await expect(save.getBoundingClientRect().bottom).toBeLessThan(dialog.getBoundingClientRect().bottom)
+  },
+}
+
+// A short dialog is as tall as its content: the height kept for the body of a long one adds nothing to it.
+export const ShortContent: Story = {
+  args: { title: 'Renvoyer le courriel ?', description: undefined },
+  render: args => ({
+    components: { PrButton, PrDialog },
+    setup: () => ({ args }),
+    template: `
+      <PrDialog v-bind="args" default-open>
+        <template #trigger><PrButton>Ouvrir</PrButton></template>
+        <span data-testid="text">Camille MARTIN le recevra dans quelques minutes.</span>
+        <template #footer><PrButton>Renvoyer</PrButton></template>
+      </PrDialog>
+    `,
+  }),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0))
+    const body = dialog.querySelector<HTMLElement>('.pr-dialog__body')!
+    await expect(body.clientHeight).toBeLessThan(100)
+    await expect(body.scrollHeight).toBe(body.clientHeight)
+    await expect(dialog.scrollHeight).toBe(dialog.clientHeight)
   },
 }

@@ -296,6 +296,87 @@ export const TextColorPalette: Story = {
   },
 }
 
+const longText = Array.from({ length: 18 }, (_, line) => `<p>Ligne ${line + 1} de la leçon.</p>`).join('')
+const longEditor = (props = '') => () => ({
+  components: { PrRichTextEditor },
+  setup: () => ({ value: ref(longText) }),
+  template: `<PrRichTextEditor v-model="value" label="Leçon" ${props} />`,
+})
+
+/** The menu is whole: the point at each of its corners belongs to it, not to what would cut or cover it. */
+async function expectWholeMenu(menu: HTMLElement) {
+  const box = menu.getBoundingClientRect()
+  await expect(box.left).toBeGreaterThanOrEqual(0)
+  await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  for (const [x, y] of [[box.left + 12, box.top + 12], [box.right - 12, box.bottom - 12]]) {
+    await expect(menu.contains(document.elementFromPoint(x, y))).toBe(true)
+  }
+}
+
+// A phone with its keyboard open: the toolbar stuck to the top is one row that scrolls sideways, and
+// leaves the screen to the text. Every button is reached with the arrow keys, and the menus are not cut.
+export const ToolbarOnPhone: Story = {
+  parameters: { viewport: { options: { phoneKeyboard: { name: 'Phone, keyboard open', styles: { width: '390px', height: '450px' } } } } },
+  globals: { viewport: { value: 'phoneKeyboard' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toolbar = await canvas.findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeLessThan(80)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    window.scrollTo(0, 400)
+    await waitFor(() => expect(Math.round(toolbar.getBoundingClientRect().top)).toBe(0))
+
+    const buttons = within(toolbar).getAllByRole<HTMLButtonElement>('button').filter(button => !button.disabled)
+    const row = toolbar.getBoundingClientRect()
+    buttons[0].focus()
+    for (const button of buttons) {
+      await expect(button).toHaveFocus()
+      const box = button.getBoundingClientRect()
+      await expect(box.left >= row.left && box.right <= row.right).toBe(true)
+      await userEvent.keyboard('{ArrowRight}')
+    }
+
+    for (const name of ['Couleur du texte', 'Insérer un emoji']) {
+      within(toolbar).getByRole('button', { name }).focus()
+      await userEvent.keyboard('{ArrowDown}')
+      await expectWholeMenu(await canvas.findByRole('menu'))
+      await userEvent.keyboard('{Escape}')
+    }
+  },
+}
+
+// The same row under the tabs of the blocks variant.
+export const BlocksToolbarOnPhone: Story = {
+  parameters: ToolbarOnPhone.parameters,
+  globals: ToolbarOnPhone.globals,
+  render: longEditor('variant="blocks"'),
+  play: async ({ canvasElement }) => {
+    const toolbar = await within(canvasElement).findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeLessThan(80)
+  },
+}
+
+// On a computer the toolbar wraps: every button is in view, and a menu opens under its button.
+export const ToolbarOnComputer: Story = {
+  parameters: { viewport: { options: { computer: { name: 'Computer', styles: { width: '900px', height: '700px' } } } } },
+  globals: { viewport: { value: 'computer' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toolbar = await canvas.findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeGreaterThan(80)
+    await expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth)
+    const trigger = canvas.getByRole('button', { name: 'Couleur du texte' })
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    const menu = await canvas.findByRole('menu')
+    await expectWholeMenu(menu)
+    await expect(menu.getBoundingClientRect().left).toBeCloseTo(trigger.getBoundingClientRect().left, 0)
+    await expect(menu.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0)
+  },
+}
+
 // colors="extended": any color for the text and the highlight, from the brand, a wide palette, the
 // recent colors or a code, each said readable or not; the text sits on white paper in both themes.
 export const ExtendedColors: Story = {

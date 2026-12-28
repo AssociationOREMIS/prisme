@@ -13,6 +13,7 @@ import type { PrDataTableColumn, PrDataTableProps, PrDataTableRowAction, PrDataT
 import { compareDataTableValues } from './utils'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
+import { useScrollHint } from '../../scrollHint'
 
 const props = withDefaults(defineProps<PrDataTableProps>(), {
   caption: undefined,
@@ -52,6 +53,9 @@ if (!props.caption && !props.ariaLabel) {
 // Screen readers hear what changed in the table: loading, the number of rows a filter leaves,
 // the page reached (WCAG 4.1.3). Only after an action of the user, never on the first display.
 const { message: liveMessage, announce } = useLiveAnnouncer()
+
+const scroller = ref<HTMLElement | null>(null)
+const { scrollAttrs } = useScrollHint(scroller, () => props.caption ?? props.ariaLabel)
 
 const emit = defineEmits<{
   'update:selectedRows': [rows: Record<string, unknown>[]]
@@ -332,7 +336,7 @@ onBeforeUnmount(() => {
         positioned. Without a positioned scroll container they escaped its clipping and widened the
         whole page on a phone (a horizontal page scroll of 700 px at 320 px wide).
       -->
-      <div class="pr-data-table__scroll pr:relative pr:w-full pr:overflow-auto">
+      <div ref="scroller" v-bind="scrollAttrs" class="pr-data-table__scroll pr:relative pr:w-full pr:overflow-auto">
         <table
           class="pr-data-table__table pr:w-full pr:caption-bottom pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)]"
           :aria-label="caption ? undefined : ariaLabel"

@@ -90,6 +90,9 @@ export interface PrMessages {
     previous: string
     next: string
     position: (current: number, total: number) => string
+    /** Button of the testimonials going by on their own: stops them, then starts them again. */
+    pause: string
+    resume: string
     /** What screen readers call the carousel and each of its slides (`aria-roledescription`). */
     roleDescription: string
     slideRoleDescription: string
@@ -928,6 +931,8 @@ export const prMessagesFr: PrMessages = {
     previous: 'Élément précédent',
     next: 'Élément suivant',
     position: (current, total) => `Élément ${current} sur ${total}`,
+    pause: 'Mettre en pause',
+    resume: 'Reprendre',
     roleDescription: 'carrousel',
     slideRoleDescription: 'élément',
   },
@@ -1131,7 +1136,7 @@ export const prMessagesFr: PrMessages = {
     add: 'Ajouter un champ',
     addType: type => `Ajouter : ${type}`,
     hint: 'Glissez un champ sur la page, ou cliquez dessus pour le poser au milieu. Sur un champ : flèches pour le déplacer, Maj + flèches pour le redimensionner, Ctrl pour aller plus vite, Page suivante ou précédente pour changer de page, Entrée pour ses réglages, Suppr pour le supprimer.',
-    touchHint: 'Glissez un champ sur la page, ou touchez-le pour le poser au milieu. Touchez un champ posé pour le choisir, puis déplacez-le ou tirez ses coins.',
+    touchHint: 'Touchez un type de champ pour le poser au milieu de la page. Touchez un champ posé pour le choisir, puis déplacez-le ou tirez ses coins.',
     count: count => (count > 1 ? `${count} champs` : `${count} champ`),
     empty: 'Aucun champ pour l’instant.',
     nobody: 'sans signataire',

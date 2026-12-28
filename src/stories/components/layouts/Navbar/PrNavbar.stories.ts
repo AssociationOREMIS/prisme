@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { LogOut } from '@lucide/vue'
-import { expect, within } from 'storybook/test'
-import { PrButton, PrNavbar, PrNavigationMenu, PrQuickExit, PrThemeToggle } from '../../../../index'
+import { expect, waitFor, within } from 'storybook/test'
+import { PrButton, PrNavbar, PrNavbarUserMenu, PrNavigationMenu, PrQuickExit, PrThemeToggle } from '../../../../index'
 import '../../navigation.stories.css'
 
 const meta = {
@@ -160,7 +160,7 @@ export const Floating: Story = {
 // `user` slot (« Quitter vite », theme) stays in the bar. Narrow the window to see it.
 export const FloatingWithMobileMenu: Story = {
   render: () => ({
-    components: { PrButton, PrNavbar, PrNavigationMenu, PrQuickExit, PrThemeToggle },
+    components: { PrButton, PrNavbar, PrNavbarUserMenu, PrNavigationMenu, PrQuickExit, PrThemeToggle },
     setup() {
       const nav = [
         { label: 'Accueil', href: '#', active: true },
@@ -224,5 +224,119 @@ export const CustomLayout: Story = {
     const zones = [...canvasElement.querySelectorAll('.pr-navbar__inner > div:not(.pr-navbar__menu)')]
     await expect(zones.map((zone) => [...zone.classList].find((name) => /^pr-navbar__(brand|nav|actions|user|zone)$/.test(name)))).toEqual(['pr-navbar__brand', 'pr-navbar__nav', 'pr-navbar__actions', 'pr-navbar__zone', 'pr-navbar__user'])
     await expect(canvasElement.querySelector('.pr-navbar__zone--help')?.classList.contains('pr:ms-auto')).toBe(true)
+  },
+}
+
+const siteNav = [
+  { label: 'Accueil', href: '#', active: true },
+  { label: "S'informer", href: '#informer', active: false },
+  { label: 'Agir avec nous', href: '#agir', active: false },
+  { label: 'Nous contacter', href: '#contact', active: false },
+]
+
+/** The bar of a public site with a volunteer logged in, above a page that scrolls. */
+function siteBar(props = ''): Story['render'] {
+  return () => ({
+    components: { PrButton, PrNavbar, PrNavbarUserMenu, PrNavigationMenu, PrThemeToggle },
+    setup: () => ({ siteNav }),
+    template: `
+      <PrNavbar variant="floating" title="" home-href="#" ${props}>
+        <template #nav>
+          <PrNavigationMenu :items="siteNav" variant="subtle" aria-label="Navigation principale" />
+        </template>
+        <template #actions>
+          <PrButton size="sm" href="#signaler">Faire un signalement</PrButton>
+        </template>
+        <template #user>
+          <PrNavbarUserMenu name="Camille MARTIN" />
+          <PrThemeToggle />
+        </template>
+      </PrNavbar>
+      <div style="height: 120rem;" />
+    `,
+  })
+}
+
+function viewport(name: string, width: number, height: number) {
+  return {
+    parameters: { prLayout: 'fullscreen', viewport: { options: { [name]: { name, styles: { width: `${width}px`, height: `${height}px` } } } } },
+    globals: { viewport: { value: name } },
+  }
+}
+
+// A 320 px screen (WCAG 1.4.10): the account used to be drawn over the logo.
+export const FloatingSmallPhone: Story = {
+  ...viewport('smallPhone', 320, 640),
+  render: siteBar(),
+  play: async ({ canvasElement }) => {
+    const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
+    // The logo has its width once loaded.
+    await waitFor(() => expect(box('.pr-navbar__logo').width).toBeGreaterThan(100))
+    const logo = box('.pr-navbar__logo')
+    const user = box('.pr-navbar__user')
+    await expect(user.left >= logo.right || user.top >= logo.bottom).toBe(true)
+    await expect(box('.pr-navbar__menu').right).toBeLessThanOrEqual(box('.pr-navbar__inner').right)
+  },
+}
+
+// `menu-until="tablet"`: the menu up to 1024 px, for a bar whose links would take two lines there.
+export const FloatingMenuUntilTablet: Story = {
+  ...viewport('tablet', 820, 1180),
+  render: siteBar('menu-until="tablet"'),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Menu' })).toBeVisible()
+    await expect(canvasElement.querySelector('.pr-navbar__nav')).not.toBeVisible()
+    await expect(canvasElement.querySelector<HTMLElement>('.pr-navbar')!.offsetHeight).toBeLessThan(130)
+  },
+}
+
+// On two lines in a low window, the bar would hide a third of the page: it no longer follows the scroll.
+export const FloatingTooTall: Story = {
+  ...viewport('lowWindow', 820, 540),
+  render: siteBar(),
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector<HTMLElement>('.pr-navbar')!
+    await waitFor(() => expect(getComputedStyle(bar).position).toBe('relative'))
+    await expect(getComputedStyle(document.documentElement).scrollPaddingTop).toBe('8px')
+  },
+}
+
+// An app that sticks the bar under a bar of its own (`top`): on a short screen, where the bar no
+// longer follows the scroll, that offset must not push it over the page.
+export const FloatingUnderAnotherBar: Story = {
+  ...viewport('shortScreen', 1280, 480),
+  render: () => ({
+    components: { PrNavbar },
+    template: `
+      <component :is="'style'">.nav-story-admin-bar ~ .pr-navbar.pr-navbar--floating { top: 2.5rem; }</component>
+      <div class="nav-story-admin-bar" style="height: 2.5rem;">Administration</div>
+      <PrNavbar variant="floating" title="" home-href="#" />
+      <main style="height: 120rem;">Contenu</main>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('.pr-navbar')!
+    await expect(getComputedStyle(bar).position).toBe('relative')
+    await expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(within(canvasElement).getByRole('main').getBoundingClientRect().top)
+  },
+}
+
+// The login page of an app: the logo and the theme button only, which hold on one line at 300 px
+// (as wide, for the breakpoints in em, as a phone of 360 px with a text of 20 px).
+export const FloatingLogoAndTheme: Story = {
+  ...viewport('narrowPhone', 300, 640),
+  render: () => ({
+    components: { PrNavbar, PrThemeToggle },
+    template: `
+      <PrNavbar variant="floating" title="Formation" :layout="['brand', 'spacer', 'user']">
+        <template #user><PrThemeToggle /></template>
+      </PrNavbar>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
+    await waitFor(() => expect(box('.pr-navbar__logo').width).toBeGreaterThan(100))
+    await expect(box('.pr-navbar__user').top).toBeLessThan(box('.pr-navbar__logo').bottom)
+    await expect(box('.pr-navbar__user').left).toBeGreaterThanOrEqual(box('.pr-navbar__logo').right)
   },
 }

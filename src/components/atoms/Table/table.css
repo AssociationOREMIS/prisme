@@ -1,0 +1,109 @@
+/**
+ * PrTable, and the scrolling frame of PrDataTable. Plain CSS rather than utilities: the rows and
+ * cells come from the slot. The long selectors win over the utilities of PrTable whatever the order
+ * of the stylesheet (prisme.css and prisme-scoped.css differ).
+ */
+
+/* More columns on this side: the edge fades out (useScrollHint). A mask covers the header band and
+   catches no click. On screen only: on paper the width is no longer the one that was measured. */
+@media screen {
+  [data-scroll-more] {
+    --pr-scroll-fade: 3rem;
+    /* A focused link never stops under the fade. */
+    scroll-padding-inline: var(--pr-scroll-fade);
+  }
+
+  [data-scroll-more="right"] {
+    mask-image: linear-gradient(to left, transparent, #000 var(--pr-scroll-fade));
+  }
+
+  [data-scroll-more="left"] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--pr-scroll-fade));
+  }
+
+  [data-scroll-more="both"] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--pr-scroll-fade), #000 calc(100% - var(--pr-scroll-fade)), transparent);
+  }
+
+  /* The focus ring of the frame stays whole. */
+  [data-scroll-more]:focus-visible {
+    outline: 2px solid var(--pr-color-focus);
+    outline-offset: -2px;
+    mask-image: none;
+  }
+}
+
+/* `stacked`: a card per row when the component (not the screen) is narrow, so that the buttons of a
+   row are never out of sight on the right. */
+.pr-table-wrap--stacked {
+  container-type: inline-size;
+}
+
+@container (width < 48rem) {
+  .pr-table-wrap--stacked > .pr-table-wrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(caption, tbody, tfoot) {
+    display: block;
+  }
+
+  /* Kept for screen readers. */
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: var(--pr-space-3);
+    padding: var(--pr-space-4);
+    border: 1px solid var(--pr-color-border);
+    border-radius: var(--pr-radius-lg);
+    background: var(--pr-color-surface);
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr + tr {
+    margin-top: var(--pr-space-3);
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr > :is(td, th) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* Read by screen readers too: Safari drops the link with the headers once the cells are blocks. */
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--pr-color-text-muted);
+    font-size: var(--pr-font-size-xs);
+    font-weight: 400;
+  }
+
+  /* The buttons, at the bottom of the card. */
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .pr-table-wrap--stacked > .pr-table-wrap > .pr-table > :is(tbody, tfoot) > tr > :last-child > div {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

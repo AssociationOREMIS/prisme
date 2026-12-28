@@ -74,7 +74,8 @@ describe('size', () => {
     const className = document.querySelector('[role="dialog"]')?.className ?? ''
     expect(className).toContain('pr:supports-[height:100dvh]:h-[100dvh]')
     expect(className).toContain('pr:rounded-none')
-    expect(className).toContain('pr:min-[640px]:w-[calc(100%-2*var(--pr-space-4))]')
+    // Wide and high enough: a phone held sideways is wider than 640 px, and has no height to give to a margin.
+    expect(className).toContain('pr:[@media(min-width:640px)_and_(min-height:501px)]:w-[calc(100%-2*var(--pr-space-4))]')
     // No max-height of the other sizes: the height is set, and the body scrolls within it.
     expect(className).not.toContain('pr:max-h-[')
     expect(className).toContain('pr:grid-rows-[auto_minmax(0,1fr)]')
@@ -100,15 +101,16 @@ describe('size', () => {
   })
 })
 
-describe.each([['PrDialog', PrDialog], ['PrSheet', PrSheet]] as const)('%s rows', (_name, component) => {
+// The other sizes of PrDialog are laid out without rows: see the stories PhoneSideways and LargeTextOnPhone.
+describe.each([['PrDialog full', PrDialog, { size: 'full' }], ['PrSheet', PrSheet, {}]] as const)('%s rows', (_name, component, props) => {
   it('gives the body the rest of the height, so a long content scrolls', async () => {
-    mount(component, { props: { defaultOpen: true, title: 'Ajouter une convention' }, attachTo: document.body })
+    mount(component, { props: { defaultOpen: true, title: 'Ajouter une convention', ...props }, attachTo: document.body })
     await nextTick()
     expect(document.querySelector('[role="dialog"]')?.className).toContain('pr:grid-rows-[auto_minmax(0,1fr)]')
   })
 
   it('keeps a row for the footer', async () => {
-    mount(component, { props: { defaultOpen: true, title: 'Ajouter une convention' }, slots: { footer: '<button>Ajouter</button>' }, attachTo: document.body })
+    mount(component, { props: { defaultOpen: true, title: 'Ajouter une convention', ...props }, slots: { footer: '<button>Ajouter</button>' }, attachTo: document.body })
     await nextTick()
     expect(document.querySelector('[role="dialog"]')?.className).toContain('pr:grid-rows-[auto_minmax(0,1fr)_auto]')
   })

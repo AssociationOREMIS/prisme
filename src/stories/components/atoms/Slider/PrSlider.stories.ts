@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrSlider } from '../../../../components/atoms/Slider'
 import '../../../stories.css'
@@ -114,5 +114,34 @@ export const States: Story = {
     // Screen readers announce it as disabled too, not only greyed out.
     await expect(disabled).toHaveAttribute('aria-disabled', 'true')
     await expect(disabled).toHaveAttribute('aria-valuenow', '60')
+  },
+}
+
+// A finger that starts on the slider to scroll the page: the browser takes the gesture over (vertical
+// scroll allowed) and cancels it, the value goes back to what it was. A finished gesture keeps its value.
+export const ScrolledOver: Story = {
+  render: () => ({
+    components: { PrSlider },
+    setup() {
+      return { value: ref(40) }
+    },
+    template: '<div class="story-column"><PrSlider v-model="value" label="Urgence" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.querySelector<HTMLElement>('.pr-slider__root')!
+    const thumb = within(canvasElement).getByRole('slider', { name: 'Urgence' })
+    const box = root.getBoundingClientRect()
+    // Pointer 1 is the mouse, the only one a page can capture without a real finger.
+    const press = { pointerId: 1, isPrimary: true, clientX: box.left + box.width * 0.9, clientY: box.top + box.height / 2 }
+    await expect(getComputedStyle(root).touchAction).toBe('pan-y')
+
+    await fireEvent.pointerDown(root, press)
+    await waitFor(() => expect(Number(thumb.getAttribute('aria-valuenow'))).toBeGreaterThan(80))
+    await fireEvent.pointerCancel(root, press)
+    await waitFor(() => expect(thumb).toHaveAttribute('aria-valuenow', '40'))
+
+    await fireEvent.pointerDown(root, press)
+    await fireEvent.pointerUp(root, press)
+    await waitFor(() => expect(Number(thumb.getAttribute('aria-valuenow'))).toBeGreaterThan(80))
   },
 }

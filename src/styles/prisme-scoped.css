@@ -22,6 +22,7 @@
 @import "./rtl.css";
 @import "./forced-colors.css";
 @import "./editor-content.css";
+@import "../components/atoms/Table/table.css";
 @import "../components/molecules/RichTextEditor/rich-text-editor.css";
 @import "../components/molecules/AnnotatedText/annotated-text.css";
 /* The text over the pages of PrPdfViewer (`@oremis/prisme/pdf`). */

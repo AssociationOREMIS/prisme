@@ -363,7 +363,7 @@ const pageStyle = (info: PrPdfPageInfo) => ({
           type="text"
           inputmode="numeric"
           autocomplete="off"
-          class="pr-pdf-viewer__page-input pr:h-9 pr:w-12 pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-center pr:text-[color:var(--pr-color-text)] pr:tabular-nums pr:focus-visible:outline-2 pr:focus-visible:outline-offset-1 pr:focus-visible:outline-[var(--pr-color-focus)]"
+          class="pr-pdf-viewer__page-input pr:h-9 pr:w-12 pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-center pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:tabular-nums pr:focus-visible:outline-2 pr:focus-visible:outline-offset-1 pr:focus-visible:outline-[var(--pr-color-focus)]"
           :value="current"
           @change="onPageInput"
           @keydown.enter.prevent="onPageInput"

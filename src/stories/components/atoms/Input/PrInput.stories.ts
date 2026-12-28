@@ -4,7 +4,12 @@ import { expect, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
+import { PrNumberInput } from '../../../../components/atoms/NumberInput'
+import { PrTagInput } from '../../../../components/atoms/TagInput'
 import { PrCombobox } from '../../../../components/molecules/Combobox'
+import { PrCommand } from '../../../../components/molecules/Command'
+import { PrDatePicker } from '../../../../components/molecules/DatePicker'
+import { PrEditableTable } from '../../../../components/molecules/EditableTable'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import { PrSelect } from '../../../../components/molecules/Select'
 import { PrCheckbox } from '../../../../components/atoms/Checkbox'
@@ -231,5 +236,51 @@ export const SameHeightInARow: Story = {
     const heights = ['.pr-input__control', '.pr-select__trigger', '.pr-combobox__anchor']
       .map(selector => Math.round(canvasElement.querySelector(selector)!.getBoundingClientRect().height))
     await expect(new Set(heights).size).toBe(1)
+  },
+}
+
+/** Under a finger the text of the fields is 16 px, or Safari zooms the page into each of them; their height stays. */
+export const TouchTextSize: Story = {
+  render: () => ({
+    components: { PrCombobox, PrCommand, PrDatePicker, PrEditableTable, PrInput, PrNumberInput, PrSelect, PrTagInput, PrTextarea },
+    setup: () => ({ columns: [{ key: 'name', label: 'Nom' }], rows: [{ name: 'Camille MARTIN' }] }),
+    template: `
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; align-items: start;">
+        <PrInput label="Nom" model-value="Camille" />
+        <PrSelect label="Région" model-value="idf" :options="[{ value: 'idf', label: 'Paris' }]" />
+        <PrCombobox label="Ville" default-value="75" :options="[{ value: '75', label: 'Paris' }]" />
+        <PrDatePicker label="Date" model-value="2026-12-28" />
+        <PrNumberInput label="Nombre" :model-value="12" />
+        <PrTagInput label="Mots-clés" />
+        <PrTextarea label="Message" model-value="Bonjour" />
+        <PrCommand :items="[{ label: 'Accueil', value: 'home' }]" />
+        <PrEditableTable label="Personnes" :columns="columns" :model-value="rows" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const texts = '.pr-input__control, .pr-select__trigger, .pr-combobox__input, .pr-number-input__field, .pr-tag-input__input, .pr-textarea__control, .pr-command__input, .pr-editable-table__control'
+    const boxes = ['.pr-input__control', '.pr-select__trigger', '.pr-combobox__anchor', '[type="date"]', '.pr-number-input__control', '.pr-tag-input__field']
+    const sizes = () => Array.from(canvasElement.querySelectorAll(texts)).map(element => Number.parseFloat(getComputedStyle(element).fontSize))
+    const heights = () => boxes.map(selector => Math.round(canvasElement.querySelector(selector)!.getBoundingClientRect().height))
+    await expect(sizes().length).toBeGreaterThanOrEqual(9)
+    await expect(Math.max(...sizes())).toBeLessThan(16)
+
+    // The test browser has a mouse: the rules written for a finger are applied to it for a moment.
+    const coarse: CSSMediaRule[] = []
+    const collect = (rules: CSSRuleList) => {
+      for (const rule of Array.from(rules)) {
+        if (rule instanceof CSSMediaRule && rule.conditionText === '(pointer: coarse)') coarse.push(rule)
+        if ('cssRules' in rule) collect(rule.cssRules as CSSRuleList)
+      }
+    }
+    for (const sheet of Array.from(document.styleSheets)) collect(sheet.cssRules)
+    try {
+      for (const rule of coarse) rule.media.mediaText = 'all'
+      await expect(Math.min(...sizes())).toBeGreaterThanOrEqual(16)
+      await expect(heights()).toEqual(boxes.map(() => 38))
+    } finally {
+      for (const rule of coarse) rule.media.mediaText = '(pointer: coarse)'
+    }
   },
 }

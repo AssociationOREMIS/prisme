@@ -185,6 +185,130 @@ export const Interaction: Story = {
   },
 }
 
+// Phone, in the middle of a long page: the case file is read, closed and opened again. The page stays
+// where the candidate was writing, and the case file where the reading stopped.
+export const KeepsPlaces: Story = {
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  render: args => ({
+    components,
+    setup: setup(args),
+    template: `
+      <div style="padding: var(--pr-space-4);">
+        <PrWorkspace v-bind="args">
+          <template #reference>
+            <p v-for="n in 30" :key="n" style="${paragraph} padding-bottom: var(--pr-space-4);">Paragraphe {{ n }} du dossier : une situation longue, lue en plusieurs fois.</p>
+          </template>
+          ${tasks}
+          <div style="height: 1200px;" />
+        </PrWorkspace>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: /Voir le dossier/ })
+    window.scrollTo(0, 120)
+    // Focused first: unlike a real tap, user-event's click calls focus(), which scrolls the page itself.
+    button.focus({ preventScroll: true })
+    await userEvent.click(button)
+    await expect(window.scrollY).toBe(120)
+    const dialog = await screen.findByRole('dialog', { name: 'Dossier documentaire' })
+    const body = dialog.querySelector('.pr-sheet__body')!
+    await waitFor(() => expect(body.scrollHeight).toBeGreaterThan(body.clientHeight + 300))
+    body.scrollTop = 300
+    await new Promise(resolve => body.addEventListener('scroll', resolve, { once: true }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(button).toHaveFocus())
+    await expect(window.scrollY).toBe(120)
+
+    await userEvent.click(button)
+    const reopened = await screen.findByRole('dialog', { name: 'Dossier documentaire' })
+    await waitFor(() => expect(reopened.querySelector('.pr-sheet__body')!.scrollTop).toBe(300))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    window.scrollTo(0, 0)
+  },
+}
+
+// Opened by a button of the work pane (`v-model:open`): the focus goes back to that button, also when
+// the workspace gets wide enough for two columns while the sheet is open.
+export const OpenedFromTheWork: Story = {
+  render: args => ({
+    components,
+    setup: () => ({ args, open: ref(false) }),
+    template: `
+      <div data-testid="column" style="width: 500px;">
+        <PrWorkspace v-bind="args" v-model:open="open">
+          <template #reference><p style="${paragraph}">Le courriel de la famille.</p></template>
+          <PrButton type="button" @click="open = true">Relire le courriel</PrButton>
+        </PrWorkspace>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const column = canvas.getByTestId('column')
+    const link = canvas.getByRole('button', { name: 'Relire le courriel' })
+    link.focus()
+    await userEvent.keyboard('{Enter}')
+    const dialog = await screen.findByRole('dialog', { name: 'Dossier documentaire' })
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(link).toHaveFocus())
+
+    await userEvent.keyboard('{Enter}')
+    const reopened = await screen.findByRole('dialog', { name: 'Dossier documentaire' })
+    await waitFor(() => expect(reopened).toContainElement(document.activeElement as HTMLElement))
+    column.style.width = '900px'
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(link).toHaveFocus())
+
+    // Opened by its own button, which leaves with the narrow layout: the focus follows the case file.
+    column.style.width = '500px'
+    const toggle = await canvas.findByRole('button', { name: /Voir le dossier/ })
+    toggle.focus()
+    await userEvent.keyboard('{Enter}')
+    const last = await screen.findByRole('dialog', { name: 'Dossier documentaire' })
+    await waitFor(() => expect(last).toContainElement(document.activeElement as HTMLElement))
+    column.style.width = '900px'
+    await waitFor(() => expect(canvas.getByRole('region', { name: 'Dossier documentaire' })).toHaveFocus())
+  },
+}
+
+// A browser set to a text of 24px (150 %): two panes of 18rem would not fit in 800px, the workspace
+// stays on one column instead of making the page scroll sideways.
+export const LargeText: Story = {
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '24px'
+    return () => {
+      document.documentElement.style.fontSize = ''
+    }
+  },
+  render: args => ({
+    components,
+    setup: setup(args),
+    template: `
+      <div data-testid="column" style="width: 800px;">
+        <PrWorkspace v-bind="args">
+          <template #reference>${caseFile}</template>
+          ${tasks}
+        </PrWorkspace>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const column = canvas.getByTestId('column')
+    await expect(canvas.getByRole('button', { name: /Voir le dossier/ })).toBeVisible()
+    await expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth)
+
+    // Back to a normal text size, the two panes return.
+    document.documentElement.style.fontSize = ''
+    await waitFor(() => expect(canvas.getByRole('region', { name: 'Dossier documentaire' })).toBeVisible())
+  },
+}
+
 // In PrAppShell: the panes take the height left under the navbar (the default `offset`).
 export const InAppShell: Story = {
   args: { offset: undefined },

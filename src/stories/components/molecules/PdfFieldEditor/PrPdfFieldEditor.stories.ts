@@ -131,3 +131,43 @@ export const DragAcrossPages: Story = {
     await expect(posted()[0]).toMatchObject({ width: 30, height: 7 })
   },
 }
+
+// A check box, smaller than its own handles: dragged from its middle it moves, its handles around it resize it.
+export const SmallField: Story = {
+  args: { name: 'fields', defaultValue: [{ id: 'c1', type: 'checkbox', page: 1, x: 40, y: 20, width: 3, height: 2 }] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const posted = () => (JSON.parse(canvasElement.querySelector<HTMLInputElement>('input[name="fields"]')!.value) as PrPdfField[])[0]
+    const field = await canvas.findByRole('button', { name: /^Case à cocher/ }, { timeout: 20000 })
+    await waitFor(() => expect(canvasElement.querySelector('[data-pr-pdf-page="1"] canvas')).toBeTruthy(), { timeout: 20000 })
+    field.focus()
+    await waitFor(() => expect(field.querySelector('[data-corner]')).toBeTruthy())
+
+    const root = canvasElement.querySelector<HTMLElement>('.pr-pdf-field-editor')!
+    const user = userEvent.setup()
+    async function drag(from: { x: number, y: number }, dx: number, dy: number) {
+      const at = (x: number, y: number) => ({ clientX: from.x + x, clientY: from.y + y })
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: document.elementFromPoint(from.x, from.y)!, coords: at(0, 0) },
+        { target: root, coords: at(dx / 2, dy / 2) },
+        { target: root, coords: at(dx, dy) },
+        { keys: '[/MouseLeft]', target: root, coords: at(dx, dy) },
+      ])
+    }
+    const middle = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    }
+
+    await drag(middle(field), 60, 40)
+    await waitFor(() => expect(posted().x).toBeGreaterThan(45))
+    await expect(posted()).toMatchObject({ width: 3, height: 2 })
+
+    // The corner follows the pointer from where it was: it does not jump to the handle.
+    const before = field.getBoundingClientRect()
+    await drag(middle(field.querySelector('[data-corner="se"]')!), 30, 20)
+    await waitFor(() => expect(posted().width).toBeGreaterThan(3))
+    await expect(field.getBoundingClientRect().width).toBeCloseTo(before.width + 30, 0)
+    await expect(field.getBoundingClientRect().left).toBeCloseTo(before.left, 0)
+  },
+}

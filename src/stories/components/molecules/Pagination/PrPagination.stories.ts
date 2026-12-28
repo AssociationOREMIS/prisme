@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { PrPagination } from '../../../../components/molecules/Pagination'
 import '../../../stories.css'
 
@@ -77,5 +77,46 @@ export const AsLinks: Story = {
     await expect(getComputedStyle(link).backgroundColor).toBe(getComputedStyle(button).backgroundColor)
     await expect(getComputedStyle(link).textDecorationLine).toBe('none')
     await expect(link.getBoundingClientRect().height).toBe(button.getBoundingClientRect().height)
+  },
+}
+
+// On a phone: one line, « Page 10 sur 24 » between the arrows, and « Page suivante » at the same place
+// from one page to the next. Up to four pages, which fit, the page buttons stay.
+export const Phone: Story = {
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '360px', height: '640px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  render: () => ({
+    components: { PrPagination },
+    setup: () => ({ page: ref(9) }),
+    template: `
+      <div style="display: grid; gap: 1rem; width: 288px;">
+        <div style="width: 258px;"><PrPagination v-model:page="page" :page-count="24" aria-label="Pages des bénévoles" /></div>
+        <PrPagination :page="1" :page-count="3" aria-label="Pages des antennes" />
+        <PrPagination :page="1" :page-count="4" aria-label="Pages des formations" />
+        <PrPagination :page="1" :page-count="8" aria-label="Pages des sessions" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    // The web font changes the widths measured below.
+    await document.fonts.ready
+    const canvas = within(canvasElement)
+    const long = canvas.getByRole('navigation', { name: 'Pages des bénévoles' })
+    const next = within(long).getByRole('button', { name: 'Page suivante' })
+    const left = next.getBoundingClientRect().left
+    await expect(long.getBoundingClientRect().height).toBeLessThan(45)
+    await expect(within(long).getByText('Page 9 sur 24')).toBeVisible()
+    await expect(within(long).queryByRole('button', { name: 'Page 9' })).toBeNull()
+    await userEvent.click(next)
+    await expect(within(long).getByText('Page 10 sur 24')).toBeVisible()
+    await expect(next.getBoundingClientRect().left).toBe(left)
+
+    for (const [name, last] of [['Pages des antennes', 'Page 3'], ['Pages des formations', 'Page 4']]) {
+      const short = canvas.getByRole('navigation', { name })
+      await expect(within(short).getByRole('button', { name: last })).toBeVisible()
+      await expect(short.getBoundingClientRect().height).toBeLessThan(45)
+    }
+    // Page 1 of 8 shows only four items (1 2 … 8), page 2 shows five: the layout must not change between them.
+    await expect(within(canvas.getByRole('navigation', { name: 'Pages des sessions' })).getByText('Page 1 sur 8')).toBeVisible()
   },
 }

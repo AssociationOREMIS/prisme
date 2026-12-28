@@ -80,7 +80,7 @@ const textareaControlClass = computed(() => [
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
   props.size === 'lg'
     ? 'pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[1.0625rem] pr:leading-[1.6]'
-    : 'pr:p-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-normal)]',
+    : 'pr:p-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-field)] pr:leading-[var(--pr-line-height-normal)]',
   textareaResizeClass[props.resize],
 ])
 

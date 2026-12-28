@@ -144,6 +144,48 @@
 }
 
 /*
+ * On a phone (or a desktop page zoomed to 400 %), the toolbar wrapped onto five lines and, stuck to the
+ * top, hid half of the screen left by the keyboard. It is one row that scrolls sideways; the arrow
+ * keys bring each button into view. The color and emoji menus are placed from the bar around the row,
+ * not from the row itself, whose `overflow` would cut them.
+ */
+@media (max-width: 39.99rem), (max-height: 30rem) and (pointer: coarse) {
+  .pr-rich-text-editor__toolbar-bar > .pr-rich-text-editor__toolbar {
+    flex-wrap: nowrap;
+    padding-inline-end: var(--pr-space-6);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--pr-space-6);
+    scrollbar-width: thin;
+  }
+
+  .pr-rich-text-editor__toolbar-bar > .pr-rich-text-editor__toolbar > * {
+    flex-shrink: 0;
+  }
+
+  .pr-rich-text-editor__toolbar-bar .pr-rich-text-editor__color-picker,
+  .pr-rich-text-editor__toolbar-bar .pr-rich-text-editor__emoji-picker {
+    position: static;
+  }
+
+  /* The row fades out at its end: there is more to scroll to. */
+  .pr-rich-text-editor__toolbar-bar::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--pr-space-6);
+    border-radius: inherit;
+    background: linear-gradient(to right, transparent, var(--pr-color-surface));
+    pointer-events: none;
+  }
+
+  [dir="rtl"] .pr-rich-text-editor__toolbar-bar::after {
+    background: linear-gradient(to left, transparent, var(--pr-color-surface));
+  }
+}
+
+/*
  * Blocks variant (`variant="blocks"`): room on the left for the block handle (a 24 px target), the
  * placeholder on the empty block holding the cursor, and the "/" being typed.
  */

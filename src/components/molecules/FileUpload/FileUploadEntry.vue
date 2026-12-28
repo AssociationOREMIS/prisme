@@ -18,7 +18,7 @@ const props = defineProps<{
   /** Shows a thumbnail box before the name (the image, or an icon of the file's type). */
   preview: boolean
   previewUrl?: string
-  /** 44px buttons (WCAG 2.5.5), in the gallery layout. */
+  /** 44px buttons (WCAG 2.5.5), in the gallery layout. Elsewhere, on touch screens only. */
   large: boolean
   /** Id of the name, which names the group of the app's fields for this file. */
   nameId?: string
@@ -35,8 +35,10 @@ const kindIcon = computed(() => fileKindIcon(props.file))
 // The thumbnail is decorative (alt=""): the file's name is written right next to it, and what the
 // image shows is not known yet (it is what the app's alternative text field is for). An alt
 // repeating the name would be read twice, an alt that guesses would be wrong (RGAA 1.2, 1.3).
+// The name's box starts from no width: a long name, kept on one line, widened the whole field and
+// pushed the remove button off a phone screen.
 // No comment in the template: it would add a node to the list item in development.
-const buttonSize = computed(() => (props.large ? 'pr:size-11' : 'pr:size-6'))
+const buttonSize = computed(() => (props.large ? 'pr:size-11' : 'pr:size-6 pr:pointer-coarse:size-11'))
 </script>
 
 <template>
@@ -53,7 +55,7 @@ const buttonSize = computed(() => (props.large ? 'pr:size-11' : 'pr:size-6'))
     >
     <component :is="kindIcon" v-else class="pr-file-upload__type-icon" :size="28" aria-hidden="true" />
   </span>
-  <div class="pr:min-w-0 pr:grow">
+  <div class="pr:w-0 pr:min-w-0 pr:grow">
     <p :id="nameId" class="pr:m-0 pr:truncate pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]">
       {{ file.name }}
     </p>

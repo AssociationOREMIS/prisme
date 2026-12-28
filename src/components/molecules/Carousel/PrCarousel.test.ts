@@ -53,6 +53,20 @@ describe('PrCarousel', () => {
     // The quote falls back on `description`; the initial is the last word's.
     expect(cards[1].find('blockquote').text()).toBe('Réactifs et fiables.')
     expect(cards[1].find('[aria-hidden="true"]').text()).toBe('L')
-    expect(wrapper.findAll('button').map(button => button.attributes('aria-label'))).toEqual(['Élément précédent', 'Élément suivant'])
+    expect(wrapper.findAll('button').map(button => button.attributes('aria-label'))).toEqual(['Élément précédent', undefined, 'Élément suivant'])
+  })
+
+  it('has a button that pauses the testimonials and resumes them, only when they move on their own', async () => {
+    const items = [{ title: 'Camille', quote: 'Merci.' }, { title: 'Marc', quote: 'Bravo.' }]
+    const wrapper = mount(PrCarousel, { props: { variant: 'testimonials', items } })
+    const button = wrapper.find('button.pr-carousel__pause')
+    expect(button.text()).toBe('Mettre en pause')
+    await button.trigger('click')
+    expect(button.text()).toBe('Reprendre')
+    await button.trigger('click')
+    expect(button.text()).toBe('Mettre en pause')
+
+    await wrapper.setProps({ autoplay: false })
+    expect(wrapper.find('.pr-carousel__pause').exists()).toBe(false)
   })
 })

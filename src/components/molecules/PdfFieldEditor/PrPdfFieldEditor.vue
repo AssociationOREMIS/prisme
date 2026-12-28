@@ -10,6 +10,7 @@ import { PrInput } from '../../atoms/Input'
 import { PrNumberInput } from '../../atoms/NumberInput'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { dragCorner, clampRect, moveRect, newZoneId, resizeRect, type PrImageAnnotatorCorner, type PrImageAnnotatorRect } from '../ImageAnnotator/geometry'
+import { cornerHandles, handleClass, handleDotClass, handleMiddleClass } from '../ImageAnnotator/handles'
 import { PrPdfViewer, type PrPdfPageInfo, type PrPdfSource } from '../PdfViewer'
 import { PrSelect } from '../Select'
 import {
@@ -217,7 +218,7 @@ function changePage(id: string, page: number): void {
 type Gesture = { pointerId: number, startX: number, startY: number, active: boolean, clientX: number, clientY: number } & (
   | { kind: 'new', type: PrPdfFieldType }
   | { kind: 'move', id: string, before: PrPdfField, grabX: number, grabY: number }
-  | { kind: 'resize', id: string, before: PrPdfField, corner: PrImageAnnotatorCorner }
+  | { kind: 'resize', id: string, before: PrPdfField, corner: PrImageAnnotatorCorner, grabX: number, grabY: number }
 )
 let gesture: Gesture | null = null
 let scrollFrame = 0
@@ -250,8 +251,14 @@ const pointerState = (event: PointerEvent) => ({ pointerId: event.pointerId, sta
 const ignored = (event: PointerEvent) => props.readonly || gesture !== null || (event.pointerType === 'mouse' && event.button !== 0)
 
 function onTypePointerDown(event: PointerEvent, type: PrPdfFieldType): void {
-  if (ignored(event) || !pages.value.length) return
+  // A finger only taps a type: dragging from these buttons, above the pages, scrolls the page.
+  if (event.pointerType === 'touch' || ignored(event) || !pages.value.length) return
   begin(event, { ...pointerState(event), kind: 'new', type })
+}
+
+/** A pen does drag a type: without this, the page would scroll under it and cancel the gesture. */
+function onTypeTouchMove(event: TouchEvent): void {
+  if (gesture) event.preventDefault()
 }
 
 function onFieldPointerDown(event: PointerEvent, field: PrPdfField): void {
@@ -265,7 +272,7 @@ function onFieldPointerDown(event: PointerEvent, field: PrPdfField): void {
   const corner = (event.target as Element).closest<HTMLElement>('[data-corner]')?.dataset.corner as PrImageAnnotatorCorner | undefined
   const box = element.getBoundingClientRect()
   begin(event, corner && wasSelected
-    ? { ...pointerState(event), kind: 'resize', id: field.id, before: { ...field }, corner }
+    ? { ...pointerState(event), kind: 'resize', id: field.id, before: { ...field }, corner, grabX: event.clientX - (corner.endsWith('e') ? box.right : box.left), grabY: event.clientY - (corner.startsWith('s') ? box.bottom : box.top) }
     : { ...pointerState(event), kind: 'move', id: field.id, before: { ...field }, grabX: event.clientX - box.left, grabY: event.clientY - box.top })
 }
 
@@ -315,7 +322,7 @@ function follow(): void {
   }
   const sheet = viewer.value?.pageElement(gesture.before.page)?.getBoundingClientRect()
   if (!sheet?.width) return
-  const point = { x: ((clientX - sheet.left) / sheet.width) * 100, y: ((clientY - sheet.top) / sheet.height) * 100 }
+  const point = { x: ((clientX - gesture.grabX - sheet.left) / sheet.width) * 100, y: ((clientY - gesture.grabY - sheet.top) / sheet.height) * 100 }
   fields.value = patched(gesture.id, dragCorner(rectOf(gesture.before), gesture.corner, point, PR_PDF_FIELD_MIN_SIZE))
 }
 
@@ -430,12 +437,6 @@ onBeforeUnmount(() => cancelAnimationFrame(scrollFrame))
 
 defineExpose({ addField: addInView, removeField, goToPage: (page: number) => viewer.value?.goToPage(page) })
 
-const corners: { corner: PrImageAnnotatorCorner, class: string }[] = [
-  { corner: 'nw', class: 'pr:left-0 pr:top-0 pr:cursor-nwse-resize' },
-  { corner: 'ne', class: 'pr:left-full pr:top-0 pr:cursor-nesw-resize' },
-  { corner: 'sw', class: 'pr:left-0 pr:top-full pr:cursor-nesw-resize' },
-  { corner: 'se', class: 'pr:left-full pr:top-full pr:cursor-nwse-resize' },
-]
 const fieldStyle = (field: PrPdfField) => ({
   'left': `${field.x}%`,
   'top': `${field.y}%`,
@@ -470,10 +471,11 @@ const fieldStyle = (field: PrPdfField) => ({
               :key="type"
               type="button"
               :data-pdf-type="type"
-              class="pr-pdf-field-editor__type pr:inline-flex pr:min-h-11 pr:cursor-grab pr:touch-none pr:select-none pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:text-[color:var(--pr-color-text)] pr:hover:not-aria-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:aria-disabled:cursor-not-allowed pr:aria-disabled:opacity-50"
+              class="pr-pdf-field-editor__type pr:inline-flex pr:min-h-11 pr:cursor-grab pr:touch-manipulation pr:select-none pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:text-[color:var(--pr-color-text)] pr:hover:not-aria-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:aria-disabled:cursor-not-allowed pr:aria-disabled:opacity-50"
               :aria-label="t.addType(t.types[type])"
               :aria-disabled="pages.length ? undefined : 'true'"
               @pointerdown="onTypePointerDown($event, type)"
+              @touchmove="onTypeTouchMove"
               @click="onTypeClick(type)"
             >
               <component :is="pdfFieldIcons[type]" :size="18" class="pr:shrink-0" aria-hidden="true" />{{ t.types[type] }}
@@ -497,7 +499,7 @@ const fieldStyle = (field: PrPdfField) => ({
             :key="field.id"
             type="button"
             :data-pdf-field="field.id"
-            class="pr-pdf-field-editor__field pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:block pr:select-none pr:[container-type:size] pr:rounded-[2px] pr:border-2 pr:border-solid pr:border-[var(--pr-pdf-field-color)] pr:bg-[color-mix(in_srgb,var(--pr-pdf-field-color)_16%,white)] pr:p-0 pr:text-[#1b1c3a] pr:opacity-90 pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
+            class="pr-pdf-field-editor__field pr:[--pr-handle:1rem] pr:pointer-coarse:[--pr-handle:2rem] pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:block pr:select-none pr:[container-type:size] pr:rounded-[2px] pr:border-2 pr:border-solid pr:border-[var(--pr-pdf-field-color)] pr:bg-[color-mix(in_srgb,var(--pr-pdf-field-color)_16%,white)] pr:p-0 pr:text-[#1b1c3a] pr:opacity-90 pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
             :class="[
               field.required === false ? 'pr:border-dashed' : '',
               readonly ? 'pr:cursor-default' : (selectedId === field.id ? 'pr-pdf-field-editor__field--selected pr:z-[3] pr:touch-none pr:shadow-[0_0_0_3px_color-mix(in_srgb,var(--pr-pdf-field-color)_35%,transparent)]' : ''),
@@ -517,15 +519,16 @@ const fieldStyle = (field: PrPdfField) => ({
               <span v-if="field.type !== 'checkbox'" class="pr:truncate">{{ fieldText(field) }}</span>
             </span>
             <template v-if="selectedId === field.id && !readonly">
+              <span :class="handleMiddleClass" aria-hidden="true" />
               <span
-                v-for="handle in corners"
+                v-for="handle in cornerHandles"
                 :key="handle.corner"
                 :data-corner="handle.corner"
-                class="pr-pdf-field-editor__handle pr:absolute pr:grid pr:size-4 pr:-translate-x-1/2 pr:-translate-y-1/2 pr:touch-none pr:place-items-center pr:pointer-coarse:size-8"
-                :class="handle.class"
+                class="pr-pdf-field-editor__handle"
+                :class="[handleClass, handle.class]"
                 aria-hidden="true"
               >
-                <span class="pr:block pr:size-2.5 pr:rounded-full pr:border-2 pr:border-solid pr:border-[var(--pr-pdf-field-color)] pr:bg-white" />
+                <span class="pr:[--pr-handle-dot:0.625rem] pr:border-[var(--pr-pdf-field-color)] pr:bg-white" :class="handleDotClass" />
               </span>
             </template>
           </button>

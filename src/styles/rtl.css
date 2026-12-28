@@ -42,7 +42,7 @@
 }
 
 /* Sidebar mobile flyout: anchor to the right edge instead of the left */
-@media (width <= 780px) {
+@media (width < 48.75em) {
   [dir="rtl"] .pr-sidebar[data-mobile-expanded="true"] {
     right: 0;
     left: auto;

@@ -118,7 +118,7 @@ function onKeydown(event: KeyboardEvent) {
       <Search :size="16" aria-hidden="true" />
       <input
         v-model="query"
-        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
         :placeholder="placeholder ?? messages.command.placeholder"
         :aria-label="placeholder ?? messages.command.placeholder"
         role="combobox"

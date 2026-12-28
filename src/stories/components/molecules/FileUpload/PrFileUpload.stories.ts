@@ -388,3 +388,15 @@ export const Playground: Story = {
     template: '<div class="story-column"><PrFileUpload v-model="files" v-bind="args" /></div>',
   }),
 }
+
+// A long file name on a small phone is cut, and the button that removes the file stays on the screen.
+export const LongNameOnPhone: Story = {
+  parameters: { viewport: { options: { smallPhone: { name: 'Small phone', styles: { width: '320px', height: '568px' } } } } },
+  globals: { viewport: { value: 'smallPhone' } },
+  play: async ({ canvasElement }) => {
+    await userEvent.upload(fileInput(canvasElement), pdf('extrait-de-casier-judiciaire-bulletin-numero-3.pdf'))
+    const remove = await within(canvasElement).findByRole('button', { name: /^Supprimer extrait/ })
+    await expect(remove.getBoundingClientRect().right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  },
+}

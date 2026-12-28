@@ -58,6 +58,8 @@ describe('PrFileUpload', () => {
     expect(items).toHaveLength(2)
     expect(items[0]!.classes()).toEqual(expect.arrayContaining(['pr:flex', 'pr:items-center']))
     expect(wrapper.get('.pr-file-upload__remove').classes()).toContain('pr:size-6')
+    // A finger needs a larger target than the mouse.
+    expect(wrapper.get('.pr-file-upload__remove').classes()).toContain('pr:pointer-coarse:size-11')
   })
 
   it('shows a decorative thumbnail for each image and a type icon for other files', () => {

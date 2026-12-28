@@ -60,3 +60,27 @@ export const Default: Story = {
     await expect(box('narrow', '.pr-page-header__actions').top).toBeGreaterThanOrEqual(box('narrow', '.pr-page-header__title').bottom)
   },
 }
+
+// The room left on a 360 px wide phone: a long word or an e-mail address wraps, the page never
+// scrolls sideways, and the description and actions stay on the screen.
+export const LongTitle: Story = {
+  render: () => ({
+    components: { PrButton, PrPageHeader },
+    setup: () => ({ titles: ['Établissements', 'Accompagnement personnalisé', 'camille.martin@oremis.fr'] }),
+    template: `
+      <div v-for="title in titles" :key="title" data-column style="width: 258px; margin-bottom: 2rem;">
+        <PrPageHeader :title="title" description="Demandes suivies par votre antenne, de la plus récente à la plus ancienne.">
+          <template #actions><PrButton action="add">Ajouter</PrButton></template>
+        </PrPageHeader>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    for (const column of Array.from(canvasElement.querySelectorAll('[data-column]'))) {
+      for (const part of Array.from(column.querySelectorAll('*'))) {
+        await expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(column.getBoundingClientRect().right + 0.5)
+      }
+      await expect(column.scrollWidth).toBeLessThanOrEqual(258)
+    }
+  },
+}

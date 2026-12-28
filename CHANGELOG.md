@@ -11,6 +11,9 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - Nouveau : `getPrLoadFailedScript()`, petit script facultatif pour les layouts Blade, qui affiche un message et un bouton pour recharger quand le script de l'app ne se charge pas.
 - Nouvelles sections de textes `navigation` et `loadFailed` dans les messages, en francais et en anglais.
 - **Nouvelle option `keep-draft`** (les memes composants, desactivee par defaut) : le texte commence est garde dans le `v-model` quand le composant disparait (changement d'etape). Pour `PrImageAnnotator` et `PrMediaPlayer`, il est aussi dans le champ cache de `name`.
+- **Nouvelle option `menu-until="tablet"`** (`PrNavbar variant="floating"`) : garde le menu mobile jusqu'a 1024 px, pour une barre dont les liens passent sur deux lignes sur une tablette. Par defaut (`phone`), le menu s'arrete toujours a 780 px.
+- Nouveaux textes `carousel.pause` et `carousel.resume` dans les messages, en francais et en anglais.
+- Nouvelle option `stacked` de `PrTable` (desactivee par defaut) : dans moins de 48rem de large, chaque ligne devient une carte, et ses boutons restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte.
 
 ### Corrections
 
@@ -20,8 +23,8 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - Session expiree (419) : le formulaire recoit un nouveau jeton CSRF et peut etre renvoye sans rien ressaisir, autant de fois que necessaire. Si la session est finie, un lien permet de se reconnecter dans un nouvel onglet.
 - Hors ligne, envoyer un formulaire ou suivre un lien n'affiche plus la page d'erreur du navigateur : la page reste en place avec un message.
 - Un composant dont le fichier ne se charge pas est redemande deux fois, puis remplace par un message avec un bouton « Réessayer » au lieu de disparaitre. Il revient aussi tout seul avec le reseau. Option `onLoadError` de `registerPrisme`.
-- le bouton d'un formulaire reste occupe jusqu'a l'arrivee de la page suivante, meme quand le navigateur la recharge en entier : un deuxieme clic n'envoie plus le formulaire deux fois.
-- cliquer sur un lien interne dans un texte en cours d'edition place le curseur au lieu de quitter la page.
+- Le bouton d'un formulaire reste occupe jusqu'a l'arrivee de la page suivante, meme quand le navigateur la recharge en entier : un deuxieme clic n'envoie plus le formulaire deux fois.
+- Cliquer sur un lien interne dans un texte en cours d'edition place le curseur au lieu de quitter la page.
 - Precedent puis Suivant avant l'arrivee de la page n'affiche plus le contenu d'une page sous l'adresse d'une autre.
 - **Un choix obligatoire oublie se voit enfin** (`PrSelect`, `PrRadioGroup`, `PrCheckbox`, `PrSwitch`) : a l'envoi d'un formulaire sans `novalidate`, la page sautait tout en haut et aucun message n'apparaissait. Le champ natif cache est maintenant place sur son controle : la page ne bouge plus et la bulle du navigateur s'affiche au bon endroit, y compris dans un tableau, une fenetre ou une zone qui defile. L'apparence au repos ne change pas.
 - **La molette ne change plus un nombre** (`PrNumberInput`, et `PrInput` avec `type="number"`) : faire defiler la page avec la souris sur le champ changeait 12 en 11. Le champ perd maintenant le focus, la valeur reste et la page defile. Le clavier et les boutons + et - ne changent pas.
@@ -44,6 +47,49 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - **`PrPdfFieldFiller` : toucher a cote de la fenetre ne perd plus une signature faite ou un texte modifie mais pas valide.** S'il n'y a rien a perdre (nom propose, dessin efface), la fenetre se ferme comme avant. La croix, « Annuler » et Echap la ferment toujours. `PrSignaturePad` expose `made`, vrai quand la personne a fait quelque chose.
 - **`PrSignaturePad` : regarder un autre onglet n'efface plus la signature de depart.** Elle reste tant que la personne n'en dessine, n'en ecrit ou n'en importe pas une autre. `update:modelValue` et `change` ne sont plus emis quand la signature n'a pas change.
 - **`PrDialog` ne se ferme plus au clic a cote quand un champ a ete modifie** : un motif deja ecrit etait perdu pour un clic ou un appui sur le fond gris. La croix et Echap ferment toujours, une fenetre sans modification se ferme comme avant, et tout repart a zero a chaque ouverture. Les listes, cases et interrupteurs comptent aussi hors d'un `<form>`, de meme qu'un champ ou une couleur changes dans un `PrPopover` ouvert depuis la fenetre ; une valeur posee par l'app ne compte pas. Une fois le formulaire envoye et remplace par un message, le clic a cote ferme de nouveau. Une app qui ecoute `@interact-outside` decide elle-meme. `PrSheet` ne change pas.
+- `PrSidebar` accepte `mobile="drawer"` : sur telephone, la colonne d'icones disparait, la page prend toute la largeur et `PrNavbar` affiche tout seul un bouton « Menu » qui ouvre le menu avec les noms, y compris dans une page Blade ou les deux composants sont separes. Par defaut (`mobile="rail"`), la colonne de 70 px reste. Le squelette de page a la classe assortie `pr-sk-page__sidebar--drawer`.
+- Sur telephone, le bouton qui ouvre `PrSidebar` est maintenant en haut de la colonne d'icones, avec le mot « Menu » (puis « Fermer le menu »), au lieu d'une fleche sans texte tout en bas.
+- Dans un `PrSidebar` etroit, toucher une entree qui a des sous-pages ouvre le menu sur ces sous-pages. Avant, rien ne se passait a l'ecran et le groupe se repliait sans qu'on le voie. Sur ordinateur, le menu reduit s'elargit et emet `update:collapsed`. Sur telephone, le menu ouvert a toujours son bouton « Fermer le menu », meme avec `collapsible` a `false`.
+- Le menu lateral suit la taille de texte reglee dans le navigateur : avec un texte agrandi, il passe plus tot en colonne d'icones, et cette colonne ne depasse plus un cinquieme de l'ecran d'un telephone. Rien ne change a la taille de texte habituelle.
+- A exactement 780 px de large, le menu lateral n'est plus a moitie en mode telephone : son bouton le reduit bien, sans voile gris sur la page.
+- Sur un telephone tenu a l'horizontale, le menu lateral ouvert et son voile prennent toute la hauteur de l'ecran, et la colonne d'icones ne depasse plus sous l'ecran dans une app qui ne defile pas.
+- Le compteur rouge des entrees de `PrSidebar` est un peu plus grand et suit la taille du texte.
+- `PrNavbar` : les seuils suivent la taille du texte reglee dans le navigateur. Avec un texte agrandi, la barre flottante passe plus tot au menu mobile au lieu de s'etaler sur plusieurs lignes. Rien ne change avec un texte de taille normale sur un telephone de 390 px, une tablette ou un ordinateur.
+- `PrNavbar variant="floating"` : une barre plus haute que 30 % de la fenetre ne suit plus le defilement, pour laisser la place de lire.
+- `PrNavbar` : sur un ecran peu haut, une barre decalee par l'app (`top`, par exemple sous une barre d'administration) ne descend plus sur le contenu de la page.
+- `PrNavbar` : sur un petit telephone ou avec un texte agrandi, le compte, le theme et le menu de la barre flottante ne se posent plus sur le logo. Le bouton du compte se resserre et, si la place manque encore, le logo prend sa propre ligne. Dans la barre des apps, un titre qui serait coupe au milieu d'un mot n'est plus lu que par les lecteurs d'ecran.
+- `PrCarousel variant="testimonials"` : un bouton « Mettre en pause » / « Reprendre » s'affiche sous les cartes quand elles defilent seules. Toucher une carte arrete aussi le defilement, et les lecteurs d'ecran annoncent la carte affichee apres une fleche ou un glissement.
+- `PrCarousel variant="testimonials"` : les cartes se deplacent au doigt. Sur telephone, les fleches sont sous les cartes et ne cachent plus le texte.
+- `PrCombobox` : toucher ou cliquer le champ, ou sa fleche, ouvre la liste, comme `PrSelect`. Le passage au clavier avec Tab ne l'ouvre pas.
+- `PrCombobox` : en recherche sur le serveur, l'aide « Tapez au moins 2 caractères » s'affiche a chaque ouverture, meme quand un choix est deja fait. Seul le texte tape est cherche : le libelle du choix n'est plus envoye au serveur a l'affichage de la page ni apres un choix.
+- `PrCombobox` : en choix simple, le clic qui ouvre la liste selectionne le texte du choix, et la frappe le remplace (« Can » donnait « FranceCan » et aucun resultat).
+- `PrCombobox` : effacer le texte a la main retire le choix, comme la petite croix. Avant, l'ancien choix revenait en quittant le champ et partait quand meme avec le formulaire. Un champ `required` garde son choix tant qu'un autre n'est pas pris.
+- Sur ecran tactile, le texte des champs passe a 16 px : Safari sur iPhone n'agrandit plus la page a chaque champ touche. La hauteur des champs d'une ligne ne change pas, et rien ne change a la souris. Le nouveau token `--pr-font-size-field` regle cette taille, `--pr-font-size-md` reste le meme.
+- `PrTagInput` : sur Android, la virgule valide bien le mot. « a, b » donne deux etiquettes, aussi en quittant le champ ou avec Entree.
+- `PrSlider` : faire defiler la page en partant du curseur fait defiler la page et ne change plus la valeur.
+- `PrDialog` : avec un texte agrandi sur telephone, ou une page zoomee, une fenetre au titre et a la description longs ne cache plus son contenu ni ses boutons. Le corps garde une hauteur utile et la fenetre entiere defile quand la place manque. Rien ne change avec un texte normal.
+- `PrDialog` : la taille `full` prend vraiment tout l'ecran sur un telephone couche (ecran de 500 px de haut ou moins), sans marge et avec un en-tete reduit.
+- `PrAlertDialog` : un mot trop long pour la fenetre, avec un grand texte, passe a la ligne au lieu de pousser le titre et les boutons hors du bord.
+- `PrDropdownMenu` : un menu plus long que l'ecran s'arrete au bord et defile, a la souris, au doigt et au clavier.
+- `PrImageViewer` : l'image est plus grande sur un telephone couche, et la description n'est plus ecrite sous l'image quand elle est deja le titre de la visionneuse.
+- `PrRichTextEditor` : sur telephone, la barre d'outils tient sur une seule ligne qui defile de cote (52 px au lieu de 213), et le texte garde l'ecran quand le clavier est ouvert. Tous les boutons restent accessibles au doigt et aux fleches du clavier, et les menus des couleurs et des emojis s'ouvrent en entier. Rien ne change sur ordinateur.
+- `PrPdfFieldEditor` et `PrImageAnnotator` : un petit champ (une case a cocher) ou une petite zone se deplace enfin par son milieu, au doigt comme a la souris, au lieu de s'agrandir. Ses poignees se placent autour de lui, et un coin ne saute plus sous le pointeur quand on le saisit. Dans `PrImageAnnotator`, tant que « Tracer une zone » est actif, les poignees restent sur les coins, pour pouvoir tracer une autre petite zone juste a cote.
+- `PrPdfFieldEditor` : au doigt, la page defile aussi depuis les boutons de champs. Toucher un bouton pose le champ au milieu de la page ; le glisser depuis ces boutons reste possible a la souris et au stylet. L'aide sur ecran tactile le dit.
+- `PrFileUpload` : les boutons Supprimer et Reessayer font 44 px sur ecran tactile dans la liste simple aussi.
+- `PrFileUpload` : un nom de fichier long est coupe par des points de suspension, au lieu d'elargir le champ et de pousser le bouton Supprimer hors de l'ecran d'un telephone.
+- Un tableau plus large que son cadre (`PrTable`, `PrDataTable`) s'estompe du cote ou des colonnes sont cachees : on voit qu'il faut le faire glisser. S'il ne contient ni lien, ni bouton, ni champ, il prend le focus au clavier pour pouvoir defiler, seulement quand il deborde.
+- `PrPageHeader` et les titres de `PrTypography` : un mot long ou une adresse e-mail passe a la ligne au lieu d'elargir toute la page sur telephone. La taille des titres ne change pas.
+- `PrPageHeader` et `PrHero` : sur telephone, un mot du titre de 14 lettres ou plus peut etre coupe avec un trait d'union, si le navigateur sait laisser les mots courts entiers et si la langue de la page est indiquee (`lang="fr"`).
+- `PrHero` : un mot long du titre ou du texte n'est plus coupe au bord sur un ecran tres etroit ou avec un zoom de 400 %, y compris avec `align="center"` ou une image a cote.
+- `PrEmbed` : la demande d'accord ne depasse plus de l'ecran sur telephone avec `aspect-ratio`.
+- `PrButton` : un texte sur plusieurs lignes ne touche plus les bords en haut et en bas. Un bouton sur une ligne garde la meme hauteur.
+- `PrBadge` : une etiquette plus large que la place disponible passe a la ligne au lieu d'elargir la page. Les autres restent sur une ligne, y compris dans les tableaux.
+- `PrPagination` : sur telephone, une pagination de 5 pages ou plus tient sur une ligne, avec « Page 10 sur 24 » entre les deux fleches. « Page suivante » reste au meme endroit d'une page a l'autre. Jusqu'a 4 pages, les numeros restent affiches.
+- `PrSortableList` : dans une liste de moins de 18rem de large (telephone, liste dans une liste), la poignee et les boutons « Monter » / « Descendre » passent au-dessus du contenu, qui prend toute la largeur. Les titres et les boutons ne se chevauchent plus.
+- `PrWorkspace` : fermer le dossier sur telephone ne fait plus defiler la page, le focus revient au bouton « Voir le dossier » sans bouger la question en cours. Un dossier ouvert par un autre bouton de la page (`v-model:open`) rend toujours le focus a ce bouton.
+- `PrWorkspace` : si l'ecran s'elargit pendant que le dossier est ouvert, le focus n'est plus perdu quand il etait sur le bouton de fermeture : il passe au volet du dossier.
+- `PrWorkspace` : le dossier rouvert sur telephone reprend la ou la lecture s'etait arretee, au lieu de revenir tout en haut.
+- `PrWorkspace` : le seuil `breakpoint` grandit avec la taille de texte choisie dans le navigateur (1080 px a 150 % au lieu de 720). Le deuxieme volet ne sort plus de l'ecran avec un texte agrandi. Rien ne change a la taille normale.
 
 ## 1.0.0-rc.29 (2026-12-24)
 

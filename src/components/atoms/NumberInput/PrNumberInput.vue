@@ -217,7 +217,7 @@ defineOptions({ inheritAttrs: false })
         :id="inputId"
         :inputmode="inputMode"
         v-bind="$attrs"
-        class="pr-number-input__field pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-md)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)] pr:[appearance:textfield] pr:[&::-webkit-inner-spin-button]:appearance-none pr:[&::-webkit-outer-spin-button]:appearance-none"
+        class="pr-number-input__field pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)] pr:[appearance:textfield] pr:[&::-webkit-inner-spin-button]:appearance-none pr:[&::-webkit-outer-spin-button]:appearance-none"
         type="number"
         :value="inputValue"
         :min="min"

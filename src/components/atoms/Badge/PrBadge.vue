@@ -21,12 +21,15 @@ const props = withDefaults(defineProps<PrBadgeProps>(), {
 
 const badgeBaseClass = [
   'pr-badge',
-  'pr:inline-flex pr:w-fit pr:items-center pr:whitespace-nowrap pr:border',
+  // On one line, and the cells and rows around it still make room for its whole text (w-max, shrink-0):
+  // it only wraps when it is wider than its container, instead of widening the page.
+  'pr:inline-flex pr:w-max pr:max-w-full pr:shrink-0 pr:items-center pr:[overflow-wrap:break-word] pr:border',
   'pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-tight)]',
 ]
 
 const badgeShapeClass: Record<NonNullable<PrBadgeProps['shape']>, string> = {
-  pill: 'pr:min-h-[1.375rem] pr:rounded-[var(--pr-radius-full)] pr:px-[var(--pr-space-2)] pr:py-[0.125rem] pr:font-[650]',
+  // 0.75rem: round ends on one line, soft corners on two.
+  pill: 'pr:min-h-[1.375rem] pr:rounded-[min(var(--pr-radius-full),0.75rem)] pr:px-[var(--pr-space-2)] pr:py-[0.125rem] pr:font-[650]',
   tag: 'pr-badge--tag pr:rounded-[var(--pr-radius-sm)] pr:border-transparent pr:px-[0.375rem] pr:py-[0.125rem] pr:font-semibold',
 }
 

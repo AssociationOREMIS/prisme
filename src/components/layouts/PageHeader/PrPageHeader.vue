@@ -28,7 +28,9 @@ const messages = usePrMessages()
   <!-- Link back, title and description on the left, actions on the right; the actions go below
        the title when there is no room. A div, not a <header>: outside <main> that would be a second
        banner landmark next to the navbar's. -->
-  <div class="pr-page-header pr:grid pr:gap-[var(--pr-space-2)]">
+  <!-- minmax(0,1fr) and break-word: a long word or an e-mail address as the title wraps instead of widening the page.
+       On a phone, words of 14 letters or more are cut with a hyphen, where the browser can leave the shorter ones whole. -->
+  <div class="pr-page-header pr:grid pr:grid-cols-[minmax(0,1fr)] pr:[overflow-wrap:break-word] pr:gap-[var(--pr-space-2)]">
     <!-- min-h-6: the back link, a line of small text, stays a 24 px high touch target (WCAG 2.5.8). -->
     <a
       v-if="backHref"
@@ -39,8 +41,8 @@ const messages = usePrMessages()
       {{ backLabel ?? messages.common.back }}
     </a>
     <div class="pr:flex pr:flex-wrap pr:items-start pr:justify-between pr:gap-[var(--pr-space-4)]">
-      <div class="pr-page-header__heading pr:grid pr:min-w-0 pr:flex-[1_1_20rem] pr:gap-[var(--pr-space-2)]">
-        <PrTypography variant="h1" class="pr-page-header__title">
+      <div class="pr-page-header__heading pr:grid pr:min-w-0 pr:grid-cols-[minmax(0,1fr)] pr:flex-[1_1_20rem] pr:gap-[var(--pr-space-2)]">
+        <PrTypography variant="h1" class="pr-page-header__title pr:max-[30rem]:supports-[hyphenate-limit-chars:14]:hyphens-auto pr:[hyphenate-limit-chars:14_4_4]">
           <slot name="title">{{ title }}</slot>
         </PrTypography>
         <div v-if="description || $slots.description" class="pr-page-header__description pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">

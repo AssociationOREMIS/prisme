@@ -144,6 +144,118 @@ export const Nested: Story = {
   },
 }
 
+/**
+ * On a phone, a list inside another one: narrower than 18rem, the grip and the buttons of a row go
+ * above its content, which keeps the whole width. The outer list, wider, stays on one line.
+ */
+export const NarrowNested: Story = {
+  render: () => ({
+    components: { PrBadge, PrSortableList },
+    setup: () => ({
+      modules: ref<PlanModule[]>([
+        { id: 1, title: 'Accueil', lessons: [{ id: 1, title: 'Bienvenue dans la formation' }, { id: 2, title: 'Se presenter au groupe' }] },
+        { id: 2, title: 'Reperer', lessons: [{ id: 3, title: 'Les signes a reperer' }] },
+      ]),
+    }),
+    template: `
+      <div style="width: 316px">
+        <PrSortableList v-model="modules" aria-label="Modules">
+          <template #default="{ item: module }">
+            <section style="display: grid; gap: var(--pr-space-3); padding: var(--pr-space-4); border: 1px solid var(--pr-color-border); border-radius: var(--pr-radius-lg)">
+              <strong>{{ module.title }}</strong>
+              <PrSortableList v-model="module.lessons" group="narrow-lessons" :list-id="module.id" :aria-label="'Lecons de ' + module.title">
+                <template #default="{ item }">
+                  <div data-testid="lesson" style="display: flex; flex-wrap: wrap; gap: var(--pr-space-2); padding: var(--pr-space-2); border: 1px solid var(--pr-color-border); border-radius: var(--pr-radius-md)">
+                    <span>{{ item.title }}</span><PrBadge>Publiee</PrBadge>
+                  </div>
+                </template>
+              </PrSortableList>
+            </section>
+          </template>
+        </PrSortableList>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const box = (element: Element) => element.getBoundingClientRect()
+    const button = (name: string) => canvas.getByRole('button', { name })
+
+    // The lesson takes the whole width of its list, under its grip and its buttons.
+    const lesson = canvas.getAllByTestId('lesson')[0]!
+    const row = lesson.closest('li')!
+    const grip = button('Déplacer Bienvenue dans la formation')
+    const up = button('Monter Bienvenue dans la formation')
+    const down = button('Descendre Bienvenue dans la formation')
+    await expect(box(lesson).width).toBeCloseTo(box(row).width, 0)
+    await expect(box(lesson).top).toBeGreaterThanOrEqual(box(grip).bottom)
+    await expect(box(up).top).toBe(box(grip).top)
+    await expect(box(down).right).toBeCloseTo(box(row).right, 0)
+
+    // The list of modules is wide enough: its buttons stay beside the content.
+    const module = lesson.closest('section')!
+    await expect(box(button('Descendre Accueil')).left).toBeGreaterThan(box(module).right)
+
+    // The copy that follows the pointer keeps the layout of its row.
+    const height = box(row).height
+    // One user for the whole gesture: it remembers the pressed button.
+    const user = userEvent.setup()
+    await user.pointer([
+      { keys: '[MouseLeft>]', target: grip },
+      { coords: { clientX: box(grip).left + 10, clientY: box(grip).top + 24 } },
+    ])
+    const overlay = document.querySelector('.pr-sortable-list__overlay')!
+    await expect(box(overlay).height).toBeCloseTo(height, 0)
+    await user.pointer({ keys: '[/MouseLeft]' })
+    await waitFor(() => expect(document.querySelector('.pr-sortable-list__overlay')).toBeNull())
+  },
+}
+
+/** Lists whose width comes from their content (an item of a flex row, a `fit-content` parent) keep their room. */
+export const SizedByContent: Story = {
+  render: () => ({
+    components: { PrSortableList },
+    setup: () => ({
+      short: ref([{ id: 1, title: 'Accueil' }, { id: 2, title: 'Agir' }]),
+      long: ref([{ id: 1, title: 'Les formes du harcelement scolaire' }, { id: 2, title: 'Les signes a reperer' }]),
+    }),
+    template: `
+      <div style="display: grid; gap: var(--pr-space-6); width: 700px">
+        <div v-for="(items, name) in { short, long }" :key="name" style="display: flex; gap: var(--pr-space-4)">
+          <PrSortableList :model-value="items" :aria-label="'flex ' + name">
+            <template #default="{ item }"><span style="white-space: nowrap">{{ item.title }}</span></template>
+          </PrSortableList>
+          <span>A cote de la liste</span>
+        </div>
+        <div style="width: fit-content">
+          <PrSortableList :model-value="long" aria-label="fit-content">
+            <template #default="{ item }"><span style="white-space: nowrap">{{ item.title }}</span></template>
+          </PrSortableList>
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // Two frames: the layout chosen from the measured width is settled.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    for (const name of ['flex short', 'flex long', 'fit-content']) {
+      const list = canvas.getByRole('list', { name })
+      const box = list.getBoundingClientRect()
+      for (const element of list.querySelectorAll('span, button')) {
+        await expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 1)
+      }
+    }
+    // Wide enough for its content and its buttons: one line, as in a list that fills its parent.
+    for (const name of ['flex long', 'fit-content']) {
+      const [grip, , down] = within(canvas.getByRole('list', { name })).getAllByRole('button')
+      const content = canvas.getByRole('list', { name }).querySelector('span')!.getBoundingClientRect()
+      await expect(content.left).toBeGreaterThanOrEqual(grip!.getBoundingClientRect().right)
+      await expect(content.right).toBeLessThanOrEqual(down!.getBoundingClientRect().left)
+    }
+  },
+}
+
 /** Without v-model, in a Blade form: the keys are posted in their order as `lesson_ids[]`. */
 export const InAForm: Story = {
   render: () => ({

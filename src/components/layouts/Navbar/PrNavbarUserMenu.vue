@@ -63,13 +63,14 @@ const rolesLabel = computed(() => (
     <template #trigger>
       <button
         type="button"
-        class="pr-navbar-user-menu__trigger pr:inline-flex pr:cursor-pointer pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-lg)] pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)] pr:text-[color:var(--pr-color-navbar-text)] pr:transition-[background-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:bg-[var(--pr-color-navbar-muted)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+        class="pr-navbar-user-menu__trigger pr:inline-flex pr:cursor-pointer pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-lg)] pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)] pr:max-[22.5em]:px-[var(--pr-space-1)] pr:text-[color:var(--pr-color-navbar-text)] pr:transition-[background-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:bg-[var(--pr-color-navbar-muted)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
       >
         <PrAvatar :src="avatarUrl" :size="28" />
         <!-- Below 768px only the picture shows: the name stays for screen readers, the button's name. -->
         <span class="pr-navbar-user-menu__name pr:max-w-[12rem] pr:line-clamp-2 pr:break-words pr:text-left pr:text-[length:var(--pr-font-size-sm)] pr:font-medium pr:max-md:sr-only">{{ displayName }}</span>
+        <!-- Below 360px (or with a larger text), neither the arrow nor the side margins: they covered the logo. -->
         <ChevronDown
-          class="pr:shrink-0 pr:transition-transform pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
+          class="pr:shrink-0 pr:max-[22.5em]:hidden pr:transition-transform pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
           :class="{ 'pr:rotate-180': open }"
           :size="14"
           aria-hidden="true"

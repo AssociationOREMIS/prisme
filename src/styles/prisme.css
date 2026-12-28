@@ -13,6 +13,7 @@
    main entry doesn't require tiptap), but its CSS still ships here: consumers keep
    importing a single `styles.css`, whichever entry their components come from. */
 @import "./editor-content.css";
+@import "../components/atoms/Table/table.css";
 @import "../components/molecules/RichTextEditor/rich-text-editor.css";
 @import "../components/molecules/AnnotatedText/annotated-text.css";
 /* The text over the pages of PrPdfViewer (`@oremis/prisme/pdf`). */

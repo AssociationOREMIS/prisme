@@ -219,3 +219,64 @@ export const DismissedEditor: Story = {
     await expect(comment()).toBe('Écrit puis touché à côté')
   },
 }
+
+// A zone smaller than its own handles: they stay around it, the middle is left to move it.
+export const SmallZone: Story = {
+  args: { defaultValue: [{ id: 's1', x: 40, y: 40, width: 4, height: 3 }], name: 'zones' },
+  play: async ({ canvasElement }) => {
+    const zone = within(canvasElement).getByRole('button', { name: 'Zone 1' })
+    await waitFor(() => expect(zone.getBoundingClientRect().width).toBeGreaterThan(5))
+    zone.focus()
+    await waitFor(() => expect(zone.querySelector('[data-corner]')).toBeTruthy())
+    const box = zone.getBoundingClientRect()
+    const under = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)!
+    await expect(zone.contains(under)).toBe(true)
+    await expect(under.closest('[data-corner]')).toBeNull()
+    for (const handle of zone.querySelectorAll('[data-corner]')) {
+      const at = handle.getBoundingClientRect()
+      await expect(handle.contains(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2))).toBe(true)
+    }
+  },
+}
+
+// Small zones drawn one after the other: the handles of the first one do not catch the start of the next.
+export const SmallNeighbours: Story = {
+  args: { defaultValue: [], name: 'zones' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const posted = () => JSON.parse(canvasElement.querySelector<HTMLInputElement>('input[name="zones"]')!.value) as PrImageAnnotatorZone[]
+    const layer = canvasElement.querySelector<HTMLElement>('.pr-image-annotator__layer')!
+    await waitFor(() => expect(layer.getBoundingClientRect().height).toBeGreaterThan(200))
+    const draw = canvas.getByRole('button', { name: 'Tracer une zone' })
+    await userEvent.click(draw)
+    layer.scrollIntoView({ block: 'center' })
+
+    // Pressed on whatever is really under the pointer, a handle included.
+    async function trace(from: number, to: number) {
+      const box = layer.getBoundingClientRect()
+      const at = (offset: number) => ({ clientX: box.left + 100 + offset, clientY: box.top + 100 + offset })
+      const start = at(from)
+      await userEvent.pointer([
+        { keys: '[MouseLeft>]', target: document.elementFromPoint(start.clientX, start.clientY)!, coords: start },
+        { target: layer, coords: at(to) },
+        { keys: '[/MouseLeft]', target: layer, coords: at(to) },
+      ])
+    }
+
+    await trace(0, 20)
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Zone 1' })).toHaveFocus())
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-corner]')).toHaveLength(4))
+    const first = posted()[0]
+    await trace(38, 58)
+    await waitFor(() => expect(posted()).toHaveLength(2))
+    await expect(posted()[0]).toEqual(first)
+
+    // Once the drawing is over, the middle of a small zone moves it.
+    await userEvent.click(draw)
+    const second = canvas.getByRole('button', { name: 'Zone 2' })
+    second.focus()
+    await waitFor(() => expect(second.querySelector('[data-corner]')).toBeTruthy())
+    const box = second.getBoundingClientRect()
+    await expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)!.closest('[data-corner]')).toBeNull()
+  },
+}

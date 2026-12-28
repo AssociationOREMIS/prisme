@@ -80,14 +80,7 @@ function focusInput() {
   if (!props.disabled) inputRef.value?.focus()
 }
 
-function addTag(raw: string) {
-  const tag = raw.trim()
-  if (!tag || !canAddMore.value) return
-  if (tags.value.some(t => t.toLowerCase() === tag.toLowerCase())) return
-  setTags([...tags.value, tag])
-  announce(messages.tagInput.added(tag))
-}
-
+/** Adds the new ones, up to `maxTags`. */
 function addTags(rawList: string[]) {
   let next = [...tags.value]
   for (const raw of rawList) {
@@ -98,8 +91,9 @@ function addTags(rawList: string[]) {
     next = [...next, tag]
   }
   const added = next.slice(tags.value.length)
+  if (!added.length) return
   setTags(next)
-  if (added.length) announce(added.map(tag => messages.tagInput.added(tag)).join(', '))
+  announce(added.map(tag => messages.tagInput.added(tag)).join(', '))
 }
 
 function removeTag(index: number) {
@@ -120,20 +114,35 @@ function removeTagAndFocus(index: number) {
   })
 }
 
+// A comma always separates two tags, even in a draft that kept one (see onInput).
+function commitDraft() {
+  addTags(inputValue.value.split(','))
+  inputValue.value = ''
+}
+
+// Android keyboards do not name the comma key in `keydown`: the comma lands in the text, where it
+// ends the tag. Not during a composition, the keyboard would write its word again.
+function onInput(event: Event) {
+  if ((event as InputEvent).isComposing) return
+  const pieces = (event.target as HTMLInputElement).value.split(',')
+  if (pieces.length === 1) return
+  const rest = pieces.pop() ?? ''
+  addTags(pieces)
+  inputValue.value = rest.trimStart()
+  // At the limit the field turns read only: no draft may stay in it.
+  void nextTick(() => {
+    if (!canAddMore.value) inputValue.value = ''
+  })
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' || event.key === ',') {
     event.preventDefault()
-    addTag(inputValue.value)
-    inputValue.value = ''
+    commitDraft()
   }
   else if (event.key === 'Backspace' && inputValue.value === '') {
     if (tags.value.length > 0) removeTag(tags.value.length - 1)
   }
-}
-
-function onBlur() {
-  if (inputValue.value.trim()) addTag(inputValue.value)
-  inputValue.value = ''
 }
 
 const PASTE_SPLIT_PATTERN = /[,;\n\t]+/
@@ -192,9 +201,10 @@ defineOptions({ inheritAttrs: false })
       <input
         :id="inputId"
         ref="inputRef"
-        v-bind="$attrs"
         v-model="inputValue"
-        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        enterkeyhint="enter"
+        v-bind="$attrs"
+        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)] pr:pointer-coarse:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
         type="text"
         :placeholder="tags.length === 0 ? (placeholder ?? messages.tagInput.placeholder) : undefined"
         :disabled="disabled"
@@ -203,7 +213,8 @@ defineOptions({ inheritAttrs: false })
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
         @keydown="onKeydown"
-        @blur="onBlur"
+        @input="onInput"
+        @blur="commitDraft"
         @paste="onPaste"
       >
     </div>

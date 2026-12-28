@@ -145,3 +145,18 @@ export const Interaction: Story = {
     await waitFor(() => expect(second).toHaveFocus())
   },
 }
+
+// A phone held sideways: the viewer takes the whole screen, and the page of the file most of it.
+export const PhoneSideways: Story = {
+  args: { defaultValue: 2 },
+  parameters: { viewport: { options: { sideways: { name: 'Sideways', styles: { width: '844px', height: '390px' } } } } },
+  globals: { viewport: { value: 'sideways' } },
+  play: async () => {
+    const dialog = await openViewer('Compte rendu de la CPE, page 1')
+    await waitFor(() => expect(dialog.getAnimations()).toHaveLength(0))
+    await expect(dialog.getBoundingClientRect().height).toBe(window.innerHeight)
+    await expect(dialog.getBoundingClientRect().width).toBe(window.innerWidth)
+    // With the keyboard hint, which a touch screen does not show.
+    await expect(dialog.querySelector('.pr-image-viewer__stage')!.clientHeight).toBeGreaterThan(160)
+  },
+}

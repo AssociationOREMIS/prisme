@@ -31,7 +31,7 @@ const variables = (colors: SkeletonColors) => [
  *   `pr-sk-row` line them up.
  * - Whole page: `.pr-sk-page` right after `<div id="app" v-cloak>`, shown until Vue mounts, with
  *   `__navbar`, `__sidebar`, `__content` (`--centered` without sidebar) and `__card`, sized like
- *   `PrAppShell`. `pr-sk-sr-only` holds its "loading" status for screen readers. Without
+ *   `PrAppShell`. `__sidebar--drawer` goes with `PrSidebar mobile="drawer"`: no column on a phone. `pr-sk-sr-only` holds its "loading" status for screen readers. Without
  *   JavaScript, Vue never mounts and the skeleton would stay: it is left out (`scripting: none`),
  *   while the app shows its page (a `<noscript>` style lifting `v-cloak`).
  */
@@ -64,10 +64,12 @@ body { margin: 0; background: var(--pr-sk-background); }
 .pr-sk-page__content { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; padding: 2rem; }
 .pr-sk-page__content--centered { grid-column: 1 / -1; box-sizing: border-box; width: 100%; max-width: 36rem; margin-inline: auto; padding: 4rem 1rem; }
 .pr-sk-page__card { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.5rem; border: 1px solid var(--pr-sk-border); border-radius: 0.5rem; }
-@media (width < 780px) {
-  .pr-sk-page__sidebar { width: 4.375rem; align-items: center; padding-inline: 0; }
+@media (width < 48.75em) {
+  .pr-sk-page__sidebar { width: min(4.375rem, max(70px, 20vw)); align-items: center; padding-inline: 0; }
   .pr-sk-page__sidebar .pr-sk-stack { display: none; }
   .pr-sk-page__content { padding: 1rem; }
+  .pr-sk-page__sidebar--drawer { display: none; }
+  .pr-sk-page__sidebar--drawer ~ .pr-sk-page__content { grid-column: 1 / -1; }
 }
 .pr-sk-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 `.trim()

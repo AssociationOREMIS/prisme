@@ -120,6 +120,11 @@ export const ServerSearch: Story = {
     const body = within(document.body)
     const input = canvas.getByRole('combobox', { name: 'Bénévole' })
 
+    // Opened by a press, the list says what to type, without a request.
+    await userEvent.click(input)
+    await waitFor(() => expect(body.getByText('Tapez au moins 2 caractères', { selector: '.pr-combobox__status' })).toBeVisible())
+    await expect(canvas.getByTestId('queries')).toHaveTextContent(/^$/)
+
     await userEvent.type(input, 'c')
     await waitFor(() => expect(body.getAllByRole('status')[0]).toHaveTextContent('Tapez au moins 2 caractères'))
 
@@ -169,6 +174,65 @@ export const SearchUrl: Story = {
   },
 }
 
+// Only what the person types is searched, never the label of the choice: this server does not find
+// « Paris (75001) », and the list opened on « Aucun résultat » under a valid choice.
+export const ServerSearchWithValue: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup() {
+      const cities = [
+        { name: 'Paris', label: 'Paris (75001)', value: '1' },
+        { name: 'Parthenay', label: 'Parthenay (79200)', value: '2' },
+      ]
+      const queries = ref<string[]>([])
+      const search = async (query: string) => {
+        queries.value.push(query)
+        return cities.filter(city => city.name.toLowerCase().includes(query.toLowerCase()))
+      }
+      return { search, queries, initial: [{ label: 'Paris (75001)', value: '1' }] }
+    },
+    template: `
+      <div class="story-column">
+        <PrCombobox label="Ville" :search="search" :options="initial" default-value="1" :debounce="20" />
+        <output data-testid="queries">{{ queries.join(',') }}</output>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(document.body)
+    const input = canvas.getByRole('combobox', { name: 'Ville' })
+    const queries = canvas.getByTestId('queries')
+    const pause = () => new Promise(resolve => setTimeout(resolve, 100))
+    const helpShown = () => waitFor(() => expect(body.getByText('Tapez au moins 2 caractères', { selector: '.pr-combobox__status' })).toBeVisible())
+
+    await expect(input).toHaveValue('Paris (75001)')
+    await pause()
+    await expect(queries).toHaveTextContent(/^$/)
+    await userEvent.click(input)
+    await helpShown()
+
+    await userEvent.keyboard('part')
+    await userEvent.click(await body.findByRole('option', { name: 'Parthenay (79200)' }))
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull())
+    await expect(input).toHaveValue('Parthenay (79200)')
+    await pause()
+    await userEvent.click(input)
+    await helpShown()
+    await expect(queries).toHaveTextContent(/^part$/)
+
+    // Typed while the list is closed, the text opens it and is searched.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull())
+    await expect(input).toHaveFocus()
+    await expect(input).toHaveAttribute('aria-expanded', 'false')
+    ;(input as HTMLInputElement).select()
+    await userEvent.paste('paris')
+    await body.findByRole('option', { name: 'Paris (75001)' })
+    await expect(queries).toHaveTextContent(/^part,paris$/)
+  },
+}
+
 // `placeholder` at rest, `search-placeholder` once the field has the focus, to say what to type.
 export const SearchPlaceholder: Story = {
   render: () => ({
@@ -214,5 +278,87 @@ export const RemoveChipsWithKeyboard: Story = {
 
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(canvas.getByRole('combobox', { name: 'Pays d\'intervention' })).toHaveFocus())
+  },
+}
+
+// The field and its arrow open the list at the first press, like a PrSelect; the Tab key does not. The
+// label of the choice is selected, so that typing replaces it instead of searching « FranceCan ».
+export const OpensOnPress: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup() {
+      const value = ref('fr')
+      return { value, options }
+    },
+    template: `
+      <div class="story-column">
+        <PrCombobox v-model="value" :options="options" label="Pays" />
+        <output data-testid="value">{{ value }}</output>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const body = within(document.body)
+    const input = canvas.getByRole<HTMLInputElement>('combobox', { name: 'Pays' })
+    const arrow = canvasElement.querySelector<HTMLElement>('.pr-combobox__trigger')!
+    const closed = () => waitFor(() => expect(body.queryByRole('listbox')).toBeNull())
+
+    await userEvent.tab()
+    await expect(input).toHaveFocus()
+    await expect(input).toHaveAttribute('aria-expanded', 'false')
+
+    // Every option, not only those matching the current label.
+    await userEvent.click(input)
+    await waitFor(() => expect(body.getAllByRole('option')).toHaveLength(options.length))
+    await userEvent.keyboard('Can')
+    await expect(input).toHaveValue('Can')
+    await userEvent.click(await body.findByRole('option', { name: 'Canada' }))
+    await expect(canvas.getByTestId('value')).toHaveTextContent('ca')
+    await closed()
+
+    // Again without leaving the field, from the arrow this time. It is not a stop of the Tab key.
+    await expect(arrow).toHaveAttribute('tabindex', '-1')
+    await userEvent.click(arrow)
+    await waitFor(() => expect(body.getAllByRole('option')).toHaveLength(options.length))
+    await expect(input).toHaveFocus()
+    await userEvent.keyboard('Bel')
+    await expect(input).toHaveValue('Bel')
+    // The arrow closes it too, the label of the choice comes back.
+    await userEvent.click(arrow)
+    await closed()
+    await expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveValue('Canada'))
+  },
+}
+
+// Emptying the text by hand removes the choice, as the clear button does; not in a required field.
+export const EmptiedByHand: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup() {
+      return { options }
+    },
+    template: `
+      <form class="story-column" @submit.prevent>
+        <PrCombobox label="Filtre" name="filter" default-value="fr" :options="options" />
+        <PrCombobox label="Pays" name="country" default-value="be" required :options="options" />
+        <button type="submit">Filtrer</button>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const data = () => Object.fromEntries(new FormData(canvasElement.querySelector('form')!))
+    const filter = canvas.getByRole('combobox', { name: 'Filtre' })
+    const country = canvas.getByRole('combobox', { name: 'Pays' })
+
+    await userEvent.clear(filter)
+    await waitFor(() => expect(data()).toEqual({ filter: '', country: 'be' }))
+    await userEvent.clear(country)
+    await userEvent.click(canvas.getByRole('button', { name: 'Filtrer' }))
+    await waitFor(() => expect(country).toHaveValue('Belgique'))
+    await expect(filter).toHaveValue('')
+    await expect(data()).toEqual({ filter: '', country: 'be' })
   },
 }

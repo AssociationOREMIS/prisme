@@ -20,6 +20,7 @@ import {
   type PrImageAnnotatorRect,
   type PrImageAnnotatorZone,
 } from './geometry'
+import { cornerHandles, handleClass, handleDotClass, handleMiddleClass } from './handles'
 
 export interface PrImageAnnotatorTag {
   value: string
@@ -220,19 +221,19 @@ function onZoneKeydown(event: KeyboardEvent, zone: PrImageAnnotatorZone): void {
 type Gesture =
   | { kind: 'draw', pointerId: number, start: { x: number, y: number } }
   | { kind: 'move', pointerId: number, id: string, start: { x: number, y: number }, rect: PrImageAnnotatorRect, changed: boolean }
-  | { kind: 'resize', pointerId: number, id: string, corner: PrImageAnnotatorCorner, rect: PrImageAnnotatorRect, changed: boolean }
+  | { kind: 'resize', pointerId: number, id: string, corner: PrImageAnnotatorCorner, grab: { x: number, y: number }, rect: PrImageAnnotatorRect, changed: boolean }
 
 let gesture: Gesture | null = null
 const draft = ref<PrImageAnnotatorRect | null>(null)
 const moving = ref(false)
 
-/** A point of the screen, in percent of the image. */
+/** A point of the screen, in percent of the image, past its edges too: the geometry keeps the zones inside. */
 function pointOf(event: PointerEvent): { x: number, y: number } {
   const rect = layer.value?.getBoundingClientRect()
   if (!rect || !rect.width || !rect.height) return { x: 0, y: 0 }
   return {
-    x: Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100)),
-    y: Math.min(100, Math.max(0, ((event.clientY - rect.top) / rect.height) * 100)),
+    x: ((event.clientX - rect.left) / rect.width) * 100,
+    y: ((event.clientY - rect.top) / rect.height) * 100,
   }
 }
 
@@ -253,9 +254,15 @@ function onPointerDown(event: PointerEvent): void {
     zoneEl?.focus({ preventScroll: true })
     // A finger on a zone not yet selected only selects it: the page may still scroll from there.
     if (event.pointerType === 'touch' && !wasSelected && !drawMode.value) return
+    const start = pointOf(event)
+    // Where the handle is taken, from the corner itself: the corner must not jump under the pointer.
+    const grab = {
+      x: start.x - zone.x - (corner?.endsWith('e') ? zone.width : 0),
+      y: start.y - zone.y - (corner?.startsWith('s') ? zone.height : 0),
+    }
     gesture = corner && wasSelected
-      ? { kind: 'resize', pointerId: event.pointerId, id: zone.id, corner, rect: rectOf(zone), changed: false }
-      : { kind: 'move', pointerId: event.pointerId, id: zone.id, start: pointOf(event), rect: rectOf(zone), changed: false }
+      ? { kind: 'resize', pointerId: event.pointerId, id: zone.id, corner, grab, rect: rectOf(zone), changed: false }
+      : { kind: 'move', pointerId: event.pointerId, id: zone.id, start, rect: rectOf(zone), changed: false }
   } else if (drawMode.value && canAdd.value) {
     gesture = { kind: 'draw', pointerId: event.pointerId, start: pointOf(event) }
     draft.value = rectFromPoints(gesture.start, gesture.start)
@@ -282,7 +289,7 @@ function onPointerMove(event: PointerEvent): void {
   if (gesture.kind === 'move') {
     rect = moveRect(gesture.rect, point.x - gesture.start.x, point.y - gesture.start.y)
   } else {
-    rect = dragCorner(gesture.rect, gesture.corner, point, props.minSize)
+    rect = dragCorner(gesture.rect, gesture.corner, { x: point.x - gesture.grab.x, y: point.y - gesture.grab.y }, props.minSize)
   }
   if (!gesture.changed && (rect.x !== gesture.rect.x || rect.y !== gesture.rect.y || rect.width !== gesture.rect.width || rect.height !== gesture.rect.height)) {
     gesture.changed = true
@@ -432,13 +439,6 @@ onBeforeUnmount(() => clearTimeout(announceTimer))
 
 defineExpose({ addZone: addCentered, removeZone })
 
-const corners: { corner: PrImageAnnotatorCorner, class: string }[] = [
-  { corner: 'nw', class: 'pr:left-0 pr:top-0 pr:cursor-nwse-resize' },
-  { corner: 'ne', class: 'pr:left-full pr:top-0 pr:cursor-nesw-resize' },
-  { corner: 'sw', class: 'pr:left-0 pr:top-full pr:cursor-nesw-resize' },
-  { corner: 'se', class: 'pr:left-full pr:top-full pr:cursor-nwse-resize' },
-]
-
 const zoneStyle = (zone: PrImageAnnotatorZone) => ({
   left: `${zone.x}%`,
   top: `${zone.y}%`,
@@ -521,9 +521,11 @@ const toolButtonClass = 'pr-image-annotator__tool pr:inline-flex pr:min-h-11 pr:
             :key="zone.id"
             type="button"
             :data-zone-id="zone.id"
-            class="pr-image-annotator__zone pr:absolute pr:m-0 pr:box-border pr:block pr:rounded-[2px] pr:border-2 pr:border-solid pr:border-[var(--pr-image-annotator-color)] pr:bg-[color-mix(in_srgb,var(--pr-image-annotator-color)_14%,transparent)] pr:p-0 pr:shadow-[0_0_0_1px_var(--pr-color-surface)] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+            class="pr-image-annotator__zone pr:[--pr-handle:1.5rem] pr:pointer-coarse:[--pr-handle:2.75rem] pr:[container-type:size] pr:absolute pr:m-0 pr:box-border pr:block pr:rounded-[2px] pr:border-2 pr:border-solid pr:border-[var(--pr-image-annotator-color)] pr:bg-[color-mix(in_srgb,var(--pr-image-annotator-color)_14%,transparent)] pr:p-0 pr:shadow-[0_0_0_1px_var(--pr-color-surface)] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
             :class="[
               selectedId === zone.id && !readonly ? 'pr-image-annotator__zone--selected pr:z-[1] pr:touch-none pr:border-[3px] pr:shadow-[0_0_0_1px_var(--pr-color-surface),0_0_0_4px_color-mix(in_srgb,var(--pr-image-annotator-color)_35%,transparent)]' : '',
+              // While drawing, the next zone may start right beside this one: its handles must not catch it.
+              drawMode ? 'pr:[--pr-handle-spread:0]' : '',
               readonly ? 'pr:cursor-pointer' : (drawMode && selectedId !== zone.id ? 'pr:cursor-crosshair' : (moving && selectedId === zone.id ? 'pr:cursor-grabbing' : 'pr:cursor-move')),
             ]"
             :style="zoneStyle(zone)"
@@ -541,15 +543,16 @@ const toolButtonClass = 'pr-image-annotator__tool pr:inline-flex pr:min-h-11 pr:
             >{{ index + 1 }}</span>
             <template v-if="selectedId === zone.id && !readonly">
               <!-- 24 px to grab with a mouse, 44 px on a touch screen; the dot inside shows where. -->
+              <span :class="handleMiddleClass" aria-hidden="true" />
               <span
-                v-for="handle in corners"
+                v-for="handle in cornerHandles"
                 :key="handle.corner"
                 :data-corner="handle.corner"
-                class="pr-image-annotator__handle pr:absolute pr:grid pr:size-6 pr:-translate-x-1/2 pr:-translate-y-1/2 pr:touch-none pr:place-items-center pr:pointer-coarse:size-11"
-                :class="handle.class"
+                class="pr-image-annotator__handle"
+                :class="[handleClass, handle.class]"
                 aria-hidden="true"
               >
-                <span class="pr:block pr:size-3 pr:rounded-full pr:border-2 pr:border-solid pr:border-[var(--pr-image-annotator-color)] pr:bg-[var(--pr-color-surface)]" />
+                <span class="pr:[--pr-handle-dot:0.75rem] pr:border-[var(--pr-image-annotator-color)] pr:bg-[var(--pr-color-surface)]" :class="handleDotClass" />
               </span>
             </template>
           </button>

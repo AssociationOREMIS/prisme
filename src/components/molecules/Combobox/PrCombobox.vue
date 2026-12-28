@@ -9,6 +9,7 @@ import {
   ComboboxItemIndicator,
   ComboboxPortal,
   ComboboxRoot,
+  ComboboxTrigger,
   ComboboxViewport,
 } from 'reka-ui'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -144,10 +145,14 @@ async function fetchOptions(query: string, signal: AbortSignal): Promise<PrCombo
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchController: AbortController | undefined
 
-function onSearchTerm(term: string) {
-  if (!isRemote.value) return
+function cancelSearch() {
   clearTimeout(searchTimer)
   searchController?.abort()
+}
+
+function onSearchTerm(term: string) {
+  if (!isRemote.value) return
+  cancelSearch()
   const query = term.trim()
   if (query.length < props.minChars) {
     remoteOptions.value = []
@@ -172,10 +177,7 @@ function onSearchTerm(term: string) {
   }, props.debounce)
 }
 
-onBeforeUnmount(() => {
-  clearTimeout(searchTimer)
-  searchController?.abort()
-})
+onBeforeUnmount(cancelSearch)
 
 // For screen readers, the number of results once a search is done.
 const remoteStatus = computed(() => (searchState.value === 'done' ? messages.combobox.results(remoteOptions.value.length) : remoteMessage.value))
@@ -229,18 +231,45 @@ watch(
 // Closed, the list is gone (once its animation ends): no active option to point at.
 function onOpenChange(open: boolean) {
   isOpen.value = open
-  if (open) void syncActiveDescendant()
-  else activeDescendant.value = undefined
+  if (open) {
+    // A new search each time. Not on closing: the list would change while it fades out.
+    onSearchTerm('')
+    void syncActiveDescendant()
+  } else {
+    cancelSearch()
+    activeDescendant.value = undefined
+  }
 }
 
 // The number of options left as the person types, read once they pause.
 function onSearchInput(term: string) {
-  onSearchTerm(term)
-  if (isRemote.value) return
+  if (isRemote.value) {
+    // Closed, the text is the label of the choice put back by reka, not a search: a server that looks
+    // for names does not find « Paris (75001) », and the list then opened on « Aucun résultat ».
+    if (isOpen.value) onSearchTerm(term)
+    return
+  }
   void nextTick(() => {
     const count = rootRef.value?.filtered?.count
     if (count !== undefined && term.trim() !== '') announce(messages.combobox.results(count), 600)
   })
+}
+
+// The click that opens the list also selects the label of the choice: typing then replaces it,
+// instead of searching « FranceCan ». On the click and not on the focus, which comes before the
+// caret is placed. Once open, a click places the caret as usual.
+function selectLabel() {
+  if (props.multiple || isOpen.value) return
+  const input = (anchorRef.value?.$el as HTMLElement | undefined)?.querySelector('input')
+  // A part of the text selected with the mouse stays as it is.
+  if (input && input.selectionStart === input.selectionEnd) input.select()
+}
+
+// Emptied by hand, the field has no choice anymore: it came back on leaving the field, and the form
+// sent it while the field looked empty. A required field keeps its choice until another is picked.
+function onNativeInput(event: Event) {
+  if (props.multiple || props.required || !hasValue.value) return
+  if ((event.target as HTMLInputElement).value === '') setValue('')
 }
 
 const displayValue = computed(() => (val: string | string[]) => {
@@ -300,6 +329,7 @@ function labelFor(value: string) {
         :multiple="multiple"
         :disabled="disabled"
         :ignore-filter="isRemote"
+        open-on-click
         @update:open="onOpenChange"
         @update:model-value="setValue($event as string | string[])"
       >
@@ -332,7 +362,7 @@ function labelFor(value: string) {
           <ComboboxInput
             v-bind="controlAttrs()"
             :id="inputId"
-            class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+            class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-field)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
             :class="hasTags ? undefined : 'pr:w-0'"
             :display-value="multiple ? undefined : displayValue"
             :placeholder="fieldPlaceholder"
@@ -341,6 +371,8 @@ function labelFor(value: string) {
             :aria-invalid="errorText ? 'true' : undefined"
             :aria-describedby="describedBy"
             :aria-activedescendant="activeDescendant"
+            @click.capture="selectLabel"
+            @input="onNativeInput"
             @update:model-value="onSearchInput"
             @focus="isFocused = true"
             @blur="isFocused = false"
@@ -354,11 +386,16 @@ function labelFor(value: string) {
           >
             <X :size="14" aria-hidden="true" />
           </button>
-          <ChevronDown
-            class="pr-combobox__icon pr:shrink-0 pr:text-[color:var(--pr-color-text-muted)]"
-            :size="16"
+          <!-- For the mouse and the finger only: the field itself opens the list for the keyboard and the
+             screen readers. mousedown.prevent keeps the focus in the field; ::after reaches the edge of the box. -->
+          <ComboboxTrigger
+            class="pr-combobox__trigger pr:relative pr:-mx-1 pr:inline-grid pr:size-6 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:border-0 pr:bg-transparent pr:p-0 pr:text-[color:var(--pr-color-text-muted)] pr:after:absolute pr:after:-inset-y-1.5 pr:after:start-0 pr:after:-end-[var(--pr-space-2)] pr:disabled:cursor-not-allowed"
             aria-hidden="true"
-          />
+            @mousedown.prevent
+            @click.capture="selectLabel"
+          >
+            <ChevronDown class="pr-combobox__icon pr:shrink-0" :size="16" aria-hidden="true" />
+          </ComboboxTrigger>
         </ComboboxAnchor>
         <ComboboxPortal>
           <!-- collision-padding: keeps 8 px between the popup and the edges of a phone screen instead of touching them; the available-width/height variables of reka-ui cap it to the room left. -->

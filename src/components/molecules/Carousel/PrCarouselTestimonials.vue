@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/vue'
 import { usePrMessages } from '../../../i18n/context'
 import { PrButton } from '../../atoms/Button'
 import type { PrCarouselItem } from './PrCarousel.vue'
 
 /**
  * `PrCarousel variant="testimonials"`: a row of quote cards that goes by slowly on its own, in a
- * loop, faded at both ends, with a round arrow on each side.
+ * loop, faded at both ends, with a round arrow on each side (under the cards on a phone, where they
+ * covered the text).
  *
- * Moving content needs a way to stop it (WCAG 2.2.2): using an arrow stops the row for good, the
- * visitor has taken over. It also stops under the pointer and while the keyboard is in it. When the
- * system asks for less motion, nothing moves on its own: only the arrows move the row.
+ * Moving content needs a way to stop it (WCAG 2.2.2): a button pauses and resumes it, and using an
+ * arrow or touching a card stops the row until that button is used, the visitor has taken over. It
+ * also stops under the pointer and while the keyboard is in it. When the system asks for less
+ * motion, nothing moves on its own: only the arrows and the finger move the row.
  */
 const props = defineProps<{
   items: PrCarouselItem[]
@@ -29,13 +31,18 @@ const track = ref<HTMLElement>()
 const stopped = ref(false)
 const hovered = ref(false)
 const focused = ref(false)
+/** Read by screen readers after an arrow or a swipe: which card now comes first. */
+const announcement = ref('')
 const reducedMotion = ref(false)
 /** Right to left: the row goes the other way and the arrows point the other way. */
 const rtl = ref(false)
+const canPause = computed(() => props.autoplay && !reducedMotion.value && props.items.length > 1)
 
 /** How far the row has gone, in pixels. Shown modulo one copy of the list, so the loop has no seam. */
 let offset = 0
 let step: { from: number, to: number, start: number } | null = null
+/** A finger on the cards: where it started, and how far the row had gone then. */
+let drag: { id: number, x: number, offset: number } | null = null
 let lastFrame = 0
 let frame = 0
 
@@ -63,12 +70,12 @@ function tick(now: number): void {
     const progress = Math.min(1, (now - step.start) / (reducedMotion.value ? 1 : STEP_MILLISECONDS))
     offset = step.from + (step.to - step.from) * (1 - (1 - progress) ** 3)
     if (progress === 1) step = null
-  } else if (props.autoplay && !stopped.value && !hovered.value && !focused.value && !reducedMotion.value && card > 0) {
+  } else if (!drag && props.autoplay && !stopped.value && !hovered.value && !focused.value && !reducedMotion.value && card > 0) {
     offset += (card / props.secondsPerCard) * elapsed
   }
 
   const shown = wrap(offset, loop)
-  if (!step) offset = shown
+  if (!step && !drag) offset = shown
   if (track.value) track.value.style.transform = `translateX(${(rtl.value ? 1 : -1) * shown}px)`
   frame = requestAnimationFrame(tick)
 }
@@ -79,8 +86,51 @@ function go(direction: -1 | 1): void {
   const { card } = measure()
   if (card === 0) return
   const position = offset / card
-  const target = direction === 1 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1
+  slideTo(direction === 1 ? Math.floor(position + 0.01) + 1 : Math.ceil(position - 0.01) - 1, card)
+}
+
+function slideTo(target: number, card: number): void {
   step = { from: offset, to: target * card, start: performance.now() }
+  const total = props.items.length
+  const index = wrap(target, total)
+  announcement.value = `${messages.carousel.position(index + 1, total)}, ${props.items[index]?.title}`
+}
+
+function togglePause(): void {
+  stopped.value = !stopped.value
+  // The pointer or the focus is still on the button: it moves again right away all the same.
+  hovered.value = false
+  focused.value = false
+}
+
+/** How far a finger goes before it is a swipe and not a tap, in pixels. */
+const SWIPE_PIXELS = 24
+
+// A finger moves the cards. The mouse is left alone: it selects the text, and has the arrows.
+function onPointerDown(event: PointerEvent): void {
+  if (event.pointerType === 'mouse' || !event.isPrimary) return
+  stopped.value = true
+  step = null
+  drag = { id: event.pointerId, x: event.clientX, offset }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.id) return
+  offset = drag.offset + (rtl.value ? 1 : -1) * (event.clientX - drag.x)
+}
+
+/** Finger lifted, or gesture taken over by the browser to scroll the page (`pointercancel`). */
+function onPointerEnd(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.id) return
+  const start = drag.offset
+  drag = null
+  const { card } = measure()
+  if (card === 0) return
+  const moved = offset - start
+  // A tap, or a page scrolled up or down: the card being read stays where it is.
+  if (event.type === 'pointercancel' || Math.abs(moved) < SWIPE_PIXELS) offset = start
+  // Up to the next card in the direction of the finger, even for a short swipe.
+  else slideTo(moved > 0 ? Math.ceil(offset / card) : Math.floor(offset / card), card)
 }
 
 /** Only the keyboard's focus stops the row: after a click, the arrow keeps the focus but the row goes on until then. */
@@ -111,12 +161,12 @@ onBeforeUnmount(() => {
   motionQuery?.removeEventListener?.('change', onMotionChange)
 })
 
-const arrowClass = 'pr-carousel__arrow pr:absolute pr:top-1/2 pr:z-[1] pr:-translate-y-1/2 pr:shadow-[var(--pr-shadow-md)]'
+const arrowClass = 'pr-carousel__arrow pr:row-[2] pr:shadow-[var(--pr-shadow-md)] pr:min-[40em]:absolute pr:min-[40em]:row-[1] pr:min-[40em]:col-[1/-1] pr:min-[40em]:top-1/2 pr:min-[40em]:z-[1] pr:min-[40em]:-translate-y-1/2'
 </script>
 
 <template>
   <section
-    class="pr-carousel pr-carousel--testimonials pr:relative pr:grid pr:min-w-0 pr:grid-cols-[minmax(0,1fr)]"
+    class="pr-carousel pr-carousel--testimonials pr:relative pr:grid pr:min-w-0 pr:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)] pr:items-center pr:gap-x-[var(--pr-space-3)]"
     :aria-roledescription="messages.carousel.roleDescription"
     :aria-label="ariaLabel ?? messages.carousel.label"
     @pointerenter="hovered = true"
@@ -125,14 +175,23 @@ const arrowClass = 'pr-carousel__arrow pr:absolute pr:top-1/2 pr:z-[1] pr:-trans
     @focusout="focused = false"
   >
     <PrButton
-      :class="[arrowClass, 'pr:start-0']"
+      :class="[arrowClass, 'pr:col-[2] pr:min-[40em]:start-0']"
       variant="secondary"
       shape="round"
       :icon="rtl ? ChevronRight : ChevronLeft"
       :label="messages.carousel.previous"
       @click="go(-1)"
     />
-    <div class="pr-carousel__viewport pr:min-w-0 pr:overflow-hidden pr:[mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)]">
+    <!-- Sideways, the finger moves the cards; up and down, it still scrolls the page (pan-y).
+         The pointer is noticed here too: after « Reprendre », it comes from inside the section. -->
+    <div
+      class="pr-carousel__viewport pr:col-[1/-1] pr:row-[1] pr:min-w-0 pr:touch-pan-y pr:overflow-hidden pr:[mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent)]"
+      @pointerenter="hovered = true"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerEnd"
+      @pointercancel="onPointerEnd"
+    >
       <div ref="track" class="pr-carousel__track pr:flex pr:w-max pr:will-change-transform">
         <!-- The list twice in a row, so the loop has no seam; the copy is hidden from screen readers and the keyboard. -->
         <ul
@@ -167,12 +226,23 @@ const arrowClass = 'pr-carousel__arrow pr:absolute pr:top-1/2 pr:z-[1] pr:-trans
       </div>
     </div>
     <PrButton
-      :class="[arrowClass, 'pr:end-0']"
+      v-if="canPause"
+      class="pr-carousel__pause pr:col-[3] pr:row-[2] pr:max-[19em]:col-[1/-1] pr:max-[19em]:row-[3] pr:max-[19em]:justify-self-center"
+      variant="ghost"
+      size="sm"
+      :icon="stopped ? Play : Pause"
+      @click="togglePause"
+    >
+      {{ stopped ? messages.carousel.resume : messages.carousel.pause }}
+    </PrButton>
+    <PrButton
+      :class="[arrowClass, 'pr:col-[4] pr:min-[40em]:end-0']"
       variant="secondary"
       shape="round"
       :icon="rtl ? ChevronLeft : ChevronRight"
       :label="messages.carousel.next"
       @click="go(1)"
     />
+    <p class="pr:sr-only" aria-live="polite">{{ announcement }}</p>
   </section>
 </template>

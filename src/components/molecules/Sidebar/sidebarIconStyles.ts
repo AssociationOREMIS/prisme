@@ -4,10 +4,12 @@ export const sidebarIconBaseClass = [
   'pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]',
 ].join(' ')
 
+// In rem, to grow with the text. The column of icons of a phone does not grow as much: a taller badge
+// goes up there (same place with the usual text) rather than over the icon.
 export const sidebarIconBadgeCountClass = [
-  'pr-sidebar-item__badge pr:absolute pr:-top-1 pr:-right-1 pr:z-[1] pr:inline-flex pr:h-[1.125rem] pr:min-w-[1.125rem]',
+  'pr-sidebar-item__badge pr:absolute pr:-top-1 pr:max-[48.75em]:top-[calc(16px-1.25rem)] pr:-right-1 pr:z-[1] pr:inline-flex pr:h-5 pr:min-w-5',
   'pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-full)] pr:border-2 pr:border-[var(--pr-color-background)]',
-  'pr:bg-[var(--pr-color-danger-solid)] pr:px-[0.1875rem] pr:text-[9px] pr:font-[750] pr:leading-none pr:text-[color:var(--pr-neutral-0)]',
+  'pr:bg-[var(--pr-color-danger-solid)] pr:px-[0.1875rem] pr:text-[0.625rem] pr:font-[750] pr:leading-none pr:text-[color:var(--pr-neutral-0)]',
 ].join(' ')
 
 export const sidebarIconBadgeDotClass = [

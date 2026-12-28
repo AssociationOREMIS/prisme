@@ -54,6 +54,17 @@ function updateValue(value: number[] | undefined) {
   emit('update:modelValue', next)
 }
 
+// A finger that starts on the slider to scroll the page: reka-ui moves the value as soon as it
+// presses, then the browser takes the gesture over and cancels it. The value goes back.
+let pressedValue: number | undefined
+function onPointerDown(event: PointerEvent) {
+  if (event.isPrimary) pressedValue = sliderValue.value[0]
+}
+function onPointerCancel(event: PointerEvent) {
+  if (!event.isPrimary || pressedValue === undefined || pressedValue === sliderValue.value[0]) return
+  updateValue([pressedValue])
+}
+
 // SliderThumb renders as a <span role="slider">, which isn't a labelable HTML
 // element — a native <label for="..."> click won't forward focus to it, so
 // PrLabel's click has to be handled explicitly here.
@@ -70,13 +81,15 @@ function focusThumb() {
       <output v-if="showValue" aria-hidden="true" class="pr-slider__value pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)] pr:tabular-nums">{{ sliderValue[0] }}</output>
     </div>
     <SliderRoot
-      class="pr-slider__root pr:relative pr:flex pr:h-5 pr:touch-none pr:select-none pr:items-center pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
+      class="pr-slider__root pr:relative pr:flex pr:h-5 pr:touch-pan-y pr:select-none pr:items-center pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
       :model-value="sliderValue"
       :min="min"
       :max="max"
       :step="step"
       :disabled="disabled"
       :name="name"
+      @pointerdown.capture="onPointerDown"
+      @pointercancel="onPointerCancel"
       @update:model-value="updateValue"
     >
       <SliderTrack class="pr-slider__track pr:relative pr:h-1.5 pr:flex-auto pr:overflow-hidden pr:rounded-[var(--pr-radius-full)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface-subtle)]">

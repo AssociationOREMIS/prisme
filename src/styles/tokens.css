@@ -132,6 +132,9 @@
   --pr-font-size-md: 0.9375rem;
   --pr-font-size-lg: 1rem;
   --pr-font-size-xl: 1.25rem;
+  /* Text a person types into, apart from --pr-font-size-md, which apps use for titles and texts:
+     larger under a finger (below). */
+  --pr-font-size-field: var(--pr-font-size-md);
 
   --pr-line-height-tight: 1.25;
   --pr-line-height-normal: 1.5;
@@ -142,4 +145,12 @@
   --pr-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   /* Starts quickly and settles slowly, without overshooting: hover of the large buttons of a public page. */
   --pr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Safari on iPhone zooms the page into any field whose text is under 16 px, and stays zoomed. */
+@media (pointer: coarse) {
+  :root,
+  :host {
+    --pr-font-size-field: max(16px, var(--pr-font-size-md));
+  }
 }

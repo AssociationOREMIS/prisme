@@ -139,10 +139,11 @@ const buttonBaseClass = [
   'pr:[&_svg]:shrink-0',
 ]
 
+// The vertical padding only shows on a label of several lines: on one line, the minimum height is larger.
 const buttonSizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:min-h-[2rem] pr:px-[var(--pr-space-3)] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
-  md: 'pr:min-h-[2.375rem] pr:px-[var(--pr-space-4)] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
-  lg: 'pr:min-h-[2.75rem] pr:px-[var(--pr-space-5)] pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
+  sm: 'pr:min-h-[2rem] pr:px-[var(--pr-space-3)] pr:py-[0.25rem] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
+  md: 'pr:min-h-[2.375rem] pr:px-[var(--pr-space-4)] pr:py-[0.25rem] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
+  lg: 'pr:min-h-[2.75rem] pr:px-[var(--pr-space-5)] pr:py-[0.375rem] pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
 }
 
 /** Square buttons, the height of each size. */

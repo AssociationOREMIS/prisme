@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect } from 'storybook/test'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrContainer } from '../../../../components/layouts/Container'
 import { PrHero } from '../../../../components/layouts/Hero'
@@ -105,3 +106,30 @@ export const WithMedia: Story = {
   }),
 }
 
+// 320 px wide (a small phone, or a zoom of 400 %): a long word wraps instead of being cut off by the
+// hero, which hides what overflows (WCAG 1.4.10).
+export const LongWord: Story = {
+  render: () => ({
+    components: { PrHero },
+    setup: () => ({ illustration }),
+    template: `
+      <div v-for="align in ['start', 'center']" :key="align" data-column style="width: 240px;">
+        <PrHero title="Prévention du cyberharcèlement" description="Accompagnement des élèves et de leurs familles." :align="align" />
+        <PrHero title="Prévention du cyberharcèlement" description="Accompagnement des élèves et de leurs familles." :align="align">
+          <template #media><img :src="illustration" alt="" width="160" height="120"></template>
+        </PrHero>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const parts = Array.from(canvasElement.querySelectorAll('.pr-hero__title, .pr-hero__description'))
+    await expect(parts).toHaveLength(8)
+    for (const part of parts) {
+      const column = part.closest('[data-column]')!.getBoundingClientRect()
+      const box = part.getBoundingClientRect()
+      await expect(box.left).toBeGreaterThanOrEqual(column.left)
+      await expect(box.right).toBeLessThanOrEqual(column.right)
+      await expect(part.scrollWidth).toBeLessThanOrEqual(part.clientWidth)
+    }
+  },
+}

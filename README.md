@@ -261,6 +261,8 @@ Comme `PrCombobox`/`PrTagInput`, le contenu de l'editeur n'est pas un `<textarea
 <PrRichTextEditor v-model="content" name="body" />
 ```
 
+Sur telephone (moins de 640 px de large, ou un ecran tactile peu haut), la barre d'outils tient sur une seule ligne qui defile de cote : le texte garde l'ecran, clavier ouvert. Sur ordinateur elle passe a la ligne, tous les boutons visibles.
+
 #### Variante blocs (`variant="blocks"`)
 
 `variant="blocks"` donne un editeur facon Notion, pour les articles et les pages : des blocs, inseres par le menu « / », deplaces par leur poignee. `variant="toolbar"` (par defaut) ne change pas. La variante, comme `extensions`, est lue une seule fois, a la creation de l'editeur.
@@ -602,7 +604,7 @@ Le benevole trace des rectangles sur une image du dossier (une capture fictive, 
 
 - **Valeur** : un tableau de zones `{ id, x, y, width, height, tag?, comment? }`, en **pourcentage de l'image** (0 a 100) : les zones restent au bon endroit a toutes les tailles d'ecran, et se comparent telles quelles aux zones attendues du formateur. Deux decimales. Les zones recues sont verifiees et ramenees dans l'image. `v-model` ou `default-value` ; `name` envoie le tableau en JSON dans un champ cache (`json_decode($request->input('zones'), true)` cote Laravel). Une nouvelle zone a un `id` `zone-...` que l'app peut remplacer par le sien.
 - **Tracer** : le bouton « Tracer une zone » (`aria-pressed`) active le mode trace ; glisser sur l'image dessine un rectangle. Le mode reste actif pour en tracer plusieurs, comme l'outil de Paint. `touch-action: none` n'est pose sur l'image que dans ce mode : hors mode, le doigt fait defiler la page. Un trace plus petit que `min-size` (2 % par defaut) ne cree rien.
-- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover (toucher a cote ou Echap enregistre ce qui a change, « Annuler » l'abandonne) ; Suppr ou le bouton « Supprimer » la retirent.
+- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile ; autour d'une petite zone, pour que son milieu serve toujours a la deplacer, sauf en mode trace ou elles restent sur les coins pour laisser tracer juste a cote). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover (toucher a cote ou Echap enregistre ce qui a change, « Annuler » l'abandonne) ; Suppr ou le bouton « Supprimer » la retirent.
 - **Clavier** : « Ajouter une zone » cree un carre de 20 % au centre (decale pour les suivants) et lui donne le focus. Chaque zone est un bouton et un arret de Tab, dans l'ordre des numeros : un « roving tabindex » aurait pris les fleches, qui servent ici a deplacer. Sur une zone : fleches = deplacer de 1 %, Maj + fleches = redimensionner (bords droit et bas), Ctrl (ou Cmd) en plus = pas de 10 %, Entree ou Espace = etiquette et commentaire, Suppr ou Retour arriere = supprimer (le focus va a la zone suivante, sinon a la precedente, sinon a « Ajouter une zone »). L'aide est ecrite sous l'image (une autre aide sur ecran tactile) et liee a chaque zone (`aria-describedby`). Les zones ne sortent jamais de l'image.
 - **Lisible sans voir l'image** : chaque zone porte un numero (badge) et une bordure, et s'appelle « Zone 2, Moquerie » ; la couleur de l'etiquette n'est jamais seule. La liste sous l'image reprend numero, etiquette et commentaire, avec les boutons Modifier et Supprimer. Annonces polies : zone ajoutee, deplacee ou redimensionnee (une fois les touches relachees, avec la position en %), enregistree, supprimee.
 - **Lecture seule** : ni outils ni boutons de liste ; une zone ouvre un popover qui lit son etiquette et son commentaire.
@@ -687,7 +689,7 @@ const fields = ref<PrPdfField[]>([])
 
 - **Un champ** : `{ id, type, page, x, y, width, height, recipient?, label?, required? }`. Types : `signature`, `initials`, `date`, `name`, `email`, `text`, `checkbox`. `date`, `name` et `email` sont remplis par l'app a la signature, jamais saisis.
 - **Les positions** sont en pourcentage (0 a 100) de la page **telle qu'elle est affichee**, depuis son coin haut gauche : recadree (CropBox) et tournee (`/Rotate`) comme le PDF le demande. `page` commence a 1. Le serveur qui ecrit sur le PDF doit partir de la meme page affichee, sinon les champs d'une page tournee seront mal places.
-- **Placer** : glisser un type sur la page, ou cliquer dessus pour le poser au milieu de la page vue. Un champ se glisse aussi d'une page a l'autre (les pages defilent pres des bords), et se redimensionne par ses coins. Au clavier : fleches, Maj + fleches (taille), Ctrl (plus vite), Page suivante et precedente, Entree (reglages), Suppr. Les reglages donnent aussi la page et la position en chiffres.
+- **Placer** : glisser un type sur la page (souris ou stylet), ou cliquer ou toucher pour le poser au milieu de la page vue. Au doigt, glisser depuis ces boutons fait defiler la page. Un champ se glisse aussi d'une page a l'autre (les pages defilent pres des bords), et se redimensionne par ses coins. Au clavier : fleches, Maj + fleches (taille), Ctrl (plus vite), Page suivante et precedente, Entree (reglages), Suppr. Les reglages donnent aussi la page et la position en chiffres.
 - Un avertissement nomme les signataires sans champ signature (`recipientsWithoutSignature(fields, recipients)` pour bloquer l'envoi). `readonly` montre les champs sans les changer. En Blade, `name` envoie les champs en JSON.
 
 ```vue
@@ -729,6 +731,29 @@ Pour les listes d'un tableau de bord, posees directement sur une carte ou sur la
 ```
 
 En Blade : `<table is="vue:pr-table" variant="borderless">`.
+
+### Sidebar sur telephone (`mobile`)
+
+Sous 780 px (48.75em : le seuil suit la taille de texte reglee dans le navigateur), `PrSidebar` devient une colonne d'icones de 70 px, avec en haut un bouton « Menu » qui l'ouvre avec les noms. Toucher une entree qui a des sous-items ouvre le menu sur ces sous-items.
+
+`mobile="drawer"` cache la colonne : la page prend toute la largeur, et `PrNavbar` affiche tout seul un bouton « Menu » devant le logo, meme quand `<pr-navbar>` et `<pr-sidebar>` n'ont aucun parent Prisme commun (page Blade). Il faut donc une `PrNavbar` sur la page. Rien ne change sur ordinateur.
+
+```blade
+<pr-sidebar mobile="drawer">...</pr-sidebar>
+
+{{-- Squelette de chargement : pas de colonne sur telephone non plus --}}
+<div class="pr-sk-page__sidebar pr-sk-page__sidebar--drawer" aria-hidden="true">...</div>
+```
+
+### Tableaux en cartes sur telephone (`PrTable stacked`)
+
+Un tableau plus large que son cadre s'estompe du cote ou des colonnes sont cachees. Avec `stacked`, il devient une carte par ligne quand il a moins de 48rem de large : les boutons d'une ligne restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte. Pas de lien ni de bouton dans l'en-tete, qui n'est alors lu que par les lecteurs d'ecran.
+
+```html
+<table is="vue:pr-table" caption="Certificats" stacked>
+  ...
+  <td data-label="Statut">...</td>
+```
 
 ### Groupes d'entrees dans la sidebar (`PrSidebarSection`)
 
@@ -786,7 +811,7 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 - `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). `filter-label` affiche un libelle visible au-dessus du champ de recherche (RGAA 11.2) ; sans lui, le champ n'est nomme que par son placeholder, qui disparait des qu'on tape. Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
 - `PrTable` : `caption-hidden`, `aria-label`.
 - `PrTabs`, `PrStepper`, `PrScrollArea` : `aria-label`. `PrAccordion`, `PrPopover` : `heading-level`. `PrTypography` : `as` (le style d'un `h2` sur un `h3`, par exemple).
-- `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7).
+- `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7). Dans une liste de moins de 18rem de large (telephone, liste dans une liste), la poignee et ces boutons passent au-dessus du contenu, qui prend toute la largeur.
 - `PrFileUpload` : `hide-rejected`, pour masquer la liste des fichiers refuses quand l'app les affiche elle-meme. `sortable` pour changer l'ordre des fichiers sans glisser, et le slot `file` pour un texte alternatif par image (voir plus haut).
 
 **Mode contraste eleve (Windows)** : les etats portes par un fond (interrupteur, choix d'un groupe de boutons, onglet actif, page courante, jour choisi, barre de progression, entree active de la sidebar) prennent les couleurs systeme (`src/styles/forced-colors.css`).
@@ -832,7 +857,7 @@ Deux volets cote a cote, chacun avec son propre defilement : le dossier a consul
 - **Proportions** : `ratio` `5/7` (par defaut, le travail plus large), `1/1` ou `7/5`, la part du dossier d'abord. `min-pane-width` (`18rem`) est la largeur minimale de chaque volet. `framed` (actif) pose chaque volet sur une surface blanche bordee.
 - **Cote du dossier** : `reference-side="start"` (a gauche, par defaut) ou `end`. L'ordre du DOM suit le cote : la tabulation va toujours de gauche a droite, comme la lecture (RGAA 12.8). Avec le dossier a gauche, le clavier atteint le dossier avant les questions.
 - **Redimensionner** : `resizable` (desactive par defaut) ajoute un separateur (`role="separator"`, `aria-valuenow` en % de la largeur du dossier, de 20 a 80) : glisser au pointeur, fleches gauche et droite par pas de 5 %, Debut et Fin pour les limites. `storage-key` garde la largeur choisie dans le navigateur (`localStorage`). Un geste de glisser a toujours son equivalent au clavier (WCAG 2.5.7) ; la zone du separateur fait 24 px de large (2.5.8).
-- **Petit ecran** : sous `breakpoint` (720 px par defaut) **de largeur du composant**, pas de l'ecran (dans `PrAppShell`, la sidebar ouverte prend 280 px), seul le travail s'affiche. Un bouton « Voir le dossier » (`open-label`, avec `count` : une pastille et « 3 documents » pour les lecteurs d'ecran) reste colle en bas de l'ecran tant que le composant est visible, et prend sa propre place apres le travail : il ne cache jamais la fin du formulaire, et la page s'arrete au-dessus de lui quand un champ prend le focus (`scroll-padding-bottom`). Il ouvre le dossier dans un `PrSheet` (`sheet-side`, `bottom` par defaut ; `sheet-size`, `xl` par defaut, jamais plus haut que l'ecran) ; a la fermeture, le focus revient au bouton. `v-model:open` pilote le panneau ; `layout="columns"` ou `"single"` force une disposition.
+- **Petit ecran** : sous `breakpoint` (720 px par defaut) **de largeur du composant**, pas de l'ecran (dans `PrAppShell`, la sidebar ouverte prend 280 px), seul le travail s'affiche. Ce seuil vaut pour un texte de taille normale et grandit avec la taille de texte choisie dans le navigateur (1080 px a 150 %). Un bouton « Voir le dossier » (`open-label`, avec `count` : une pastille et « 3 documents » pour les lecteurs d'ecran) reste colle en bas de l'ecran tant que le composant est visible, et prend sa propre place apres le travail : il ne cache jamais la fin du formulaire, et la page s'arrete au-dessus de lui quand un champ prend le focus (`scroll-padding-bottom`). Il ouvre le dossier dans un `PrSheet` (`sheet-side`, `bottom` par defaut ; `sheet-size`, `xl` par defaut, jamais plus haut que l'ecran) ; a la fermeture, le focus revient au bouton sans faire defiler la page, et le panneau rouvre la ou la lecture s'etait arretee. `v-model:open` pilote le panneau ; `layout="columns"` ou `"single"` force une disposition.
 - **Un seul rendu du dossier** : le contenu du slot `reference` est monte une fois, puis deplace (`Teleport`) entre son volet et le panneau ouvert. L'onglet choisi, le defilement d'un texte ou une image agrandie sont gardes d'un affichage a l'autre, et quand la fenetre change de largeur. Un `iframe` (lecteur PDF) est recharge a chaque deplacement : le navigateur ne sait pas deplacer un `iframe` sans le recharger.
 - **Accessibilite** : chaque volet est une region nommee (`<section aria-label>`, `reference-label` « Dossier » et `main-label` « Travail » par defaut), pas un `<aside>` ni un second `<main>` : le composant se place dans le `<main>` de `PrAppShell`. Cote a cote, chaque volet prend le focus (`tabindex="0"`, anneau visible) pour defiler aux fleches meme sans lien ni champ. Quand la disposition change sous le focus, il n'est jamais perdu (du volet cache vers le bouton, du panneau ferme vers le volet). Aucun defilement horizontal a 320 px ; avec moins d'animations, le panneau s'ouvre sans glisser.
 
@@ -886,7 +911,7 @@ Nouveaux tokens, dans tous les themes : `--pr-radius-xl` (1rem, grands blocs), `
 
 - `PrNavbar variant="floating"` : barre claire et arrondie, avec une ombre, qui flotte au-dessus de la page. Le logo couleur s'affiche en clair, le blanc en sombre (`logo-src`, `logo-src-dark`). Le slot `nav` place la navigation juste apres la marque.
   - `width="wide"` ou `narrow` : la barre se centre sur la largeur d'un `PrContainer` du meme nom, le logo aligne sur le texte des sections.
-  - **Mobile** : sous 780 px, la barre reste sur une ligne. Le slot `nav` et les actions (slot par defaut ou `actions`) passent dans un menu (`PrNavbarMenu`, bouton « Menu ») ; le slot `user` (theme, « Quitter vite ») reste dans la barre. Sous 400 px, le titre n'est plus lu que par les lecteurs d'ecran. `:mobile-menu="false"` garde l'ancien comportement (navigation sur sa propre ligne).
+  - **Mobile** : sous 780 px, la barre reste sur une ligne. Le slot `nav` et les actions (slot par defaut ou `actions`) passent dans un menu (`PrNavbarMenu`, bouton « Menu ») ; le slot `user` (theme, « Quitter vite ») reste dans la barre. Sous 400 px, le titre n'est plus lu que par les lecteurs d'ecran. Ces seuils suivent la taille du texte reglee dans le navigateur (780 px avec un texte normal, plus avec un texte agrandi). `menu-until="tablet"` garde le menu jusqu'a 1024 px, pour une barre dont les liens passeraient sur deux lignes sur une tablette. Une barre plus haute que 30 % de la fenetre ne suit plus le defilement. `:mobile-menu="false"` garde l'ancien comportement (navigation sur sa propre ligne).
   - Fond a 90 % avec un flou, opaque si l'utilisateur demande moins de transparence (`prefers-reduced-transparency`). L'ombre se renforce une fois la page defilee.
 - **Placer les zones (`layout`, les deux variantes)** : la liste, dans l'ordre, des zones de la barre. Par defaut `['brand', 'nav', 'spacer', 'actions', 'user']`. `spacer` prend la place libre et pousse ce qui suit au bout ; deux `spacer` centrent ce qui est entre eux. Tout autre nom est un slot de l'app (`<template #signaler>`), place comme les actions (et range dans le menu mobile de la barre flottante, dans l'ordre de `layout`). Une zone absente de la liste n'est pas affichee. L'ordre est aussi celui de la page : clavier et lecteurs d'ecran le suivent.
 

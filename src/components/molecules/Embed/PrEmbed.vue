@@ -57,9 +57,11 @@ const frameStyle = computed(() => (props.aspectRatio ? { aspectRatio: props.aspe
       loading="lazy"
       referrerpolicy="strict-origin-when-cross-origin"
     />
+    <!-- w-full: with an aspect ratio, a text taller than the shape would widen the box out of the screen.
+         A flex column: in a grid with an aspect ratio, Chrome cuts the height of a button on two lines. -->
     <div
       v-else
-      class="pr-embed__consent pr:grid pr:place-content-center pr:justify-items-center pr:gap-[var(--pr-space-4)] pr:rounded-[var(--pr-radius-xl)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:p-[var(--pr-space-8)] pr:text-center pr:max-[780px]:p-[var(--pr-space-5)]"
+      class="pr-embed__consent pr:flex pr:w-full pr:min-w-0 pr:flex-col pr:items-center pr:justify-center pr:gap-[var(--pr-space-4)] pr:rounded-[var(--pr-radius-xl)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:p-[var(--pr-space-8)] pr:text-center pr:max-[780px]:p-[var(--pr-space-5)]"
       :style="aspectRatio ? frameStyle : { minHeight: `min(${height}, 24rem)` }"
     >
       <ShieldCheck class="pr:text-[color:var(--pr-color-primary)]" :size="32" aria-hidden="true" />

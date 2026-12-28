@@ -84,6 +84,10 @@ html:has(.pr-workspace__bar) {
   scroll-padding-bottom: calc(4.5rem + var(--pr-space-2));
 }
 
+/* The breakpoints of this file, of PrNavbar, PrSidebar and the skeletons are in em, the text size set
+   in the browser: 48.75em is 780 px and 31.25em is 500 px at the usual 16 px. With a larger text,
+   the page takes its phone layout sooner. */
+
 /* The floating navbar of a public site is taller, with its margin around it. Its height is a
    variable: PrSection `under-navbar` moves up by as much. These are its usual heights, for the first
    paint: once mounted, PrNavbar writes its measured height (ResizeObserver) on <html>. */
@@ -91,7 +95,7 @@ html:has(.pr-workspace__bar) {
 :host {
   --pr-navbar-floating-height: 7.5rem;
 }
-@media (max-width: 780px) {
+@media (width < 48.75em) {
   :root,
   :host {
     --pr-navbar-floating-height: 5.25rem;
@@ -101,9 +105,14 @@ html:has(.pr-navbar--floating) {
   scroll-padding-top: var(--pr-navbar-floating-height);
 }
 
+/* Too tall for the window, it no longer follows the scroll (PrNavbar): nothing hides the top of the page. */
+html:has(.pr-navbar--floating[data-static="true"]) {
+  scroll-padding-top: var(--pr-space-2);
+}
+
 /* On a short screen (zoom of 200 % or more, a phone held sideways), the navbar no longer follows the
    scroll (PrNavbar): nothing hides the top of the page, focus and anchors stop at the very top. */
-@media (max-height: 500px) {
+@media (max-height: 31.25em) {
   html:has(.pr-navbar),
   html:has(.pr-navbar--floating) {
     scroll-padding-top: var(--pr-space-2);
@@ -138,13 +147,25 @@ html:has(.pr-navbar--floating) {
   }
 }
 
-@media (max-width: 780px) {
+@media (width < 48.75em) {
   .pr-shell-grid__content {
     padding: var(--pr-space-4);
   }
 
   .pr-shell-grid__footer {
     padding: var(--pr-space-4);
+  }
+
+  /* The column of icons grows with the text, but never past a fifth of a phone (70 px at least, its
+     size with the usual text). */
+  :root,
+  :host {
+    --pr-sidebar-collapsed-width: min(4.375rem, max(70px, 20vw));
+  }
+
+  /* `mobile="drawer"`: no column on a phone, the page takes its room. */
+  .pr-shell-grid:has(.pr-sidebar[data-mobile="drawer"]) {
+    --pr-sidebar-collapsed-width: 0px;
   }
 }
 

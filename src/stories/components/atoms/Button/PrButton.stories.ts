@@ -336,3 +336,26 @@ export const Round: Story = {
     await expect(getComputedStyle(next).width).toBe(getComputedStyle(next).height)
   },
 }
+
+// A label on several lines keeps some room above and below; on one line, the height is the one of the size.
+export const TwoLines: Story = {
+  render: () => ({
+    components: { PrButton },
+    template: `
+      <div v-for="size in ['sm', 'md', 'lg']" :key="size" style="display: grid; justify-items: start; gap: 0.5rem; width: 14rem; margin-bottom: 1rem;">
+        <PrButton :size="size" :data-testid="size">Voir</PrButton>
+        <PrButton :size="size" :data-testid="size + '-long'">Enregistrer l'inscription du bénévole</PrButton>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    for (const [size, height, room] of [['sm', 32, 4], ['md', 38, 4], ['lg', 44, 6]] as const) {
+      await expect(canvas.getByTestId(size).getBoundingClientRect().height).toBe(height)
+      const long = canvas.getByTestId(`${size}-long`)
+      const content = long.querySelector('.pr-button__content')!
+      await expect(content.getBoundingClientRect().height).toBeGreaterThan(height - 2 * room)
+      await expect(content.getBoundingClientRect().top - long.getBoundingClientRect().top).toBeGreaterThanOrEqual(room)
+    }
+  },
+}

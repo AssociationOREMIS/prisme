@@ -21,9 +21,11 @@ import {
   PrButton,
   PrCard,
   PrNavbar,
+  PrNavbarUserMenu,
   PrSidebar,
   PrSidebarItem,
   PrSidebarSection,
+  PrThemeToggle,
 } from '../../../../index'
 import '../../navigation.stories.css'
 
@@ -33,6 +35,14 @@ const meta = {
   tags: ['autodocs'],
   parameters: {
     prLayout: 'fullscreen',
+    viewport: {
+      options: {
+        phone: { name: 'Phone', styles: { width: '390px', height: '844px' } },
+        smallPhone: { name: 'Small phone', styles: { width: '320px', height: '640px' } },
+        phoneOnItsSide: { name: 'Phone on its side', styles: { width: '667px', height: '375px' } },
+        breakpoint: { name: '780 px sharp', styles: { width: '780px', height: '700px' } },
+      },
+    },
   },
 } satisfies Meta<typeof PrSidebar>
 
@@ -367,4 +377,155 @@ export const CompleteExample: Story = {
       </PrCard>
     </div>
   `),
+}
+
+/** A real page: the shell alone, without the frame and the fixed heights of the stories above. */
+function phonePage(sidebarProps = '', shellStyle = '', navbar = '<PrNavbar title="Safir" />') {
+  return {
+    components: { PrAppShell, PrNavbar, PrNavbarUserMenu, PrSidebar, PrSidebarItem, PrSidebarSection, PrThemeToggle },
+    setup: () => createNavigationStorySetup('/'),
+    template: `
+      <PrAppShell style="${shellStyle}" @click.capture="handleStoryNavigation">
+        <template #navbar>${navbar}</template>
+        <template #sidebar>
+          <PrSidebar ${sidebarProps}>
+            <PrSidebarItem :icon="House" label="Tableau de bord" description="Ma journée" href="/" :active="isActive('/')" />
+            <PrSidebarItem :icon="FolderKanban" label="Dossiers" default-expanded :badge-count="128">
+              <PrSidebarItem :icon="Users" label="Mes dossiers" href="/mine" :active="isActive('/mine')" />
+              <PrSidebarItem :icon="Bell" label="À attribuer" href="/unassigned" :active="isActive('/unassigned')" :badge-count="3" />
+            </PrSidebarItem>
+            <PrSidebarItem :icon="CalendarDays" label="Agenda" href="/agenda" :active="isActive('/agenda')" />
+            <PrSidebarItem :icon="Settings" label="Paramètres" href="/settings" :active="isActive('/settings')" />
+          </PrSidebar>
+        </template>
+        <h1 class="nav-story-title">Tableau de bord</h1>
+        <p v-for="line in 30" :key="line">Rendez-vous de Camille MARTIN avec l'équipe du collège.</p>
+      </PrAppShell>
+    `,
+  }
+}
+
+const box = (root: HTMLElement, selector: string) => root.querySelector(selector)!.getBoundingClientRect()
+
+// The column of icons starts with « Menu », and an entry with sub-pages opens the menu on them.
+export const PhoneRail: Story = {
+  name: 'Phone: column of icons',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: () => phonePage(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(box(canvasElement, '.pr-sidebar').width).toBe(70)
+    const menu = canvas.getByRole('button', { name: 'Menu' })
+    await expect(menu.getBoundingClientRect().top).toBe(60)
+    await expect(menu.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    // The counter, up to « 99+ », stays inside the column.
+    await expect(box(canvasElement, '.pr-sidebar-item__badge').right).toBeLessThanOrEqual(70)
+
+    await userEvent.click(canvas.getByRole('button', { name: /Dossiers/ }))
+    await waitFor(() => expect(box(canvasElement, '.pr-sidebar').width).toBe(280))
+    await expect(canvas.getByRole('link', { name: /Mes dossiers/ })).toBeVisible()
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Fermer le menu' }))
+    await waitFor(() => expect(box(canvasElement, '.pr-sidebar').width).toBe(70))
+  },
+}
+
+// `mobile="drawer"`: the page takes the full width, the menu opens from the navbar.
+export const PhoneDrawer: Story = {
+  name: 'Phone: drawer',
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  render: () => phonePage('mobile="drawer"'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const menu = await canvas.findByRole('button', { name: 'Menu' })
+    await expect(menu.closest('.pr-navbar')).not.toBeNull()
+    await expect(canvasElement.querySelector('.pr-sidebar')).not.toBeVisible()
+    await expect(box(canvasElement, '.pr-app-shell__content').left).toBe(0)
+    await expect(box(canvasElement, '.pr-app-shell__content').width).toBe(document.documentElement.clientWidth)
+
+    await userEvent.click(menu)
+    await expect(await canvas.findByRole('button', { name: 'Fermer le menu' })).toHaveFocus()
+    await expect(canvas.getByRole('link', { name: 'Agenda' })).toBeVisible()
+    await expect(box(canvasElement, '.pr-app-shell__content').left).toBe(0)
+
+    // The same button closes it.
+    await userEvent.click(menu)
+    await waitFor(() => expect(canvasElement.querySelector('.pr-sidebar')).not.toBeVisible())
+
+    await userEvent.click(menu)
+    await userEvent.click(await canvas.findByRole('link', { name: 'Agenda' }))
+    await waitFor(() => expect(canvasElement.querySelector('.pr-sidebar')).not.toBeVisible())
+    await expect(menu).toHaveFocus()
+  },
+}
+
+// Next to the « Menu » button, a long title gives way, never the logo.
+export const SmallPhoneDrawer: Story = {
+  name: 'Small phone: drawer, long title',
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
+  render: () => phonePage('mobile="drawer"', '', `
+    <PrNavbar title="Formation · Espace staff" logo-src="/oremis-logo.svg" mobile-logo-src="/oremis-icon.svg" home-href="/">
+      <PrThemeToggle />
+      <PrNavbarUserMenu name="Camille MARTIN" email="camille.martin@example.org" />
+    </PrNavbar>
+  `),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', { name: 'Menu' })
+    await expect(box(canvasElement, '.pr-navbar__logo--mobile').width).toBe(36)
+    await expect(document.documentElement.scrollWidth).toBe(window.innerWidth)
+  },
+}
+
+// On a computer, `drawer` changes nothing.
+export const DrawerOnDesktop: Story = {
+  name: 'Drawer at 780 px',
+  globals: { viewport: { value: 'breakpoint', isRotated: false } },
+  render: () => phonePage('mobile="drawer"'),
+  // 780 px sharp is a computer for the script as for the styles: the button folds the menu, with no backdrop.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(window.innerWidth).toBe(780)
+    await expect(canvas.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument()
+    await expect(box(canvasElement, '.pr-sidebar').width).toBe(280)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Réduire la navigation' }))
+    await waitFor(() => expect(box(canvasElement, '.pr-sidebar').width).toBe(70))
+    await expect(canvasElement.querySelector('.pr-sidebar__backdrop')).toBeNull()
+  },
+}
+
+// Phone on its side, page scrolled: the navbar is gone, the open menu and its backdrop take the whole height.
+export const PhoneOnItsSide: Story = {
+  name: 'Phone on its side',
+  globals: { viewport: { value: 'phoneOnItsSide', isRotated: false } },
+  render: () => phonePage(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    window.scrollTo(0, 300)
+    await waitFor(() => expect(box(canvasElement, '.pr-sidebar').top).toBe(0))
+    await userEvent.click(canvas.getByRole('button', { name: 'Menu' }))
+
+    for (const selector of ['.pr-sidebar', '.pr-sidebar__backdrop']) {
+      await expect(box(canvasElement, selector).top).toBe(0)
+      await expect(box(canvasElement, selector).height).toBe(window.innerHeight)
+    }
+    // Navbar still there (page at the top): the menu covers it, its close button stays in reach.
+    window.scrollTo(0, 0)
+    const close = canvas.getByRole('button', { name: 'Fermer le menu' })
+    const { left, top } = close.getBoundingClientRect()
+    await waitFor(() => expect(close.contains(document.elementFromPoint(left + 20, top + 20))).toBe(true))
+    await userEvent.click(close)
+  },
+}
+
+// An app that fills the window and never scrolls (the chat): the column stays inside its row, nothing
+// of it falls below the screen.
+export const FixedHeightOnItsSide: Story = {
+  name: 'Phone on its side, page that never scrolls',
+  globals: { viewport: { value: 'phoneOnItsSide', isRotated: false } },
+  render: () => phonePage('', 'height: 100dvh; overflow: hidden;'),
+  play: async ({ canvasElement }) => {
+    await expect(box(canvasElement, '.pr-sidebar').top).toBe(60)
+    await expect(box(canvasElement, '.pr-sidebar').bottom).toBeLessThanOrEqual(window.innerHeight)
+  },
 }

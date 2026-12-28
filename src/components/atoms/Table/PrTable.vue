@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useScrollHint } from '../../scrollHint'
 
 export interface PrTableProps {
   /** Title of the table, read with it by screen readers. Without it (nor `ariaLabel`), a warning in the console. */
@@ -10,6 +11,11 @@ export interface PrTableProps {
   ariaLabel?: string
   /** `borderless`: no frame and no header band, a light line between rows, the hovered row highlighted (dashboard lists). */
   variant?: 'default' | 'borderless'
+  /**
+   * In a narrow column (under 48rem, a phone), a card per row instead of a table to scroll sideways.
+   * Give a `data-label` to the cells that need the name of their column. No link nor button in the header.
+   */
+  stacked?: boolean
 }
 
 const props = withDefaults(defineProps<PrTableProps>(), {
@@ -17,6 +23,7 @@ const props = withDefaults(defineProps<PrTableProps>(), {
   captionHidden: false,
   ariaLabel: undefined,
   variant: 'default',
+  stacked: false,
 })
 
 if (!props.caption && !props.ariaLabel) {
@@ -24,11 +31,23 @@ if (!props.caption && !props.ariaLabel) {
 }
 
 const borderless = computed(() => props.variant === 'borderless')
+
+const wrap = ref<HTMLElement | null>(null)
+const { scrollAttrs } = useScrollHint(wrap, () => props.caption ?? props.ariaLabel)
 </script>
 
 <template>
+  <!-- The cards follow the width of a container, which cannot style itself: one more box around the table. -->
+  <div v-if="stacked" class="pr-table-wrap--stacked pr:w-full">
+    <PrTable v-bind="props" :stacked="false">
+      <slot />
+    </PrTable>
+  </div>
   <!-- relative: an absolutely positioned child (a visually hidden caption or cell text) stays inside the scroll container, instead of widening the page. -->
   <div
+    v-else
+    ref="wrap"
+    v-bind="scrollAttrs"
     class="pr-table-wrap pr:relative pr:w-full pr:overflow-x-auto"
     :class="borderless
       ? 'pr-table-wrap--borderless'

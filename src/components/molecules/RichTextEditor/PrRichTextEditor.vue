@@ -1217,13 +1217,17 @@ function useToolbarMenu(isOpen: Ref<boolean>, menuRef: Ref<HTMLElement | null>, 
     all[index]?.focus()
   }
 
-  /** Moves the open popover left until it fits the viewport, keeping an 8 px margin on both sides. */
+  /**
+   * Puts the open popover under its button, moved left until it fits the viewport, with an 8 px margin
+   * on both sides. On a phone it starts from the edge of the bar, not from its button.
+   */
   function keepOnScreen() {
     const rect = menuRef.value?.getBoundingClientRect()
-    if (!rect) return
+    const trigger = triggerRef.value?.getBoundingClientRect()
+    if (!rect || !trigger) return
     const margin = 8
-    const overflow = rect.right - (document.documentElement.clientWidth - margin)
-    if (overflow > 0) shift.value = Math.min(overflow, Math.max(0, rect.left - margin))
+    const left = Math.max(margin, Math.min(trigger.left, document.documentElement.clientWidth - margin - rect.width))
+    shift.value = rect.left - left
   }
 
   async function open(focus: 'first' | 'last' | number = 'first') {
@@ -1482,240 +1486,246 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
         </div>
       </div>
 
-      <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- a toolbar (roving focus): arrow keys move between its controls (WAI-ARIA toolbar pattern) -->
+      <!-- On a phone the toolbar is one row that scrolls sideways (rich-text-editor.css): this bar, which
+           does not scroll, sticks to the top and holds its two menus, which the row would cut. -->
       <div
         v-if="!isBlocks || formattingToolbar"
         v-show="!isBlocks || currentView === 'write'"
-        ref="toolbarRef"
-        class="pr-rich-text-editor__toolbar pr:sticky pr:top-[var(--pr-rich-text-editor-sticky-offset,0px)] pr:z-10 pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)]"
+        class="pr-rich-text-editor__toolbar-bar pr:sticky pr:top-[var(--pr-rich-text-editor-sticky-offset,0px)] pr:z-10 pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)]"
         :class="isBlocks ? '' : 'pr:rounded-t-[var(--pr-radius-lg)]'"
-        role="toolbar"
-        :aria-label="messages.richTextEditor.toolbar"
-        @keydown="onToolbarKeydown"
-        @focusin="onToolbarFocusin"
       >
-        <template v-if="isBlocks">
-          <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:w-auto! pr:gap-[var(--pr-space-1)] pr:px-[var(--pr-space-2)]! pr:font-semibold']" :disabled="!editor || disabled"
-                  :aria-haspopup="'listbox'" @click="insertBlockFromToolbar">
-            <Plus :size="16" aria-hidden="true" />
-            {{ messages.richTextEditor.insertBlock }}
+        <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- a toolbar (roving focus): arrow keys move between its controls (WAI-ARIA toolbar pattern) -->
+        <div
+          ref="toolbarRef"
+          class="pr-rich-text-editor__toolbar pr:flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:p-[var(--pr-space-2)]"
+          role="toolbar"
+          :aria-label="messages.richTextEditor.toolbar"
+          @keydown="onToolbarKeydown"
+          @focusin="onToolbarFocusin"
+        >
+          <template v-if="isBlocks">
+            <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:w-auto! pr:gap-[var(--pr-space-1)] pr:px-[var(--pr-space-2)]! pr:font-semibold']" :disabled="!editor || disabled"
+                    :aria-haspopup="'listbox'" @click="insertBlockFromToolbar">
+              <Plus :size="16" aria-hidden="true" />
+              {{ messages.richTextEditor.insertBlock }}
+            </button>
+            <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                    :title="messages.richTextEditor.blockMenu" :aria-label="messages.richTextEditor.blockMenu"
+                    aria-haspopup="menu" @click="openBlockMenu">
+              <GripVertical :size="16" aria-hidden="true" />
+            </button>
+            <span class="pr:mx-[var(--pr-space-1)] pr:h-6 pr:w-px pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+          </template>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('heading', { level: 2 }) ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('heading', { level: 2 }))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.heading" :aria-label="messages.richTextEditor.heading" @click="editor?.chain().focus().toggleHeading({ level: 2 }).run()">
+            <Heading2 :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('heading', { level: 3 }) ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('heading', { level: 3 }))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.subheading" :aria-label="messages.richTextEditor.subheading" @click="editor?.chain().focus().toggleHeading({ level: 3 }).run()">
+            <Heading3 :size="16" aria-hidden="true" />
+          </button>
+
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('bold') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('bold'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.bold" :aria-label="messages.richTextEditor.bold" @click="editor?.chain().focus().toggleBold().run()">
+            <Bold :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('italic') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('italic'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.italic" :aria-label="messages.richTextEditor.italic" @click="editor?.chain().focus().toggleItalic().run()">
+            <Italic :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('subscript') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('subscript'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.subscript" :aria-label="messages.richTextEditor.subscript" @click="editor?.chain().focus().toggleSubscript().run()">
+            <SubscriptIcon :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('superscript') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('superscript'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.superscript" :aria-label="messages.richTextEditor.superscript" @click="editor?.chain().focus().toggleSuperscript().run()">
+            <SuperscriptIcon :size="16" aria-hidden="true" />
+          </button>
+          <!-- An action (it asks for the URL), not a toggle: no aria-pressed. -->
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('link') ? toolbarButtonActiveClass : '']"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.link" :aria-label="messages.richTextEditor.link" @click="promptForLink">
+            <LinkIcon :size="16" aria-hidden="true" />
+          </button>
+          <!-- colors="extended": the highlight and the text color in a PrColorPicker, each in a popover. -->
+          <template v-if="isExtendedColors">
+            <PrPopover v-model:open="isHighlightPickerOpen" :title="messages.richTextEditor.highlightColor" :heading-level="3">
+              <template #trigger>
+                <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative', editor?.isActive('highlight') ? toolbarButtonActiveClass : '']"
+                        :disabled="!editor || disabled" :title="messages.richTextEditor.highlightColor" :aria-label="messages.richTextEditor.highlightColor">
+                  <Highlighter :size="16" aria-hidden="true" />
+                  <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentHighlightColor() ?? 'transparent' }" aria-hidden="true" />
+                </button>
+              </template>
+              <PrColorPicker
+                :model-value="currentHighlightColor()"
+                :label="messages.richTextEditor.highlightColor"
+                mode="background"
+                :against="currentTextColorValue() ?? PAPER_TEXT"
+                :none-label="messages.richTextEditor.removeHighlight"
+                @pick="pickHighlightColor"
+              />
+            </PrPopover>
+            <PrPopover v-model:open="isTextColorPickerOpen" :title="messages.richTextEditor.textColor" :heading-level="3">
+              <template #trigger>
+                <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative']" :disabled="!editor || disabled"
+                        :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor">
+                  <Palette :size="16" aria-hidden="true" />
+                  <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentTextColorValue() ?? 'transparent' }" aria-hidden="true" />
+                </button>
+              </template>
+              <PrColorPicker
+                :model-value="currentTextColorValue()"
+                :label="messages.richTextEditor.textColor"
+                mode="text"
+                :against="currentHighlightColor() ?? '#ffffff'"
+                :none-label="messages.richTextEditor.removeTextColor"
+                @pick="pickTextColor"
+              />
+            </PrPopover>
+          </template>
+          <template v-else>
+            <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('highlight') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('highlight'))"
+                    :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
+              <Highlighter :size="16" aria-hidden="true" />
+            </button>
+            <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
+            <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
+              <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                      :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
+                      aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
+                      @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
+                <Palette :size="16" aria-hidden="true" />
+              </button>
+              <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
+              <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
+                   role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
+                <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
+                        class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
+                        @click="setTextColor(color.name)">
+                  <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
+                  <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
+                  <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </template>
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                  :title="messages.richTextEditor.removeTextColorShort" :aria-label="messages.richTextEditor.removeTextColor" @click="unsetTextColor">
+            <Eraser :size="16" aria-hidden="true" />
+          </button>
+
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+
+          <button v-for="alignment in TEXT_ALIGNMENTS" :key="alignment.align" type="button" data-toolbar-item
+                  :class="[toolbarButtonClass, editor?.isActive({ textAlign: alignment.align }) ? toolbarButtonActiveClass : '']"
+                  :aria-pressed="Boolean(editor?.isActive({ textAlign: alignment.align }))"
+                  :disabled="!editor || disabled" :title="alignment.label" :aria-label="alignment.label"
+                  @click="editor?.chain().focus().setTextAlign(alignment.align).run()">
+            <component :is="alignment.icon" :size="16" aria-hidden="true" />
+          </button>
+
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('bulletList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('bulletList'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.bulletList" :aria-label="messages.richTextEditor.bulletList" @click="editor?.chain().focus().toggleBulletList().run()">
+            <List :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('orderedList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('orderedList'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.orderedList" :aria-label="messages.richTextEditor.orderedList" @click="editor?.chain().focus().toggleOrderedList().run()">
+            <ListOrdered :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('taskList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('taskList'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.taskList" :aria-label="messages.richTextEditor.taskList" @click="editor?.chain().focus().toggleTaskList().run()">
+            <ListChecks :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('blockquote') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('blockquote'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.blockquote" :aria-label="messages.richTextEditor.blockquote" @click="editor?.chain().focus().toggleBlockquote().run()">
+            <Quote :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('codeBlock') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('codeBlock'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.codeBlock" :aria-label="messages.richTextEditor.codeBlock" @click="editor?.chain().focus().toggleCodeBlock().run()">
+            <Code :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('details') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('details'))"
+                  :disabled="!editor || disabled" :title="messages.richTextEditor.details" :aria-label="messages.richTextEditor.details" @click="toggleDetails">
+            <ChevronsDownUp :size="16" aria-hidden="true" />
+          </button>
+
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+
+          <button v-for="callout in CALLOUT_VARIANTS" :key="callout.variant" type="button" data-toolbar-item
+                  :class="[toolbarButtonClass, editor?.isActive('callout', { variant: callout.variant }) ? calloutVariantClass[callout.variant] : '']"
+                  :aria-pressed="Boolean(editor?.isActive('callout', { variant: callout.variant }))"
+                  :disabled="!editor || disabled" :title="callout.label" :aria-label="callout.label"
+                  @click="editor?.chain().focus().toggleCallout(callout.variant).run()">
+            <component :is="callout.icon" :size="16" aria-hidden="true" />
+          </button>
+
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled" :aria-disabled="isUploadingImage || undefined"
+                  :title="messages.richTextEditor.image" :aria-label="messages.richTextEditor.image" @click="pickAndUploadImage">
+            <Hourglass v-if="isUploadingImage" :size="16" aria-hidden="true" />
+            <Image v-else :size="16" aria-hidden="true" />
+          </button>
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('imageResize')"
+                  :title="messages.richTextEditor.imageProperties" :aria-label="messages.richTextEditor.imageProperties" @click="openSelectedImageProperties">
+            <ScanText :size="16" aria-hidden="true" />
           </button>
           <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                  :title="messages.richTextEditor.blockMenu" :aria-label="messages.richTextEditor.blockMenu"
-                  aria-haspopup="menu" @click="openBlockMenu">
-            <GripVertical :size="16" aria-hidden="true" />
+                  :title="messages.richTextEditor.youtube" :aria-label="messages.richTextEditor.youtube" @click="promptForYoutubeVideo">
+            <Clapperboard :size="16" aria-hidden="true" />
           </button>
-          <span class="pr:mx-[var(--pr-space-1)] pr:h-6 pr:w-px pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-        </template>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('heading', { level: 2 }) ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('heading', { level: 2 }))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.heading" :aria-label="messages.richTextEditor.heading" @click="editor?.chain().focus().toggleHeading({ level: 2 }).run()">
-          <Heading2 :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('heading', { level: 3 }) ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('heading', { level: 3 }))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.subheading" :aria-label="messages.richTextEditor.subheading" @click="editor?.chain().focus().toggleHeading({ level: 3 }).run()">
-          <Heading3 :size="16" aria-hidden="true" />
-        </button>
-
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('bold') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('bold'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.bold" :aria-label="messages.richTextEditor.bold" @click="editor?.chain().focus().toggleBold().run()">
-          <Bold :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('italic') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('italic'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.italic" :aria-label="messages.richTextEditor.italic" @click="editor?.chain().focus().toggleItalic().run()">
-          <Italic :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('subscript') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('subscript'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.subscript" :aria-label="messages.richTextEditor.subscript" @click="editor?.chain().focus().toggleSubscript().run()">
-          <SubscriptIcon :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('superscript') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('superscript'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.superscript" :aria-label="messages.richTextEditor.superscript" @click="editor?.chain().focus().toggleSuperscript().run()">
-          <SuperscriptIcon :size="16" aria-hidden="true" />
-        </button>
-        <!-- An action (it asks for the URL), not a toggle: no aria-pressed. -->
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('link') ? toolbarButtonActiveClass : '']"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.link" :aria-label="messages.richTextEditor.link" @click="promptForLink">
-          <LinkIcon :size="16" aria-hidden="true" />
-        </button>
-        <!-- colors="extended": the highlight and the text color in a PrColorPicker, each in a popover. -->
-        <template v-if="isExtendedColors">
-          <PrPopover v-model:open="isHighlightPickerOpen" :title="messages.richTextEditor.highlightColor" :heading-level="3">
-            <template #trigger>
-              <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative', editor?.isActive('highlight') ? toolbarButtonActiveClass : '']"
-                      :disabled="!editor || disabled" :title="messages.richTextEditor.highlightColor" :aria-label="messages.richTextEditor.highlightColor">
-                <Highlighter :size="16" aria-hidden="true" />
-                <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentHighlightColor() ?? 'transparent' }" aria-hidden="true" />
-              </button>
-            </template>
-            <PrColorPicker
-              :model-value="currentHighlightColor()"
-              :label="messages.richTextEditor.highlightColor"
-              mode="background"
-              :against="currentTextColorValue() ?? PAPER_TEXT"
-              :none-label="messages.richTextEditor.removeHighlight"
-              @pick="pickHighlightColor"
-            />
-          </PrPopover>
-          <PrPopover v-model:open="isTextColorPickerOpen" :title="messages.richTextEditor.textColor" :heading-level="3">
-            <template #trigger>
-              <button type="button" data-toolbar-item :class="[toolbarButtonClass, 'pr:relative']" :disabled="!editor || disabled"
-                      :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor">
-                <Palette :size="16" aria-hidden="true" />
-                <span class="pr-rich-text-editor__color-bar pr:absolute pr:bottom-[0.3rem] pr:h-[0.1875rem] pr:w-4 pr:rounded-full" :style="{ backgroundColor: currentTextColorValue() ?? 'transparent' }" aria-hidden="true" />
-              </button>
-            </template>
-            <PrColorPicker
-              :model-value="currentTextColorValue()"
-              :label="messages.richTextEditor.textColor"
-              mode="text"
-              :against="currentHighlightColor() ?? '#ffffff'"
-              :none-label="messages.richTextEditor.removeTextColor"
-              @pick="pickTextColor"
-            />
-          </PrPopover>
-        </template>
-        <template v-else>
-          <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('highlight') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('highlight'))"
-                  :disabled="!editor || disabled" :title="messages.richTextEditor.highlight" :aria-label="messages.richTextEditor.highlight" @click="editor?.chain().focus().toggleHighlight().run()">
-            <Highlighter :size="16" aria-hidden="true" />
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                  :title="messages.richTextEditor.table" :aria-label="messages.richTextEditor.table" @click="insertTable">
+            <Table2 :size="16" aria-hidden="true" />
           </button>
-          <!-- Text color: a closed palette (menuitemradio), each color readable in the light and dark themes. -->
-          <div ref="colorPickerRef" class="pr-rich-text-editor__color-picker pr:relative pr:inline-flex">
-            <button :id="colorTriggerId" ref="colorTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                    :title="messages.richTextEditor.textColor" :aria-label="messages.richTextEditor.textColor"
-                    aria-haspopup="menu" :aria-expanded="isColorMenuOpen" :aria-controls="isColorMenuOpen ? colorMenuId : undefined"
-                    @click="colorMenu.toggle()" @keydown="colorMenu.onTriggerKeydown">
-              <Palette :size="16" aria-hidden="true" />
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('table')"
+                  :title="messages.richTextEditor.tableProperties" :aria-label="messages.richTextEditor.tableProperties" @click="openTablePanel">
+            <TableProperties :size="16" aria-hidden="true" />
+          </button>
+          <div ref="emojiPickerRef" class="pr-rich-text-editor__emoji-picker pr:relative pr:inline-flex">
+            <button :id="emojiTriggerId" ref="emojiTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
+                    :title="messages.richTextEditor.emoji" :aria-label="messages.richTextEditor.emoji"
+                    aria-haspopup="menu" :aria-expanded="isEmojiPickerOpen" :aria-controls="isEmojiPickerOpen ? emojiMenuId : undefined"
+                    @click="emojiMenu.toggle()" @keydown="emojiMenu.onTriggerKeydown">
+              <Smile :size="16" aria-hidden="true" />
             </button>
-            <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the colors take focus, not the menu (WAI-ARIA menu pattern) -->
-            <div v-if="isColorMenuOpen" :id="colorMenuId" ref="colorMenuRef" :style="colorPopoverShift ? { left: `${-colorPopoverShift}px` } : undefined" class="pr-rich-text-editor__color-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:min-w-[11rem] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
-                 role="menu" :aria-labelledby="colorTriggerId" @keydown="colorMenu.onMenuKeydown">
-              <button v-for="color in PR_TEXT_COLORS" :key="color.name" type="button" tabindex="-1" role="menuitemradio" :aria-checked="currentTextColor() === color.name"
-                      class="pr-rich-text-editor__color-item pr:flex pr:min-h-8 pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:px-[var(--pr-space-2)] pr:text-start pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]"
-                      @click="setTextColor(color.name)">
-                <span class="pr:inline-block pr:h-4 pr:w-4 pr:shrink-0 pr:rounded-full pr:border pr:border-[var(--pr-color-border-strong)]" :style="{ backgroundColor: color.light }" aria-hidden="true" />
-                <span class="pr:flex-1">{{ messages.richTextEditor.textColorName(color.name) }}</span>
-                <Check v-if="currentTextColor() === color.name" :size="14" aria-hidden="true" />
+            <!--
+              `grid-cols-[repeat(6,2rem)]` (fixed 2rem tracks matching the
+              items' own `h-8 w-8`) instead of `grid-cols-6` (`1fr` tracks):
+              this popover is `position: absolute` inside a `relative` parent
+              that's only as wide as the smiley button (~36px). With no
+              `width` of its own, its `fr` columns divide up that tiny
+              inherited width instead of the grid's actual content size,
+              collapsing every column to ~1px and stacking all the emoji on
+              top of each other. Fixed-length tracks aren't relative to the
+              container's width, so they size correctly regardless of it.
+            -->
+            <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the emoji items take focus, not the menu (WAI-ARIA menu pattern) -->
+            <div v-if="isEmojiPickerOpen" :id="emojiMenuId" ref="emojiMenuRef" :style="emojiPopoverShift ? { left: `${-emojiPopoverShift}px` } : undefined" class="pr-rich-text-editor__emoji-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:grid-cols-[repeat(6,2rem)] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:shadow-[var(--pr-shadow-md)]"
+                 role="menu" :aria-labelledby="emojiTriggerId" @keydown="emojiMenu.onMenuKeydown">
+              <button v-for="item in emojiPickerEmojis" :key="item.name" type="button" tabindex="-1"
+                      class="pr-rich-text-editor__emoji-item pr:inline-flex pr:h-8 pr:w-8 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:text-[length:1.125rem] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]" role="menuitem"
+                      :aria-label="messages.richTextEditor.emojiName(item.name)" :title="messages.richTextEditor.emojiName(item.name)" @click="insertEmoji(item.name)">
+                {{ item.emoji }}
               </button>
             </div>
           </div>
-        </template>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                :title="messages.richTextEditor.removeTextColorShort" :aria-label="messages.richTextEditor.removeTextColor" @click="unsetTextColor">
-          <Eraser :size="16" aria-hidden="true" />
-        </button>
 
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
+          <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
 
-        <button v-for="alignment in TEXT_ALIGNMENTS" :key="alignment.align" type="button" data-toolbar-item
-                :class="[toolbarButtonClass, editor?.isActive({ textAlign: alignment.align }) ? toolbarButtonActiveClass : '']"
-                :aria-pressed="Boolean(editor?.isActive({ textAlign: alignment.align }))"
-                :disabled="!editor || disabled" :title="alignment.label" :aria-label="alignment.label"
-                @click="editor?.chain().focus().setTextAlign(alignment.align).run()">
-          <component :is="alignment.icon" :size="16" aria-hidden="true" />
-        </button>
-
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('bulletList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('bulletList'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.bulletList" :aria-label="messages.richTextEditor.bulletList" @click="editor?.chain().focus().toggleBulletList().run()">
-          <List :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('orderedList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('orderedList'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.orderedList" :aria-label="messages.richTextEditor.orderedList" @click="editor?.chain().focus().toggleOrderedList().run()">
-          <ListOrdered :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('taskList') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('taskList'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.taskList" :aria-label="messages.richTextEditor.taskList" @click="editor?.chain().focus().toggleTaskList().run()">
-          <ListChecks :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('blockquote') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('blockquote'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.blockquote" :aria-label="messages.richTextEditor.blockquote" @click="editor?.chain().focus().toggleBlockquote().run()">
-          <Quote :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('codeBlock') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('codeBlock'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.codeBlock" :aria-label="messages.richTextEditor.codeBlock" @click="editor?.chain().focus().toggleCodeBlock().run()">
-          <Code :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="[toolbarButtonClass, editor?.isActive('details') ? toolbarButtonActiveClass : '']" :aria-pressed="Boolean(editor?.isActive('details'))"
-                :disabled="!editor || disabled" :title="messages.richTextEditor.details" :aria-label="messages.richTextEditor.details" @click="toggleDetails">
-          <ChevronsDownUp :size="16" aria-hidden="true" />
-        </button>
-
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-
-        <button v-for="callout in CALLOUT_VARIANTS" :key="callout.variant" type="button" data-toolbar-item
-                :class="[toolbarButtonClass, editor?.isActive('callout', { variant: callout.variant }) ? calloutVariantClass[callout.variant] : '']"
-                :aria-pressed="Boolean(editor?.isActive('callout', { variant: callout.variant }))"
-                :disabled="!editor || disabled" :title="callout.label" :aria-label="callout.label"
-                @click="editor?.chain().focus().toggleCallout(callout.variant).run()">
-          <component :is="callout.icon" :size="16" aria-hidden="true" />
-        </button>
-
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled" :aria-disabled="isUploadingImage || undefined"
-                :title="messages.richTextEditor.image" :aria-label="messages.richTextEditor.image" @click="pickAndUploadImage">
-          <Hourglass v-if="isUploadingImage" :size="16" aria-hidden="true" />
-          <Image v-else :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('imageResize')"
-                :title="messages.richTextEditor.imageProperties" :aria-label="messages.richTextEditor.imageProperties" @click="openSelectedImageProperties">
-          <ScanText :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                :title="messages.richTextEditor.youtube" :aria-label="messages.richTextEditor.youtube" @click="promptForYoutubeVideo">
-          <Clapperboard :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                :title="messages.richTextEditor.table" :aria-label="messages.richTextEditor.table" @click="insertTable">
-          <Table2 :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled || !editor.isActive('table')"
-                :title="messages.richTextEditor.tableProperties" :aria-label="messages.richTextEditor.tableProperties" @click="openTablePanel">
-          <TableProperties :size="16" aria-hidden="true" />
-        </button>
-        <div ref="emojiPickerRef" class="pr-rich-text-editor__emoji-picker pr:relative pr:inline-flex">
-          <button :id="emojiTriggerId" ref="emojiTriggerRef" type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor || disabled"
-                  :title="messages.richTextEditor.emoji" :aria-label="messages.richTextEditor.emoji"
-                  aria-haspopup="menu" :aria-expanded="isEmojiPickerOpen" :aria-controls="isEmojiPickerOpen ? emojiMenuId : undefined"
-                  @click="emojiMenu.toggle()" @keydown="emojiMenu.onTriggerKeydown">
-            <Smile :size="16" aria-hidden="true" />
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor?.can().undo()"
+                  :title="messages.richTextEditor.undo" :aria-label="messages.richTextEditor.undo" @click="editor?.chain().focus().undo().run()">
+            <Undo2 :size="16" aria-hidden="true" />
           </button>
-          <!--
-            `grid-cols-[repeat(6,2rem)]` (fixed 2rem tracks matching the
-            items' own `h-8 w-8`) instead of `grid-cols-6` (`1fr` tracks):
-            this popover is `position: absolute` inside a `relative` parent
-            that's only as wide as the smiley button (~36px). With no
-            `width` of its own, its `fr` columns divide up that tiny
-            inherited width instead of the grid's actual content size,
-            collapsing every column to ~1px and stacking all the emoji on
-            top of each other. Fixed-length tracks aren't relative to the
-            container's width, so they size correctly regardless of it.
-          -->
-          <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- roving focus: the emoji items take focus, not the menu (WAI-ARIA menu pattern) -->
-          <div v-if="isEmojiPickerOpen" :id="emojiMenuId" ref="emojiMenuRef" :style="emojiPopoverShift ? { left: `${-emojiPopoverShift}px` } : undefined" class="pr-rich-text-editor__emoji-popover pr:absolute pr:left-0 pr:top-[calc(100%+0.25rem)] pr:z-20 pr:grid pr:grid-cols-[repeat(6,2rem)] pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:shadow-[var(--pr-shadow-md)]"
-               role="menu" :aria-labelledby="emojiTriggerId" @keydown="emojiMenu.onMenuKeydown">
-            <button v-for="item in emojiPickerEmojis" :key="item.name" type="button" tabindex="-1"
-                    class="pr-rich-text-editor__emoji-item pr:inline-flex pr:h-8 pr:w-8 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border-none pr:bg-[transparent] pr:text-[length:1.125rem] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)] pr:focus-visible:bg-[var(--pr-color-surface-subtle)]" role="menuitem"
-                    :aria-label="messages.richTextEditor.emojiName(item.name)" :title="messages.richTextEditor.emojiName(item.name)" @click="insertEmoji(item.name)">
-              {{ item.emoji }}
-            </button>
-          </div>
+          <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor?.can().redo()"
+                  :title="messages.richTextEditor.redo" :aria-label="messages.richTextEditor.redo" @click="editor?.chain().focus().redo().run()">
+            <Redo2 :size="16" aria-hidden="true" />
+          </button>
         </div>
-
-        <span class="pr-rich-text-editor__separator pr:mx-[0.125rem] pr:my-[var(--pr-space-1)] pr:w-px pr:self-stretch pr:bg-[var(--pr-color-border)]" aria-hidden="true" />
-
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor?.can().undo()"
-                :title="messages.richTextEditor.undo" :aria-label="messages.richTextEditor.undo" @click="editor?.chain().focus().undo().run()">
-          <Undo2 :size="16" aria-hidden="true" />
-        </button>
-        <button type="button" data-toolbar-item :class="toolbarButtonClass" :disabled="!editor?.can().redo()"
-                :title="messages.richTextEditor.redo" :aria-label="messages.richTextEditor.redo" @click="editor?.chain().focus().redo().run()">
-          <Redo2 :size="16" aria-hidden="true" />
-        </button>
       </div>
 
       <!-- The "Écrire" panel (the whole editing area without tabs, in the toolbar variant). -->

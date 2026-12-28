@@ -110,6 +110,25 @@ function labelOf(item: T): string {
   return label === undefined ? keyOf(item) : String(label)
 }
 
+// The grip and the buttons take 120px of each row. In a list narrower than 18rem (a phone, a list inside
+// another one), they sit on their own line above the content, which gets the whole width. More room between
+// the rows than inside them: each content stays with its buttons. A grip alone stays beside the content.
+// Measured, not a container query: that would give no width at all to a list sized by its content (an item
+// of a flex row, a `fit-content` parent).
+const hasMoveButtons = computed(() => props.moveButtons && !props.disabled)
+const narrow = ref(false)
+const stacked = computed(() => hasMoveButtons.value && narrow.value)
+let resizeObserver: ResizeObserver | undefined
+let measureFrame = 0
+
+function measure(): void {
+  const width = root.value?.clientWidth
+  // Hidden (a closed tab): measured once shown.
+  if (width) {
+    narrow.value = width < 18 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  }
+}
+
 // A row may hold a list of its own (modules and their lessons), whose items can share its key and come
 // before its buttons in the page: a row is a direct child of the list, a control a direct child of its row.
 function rowOf(key: string): HTMLElement | undefined {
@@ -151,8 +170,22 @@ const handle: SortableListHandle = {
   },
 }
 
-onMounted(() => joinGroup(handle))
+onMounted(() => {
+  joinGroup(handle)
+  measure()
+  if (root.value && typeof ResizeObserver !== 'undefined') {
+    // On the next frame: a new layout inside the callback resizes the list again in the same frame
+    // ("ResizeObserver loop completed with undelivered notifications").
+    resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(measureFrame)
+      measureFrame = requestAnimationFrame(measure)
+    })
+    resizeObserver.observe(root.value)
+  }
+})
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  cancelAnimationFrame(measureFrame)
   stopPointerDrag()
   leaveGroup(handle)
 })
@@ -466,13 +499,14 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
     :class="{ 'pr-sortable-list--refusing pr:outline-2 pr:outline-offset-4 pr:outline-dashed pr:outline-[var(--pr-color-danger)]': refusing }"
     :data-full="max !== undefined && items.length >= max ? 'true' : undefined"
   >
-    <ul ref="list" class="pr-sortable-list__items pr:m-0 pr:flex pr:list-none pr:flex-col pr:gap-[var(--pr-space-2)] pr:p-0" :aria-label="ariaLabel">
+    <ul ref="list" class="pr-sortable-list__items pr:m-0 pr:flex pr:list-none pr:flex-col pr:p-0" :class="stacked ? 'pr:gap-[var(--pr-space-4)]' : 'pr:gap-[var(--pr-space-2)]'" :aria-label="ariaLabel">
       <li
         v-for="(item, index) in items"
         :key="keyOf(item)"
         :data-pr-sortable-key="keyOf(item)"
-        class="pr-sortable-list__item pr:flex pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-lg)]"
+        class="pr-sortable-list__item pr:flex pr:items-center pr:gap-x-[var(--pr-space-2)] pr:gap-y-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-lg)]"
         :class="{
+          'pr:flex-wrap': stacked,
           'pr-sortable-list__item--dragging pr:opacity-40': draggedKey === keyOf(item) && dragMode === 'pointer',
           'pr-sortable-list__item--held pr:bg-[var(--pr-color-primary-soft)] pr:outline-2 pr:outline-offset-2 pr:outline-[var(--pr-color-primary)]': draggedKey === keyOf(item) && dragMode === 'keyboard',
         }"
@@ -489,16 +523,16 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
         >
           <GripVertical :size="16" aria-hidden="true" />
         </button>
-        <div class="pr-sortable-list__content pr:min-w-0 pr:flex-auto">
+        <div class="pr-sortable-list__content pr:min-w-0" :class="stacked ? 'pr:order-last pr:grow pr:basis-full' : 'pr:flex-auto'">
           <slot :item="item" :index="index" :dragging="draggedKey === keyOf(item)" />
         </div>
         <!-- aria-disabled, not disabled: the button stays focusable once its item reaches the end. -->
-        <template v-if="moveButtons && !disabled">
+        <template v-if="hasMoveButtons">
           <button
             v-for="direction in ([-1, 1] as const)"
             :key="direction"
             type="button"
-            :class="[direction < 0 ? 'pr-sortable-list__move-up' : 'pr-sortable-list__move-down', moveButtonClass]"
+            :class="[direction < 0 ? 'pr-sortable-list__move-up' : 'pr-sortable-list__move-down', { 'pr:ms-auto': stacked && direction < 0 }, moveButtonClass]"
             :aria-label="direction < 0 ? messages.sortableList.moveUp(labelOf(item)) : messages.sortableList.moveDown(labelOf(item))"
             :aria-disabled="canMove(index, direction) ? 'false' : 'true'"
             @click="moveByButton(item, index, direction)"

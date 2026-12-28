@@ -285,6 +285,19 @@ describe('PrImageAnnotator pointer', () => {
     expect(lastEmitted(wrapper)?.[0]).toMatchObject({ x: 10, y: 10, width: 40, height: 40 })
   })
 
+  it('does not make the corner jump to a handle taken beside it', async () => {
+    const wrapper = mountAnnotator()
+    stubLayer()
+    zoneButtons()[0].focus()
+    await nextTick()
+    const corner = zoneButtons()[0].querySelector('[data-corner="se"]')!
+    pointer(corner, 'pointerdown', 140, 70)
+    pointer(corner, 'pointermove', 180, 90)
+    pointer(corner, 'pointerup', 180, 90)
+    await nextTick()
+    expect(lastEmitted(wrapper)?.[0]).toMatchObject({ x: 10, y: 10, width: 30, height: 30 })
+  })
+
   it('puts a dragged zone back on Escape', async () => {
     const wrapper = mountAnnotator()
     stubLayer()

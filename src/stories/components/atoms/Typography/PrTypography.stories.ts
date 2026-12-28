@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect } from 'storybook/test'
 import { PrTypography } from '../../../../components/atoms/Typography'
 
 const sampleText = 'Association OREMIS : Ensemble pour l\'inclusion'
@@ -161,4 +162,21 @@ export const SmallStory: Story = {
 export const SubtleStory: Story = {
   name: 'Subtle',
   ...typographyStory('subtle'),
+}
+
+// An e-mail address as a title wraps in a narrow column instead of widening the page.
+export const LongWord: Story = {
+  render: () => ({
+    components: { PrTypography },
+    template: `
+      <div style="width: 200px;">
+        <PrTypography v-for="level in ['h1', 'h2', 'h3', 'h4']" :key="level" :variant="level" as="div" data-title>camille.martin-dupont@oremis.fr</PrTypography>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    for (const title of Array.from(canvasElement.querySelectorAll('[data-title]'))) {
+      await expect(title.scrollWidth).toBeLessThanOrEqual(200)
+    }
+  },
 }

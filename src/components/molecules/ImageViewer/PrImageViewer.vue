@@ -7,7 +7,7 @@ import { clampZoom, nextZoomStep, PR_IMAGE_VIEWER_MAX_ZOOM, PR_IMAGE_VIEWER_MIN_
 
 export interface PrImageViewerImage {
   src: string
-  /** Text alternative, required: what the image shows, for those who cannot see it. Also shown under the image. */
+  /** Text alternative, required: what the image shows, for those who cannot see it. Also shown: under the image, or as the title without a `caption`. */
   alt: string
   /** Shown under the image and as the viewer's title (the text alternative otherwise). */
   caption?: string
@@ -78,6 +78,11 @@ const altOf = (item: PrImageViewerImage, index: number) => item.alt?.trim() || m
 const title = computed(() => {
   if (!image.value) return messages.imageViewer.gallery
   return image.value.caption?.trim() || altOf(image.value, shown.value)
+})
+// The text alternative under the image, unless the title already says it.
+const description = computed(() => {
+  const alt = image.value?.alt?.trim()
+  return alt && alt !== title.value ? alt : undefined
 })
 const atStart = computed(() => shown.value <= 0)
 const atEnd = computed(() => shown.value >= props.images.length - 1)
@@ -401,7 +406,7 @@ const buttonClass = 'pr-image-viewer__button pr:inline-flex pr:min-h-11 pr:min-w
       @close-auto-focus="onCloseAutoFocus"
     >
       <div class="pr-image-viewer__viewer pr:grid pr:h-full pr:min-h-0 pr:grid-rows-[minmax(12rem,1fr)_auto_auto] pr:gap-[var(--pr-space-3)]">
-        <figure class="pr:m-0 pr:grid pr:min-h-0 pr:grid-rows-[minmax(0,1fr)_auto] pr:gap-[var(--pr-space-3)]">
+        <figure class="pr:m-0 pr:grid pr:min-h-0 pr:grid-rows-[minmax(0,1fr)] pr:auto-rows-auto pr:gap-[var(--pr-space-3)]">
           <!-- touch-none: the fingers zoom and move the image, not the page. -->
           <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- pointer gestures on the image; every one has a button or a key -->
           <div
@@ -430,10 +435,11 @@ const buttonClass = 'pr-image-viewer__button pr:inline-flex pr:min-h-11 pr:min-w
               :style="imageStyle"
             >
           </div>
-          <figcaption v-if="image" class="pr-image-viewer__caption pr:grid pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:[overflow-wrap:anywhere]">
-            <span v-if="image.caption" class="pr:font-semibold">{{ image.caption }}</span>
+          <figcaption v-if="image?.caption || description" class="pr-image-viewer__caption pr:grid pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:[overflow-wrap:anywhere]">
+            <!-- On a low screen the image needs the room, and the title already says the caption. -->
+            <span v-if="image?.caption" class="pr:font-semibold pr:[@media(max-height:500px)]:hidden">{{ image.caption }}</span>
             <!-- The image's alt already says it to screen readers: shown, not read twice. -->
-            <span v-if="image.alt?.trim()" class="pr-image-viewer__alt pr:text-[color:var(--pr-color-text-muted)]" aria-hidden="true">{{ messages.imageViewer.description(image.alt) }}</span>
+            <span v-if="description" class="pr-image-viewer__alt pr:text-[color:var(--pr-color-text-muted)]" aria-hidden="true">{{ messages.imageViewer.description(description) }}</span>
           </figcaption>
         </figure>
 

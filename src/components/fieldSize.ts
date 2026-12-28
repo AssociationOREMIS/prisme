@@ -13,7 +13,7 @@ export const fieldLabelSizeClass: Record<PrFieldSize, string> = {
 
 /** Height, padding and text of a one-line control (text field, select trigger). */
 export const fieldControlSizeClass: Record<PrFieldSize, string> = {
-  md: 'pr:min-h-[2.375rem] pr:text-[length:var(--pr-font-size-md)]',
+  md: 'pr:min-h-[2.375rem] pr:text-[length:var(--pr-font-size-field)]',
   lg: 'pr:min-h-[3.125rem] pr:text-[1.0625rem]',
 }
 

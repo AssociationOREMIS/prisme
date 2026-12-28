@@ -129,3 +129,35 @@ export const Keyboard: Story = {
     await waitFor(() => expect(trigger).toHaveFocus())
   },
 }
+
+// More entries than the screen holds: the menu stops at its edge and scrolls, with the keyboard too.
+export const LongMenuOnPhone: Story = {
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '664px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  render: () => ({
+    components: { PrButton, PrDropdownMenu },
+    template: `
+      <PrDropdownMenu label="Modèles de réponse">
+        <template #trigger><PrButton variant="secondary">Modèles</PrButton></template>
+        <template #default="{ item, itemClass }">
+          <component :is="item" v-for="n in 30" :key="n" :class="itemClass">Modèle {{ n }}</component>
+        </template>
+      </PrDropdownMenu>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    within(canvasElement).getByRole('button', { name: 'Modèles' }).focus()
+    await userEvent.keyboard('{Enter}')
+    const menu = await within(document.body).findByRole('menu')
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Modèle 1' })).toHaveFocus())
+    await waitFor(() => expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight))
+
+    await userEvent.keyboard('{End}')
+    const last = within(menu).getByRole('menuitem', { name: 'Modèle 30' })
+    await waitFor(() => expect(last).toHaveFocus())
+    await waitFor(() => expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(menu.getBoundingClientRect().bottom))
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
+  },
+}
