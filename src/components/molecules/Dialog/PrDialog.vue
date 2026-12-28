@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, mergeProps, useAttrs, watch } from 'vue'
 import {
   DialogClose,
   DialogContent,
@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from 'reka-ui'
 import { usePrMessages } from '../../../i18n/context'
+import { useEditedFields } from './editedFields'
 
 export interface PrDialogProps {
   open?: boolean
@@ -65,10 +66,32 @@ if (!props.title && !props.ariaLabel) {
 const emit = defineEmits<{
   'update:open': [value: boolean]
 }>()
+
+// A click or a tap beside the dialog no longer closes it once the person changed a field: what they
+// wrote was lost. The cross and Escape still close it, and so does a click beside an untouched dialog.
+const attrs = useAttrs()
+const editedFields = useEditedFields()
+
+function onOpenChange(open: boolean) {
+  if (open) editedFields.reset()
+  emit('update:open', open)
+}
+// Not on a mere request to close: the app may refuse it, and the text is then still there.
+watch(() => props.open, editedFields.reset)
+
+function contentAttrs() {
+  // An app that listens to `@interact-outside` decides by itself.
+  if (attrs.onInteractOutside) return mergeProps(attrs)
+  return mergeProps(attrs, editedFields.listeners, {
+    onInteractOutside: (event: Event) => {
+      if (editedFields.isEdited()) event.preventDefault()
+    },
+  })
+}
 </script>
 
 <template>
-  <DialogRoot :open="open" :default-open="defaultOpen" @update:open="emit('update:open', $event)">
+  <DialogRoot :open="open" :default-open="defaultOpen" @update:open="onOpenChange">
     <DialogTrigger as-child>
       <slot name="trigger" />
     </DialogTrigger>
@@ -80,7 +103,7 @@ const emit = defineEmits<{
       <DialogContent
         class="pr-dialog pr:fixed pr:left-1/2 pr:top-1/2 pr:z-[var(--pr-z-dialog)] pr:grid pr:-translate-x-1/2 pr:-translate-y-1/2 pr:overflow-hidden pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-dialog-in_200ms_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-dialog-out_200ms_var(--pr-ease-standard)]"
         :class="[dialogSizeClass, $slots.footer ? 'pr:grid-rows-[auto_minmax(0,1fr)_auto]' : 'pr:grid-rows-[auto_minmax(0,1fr)]']"
-        v-bind="{ ...(description ? {} : { 'aria-describedby': undefined }), ...$attrs }"
+        v-bind="{ ...(description ? {} : { 'aria-describedby': undefined }), ...contentAttrs() }"
       >
         <div class="pr-dialog__header pr:flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-4)] pr:border-b pr:border-[var(--pr-color-border)] pr:p-[var(--pr-space-5)]">
           <!-- min-w-0: a long title wraps instead of pushing the close button out. -->

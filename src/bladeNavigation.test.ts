@@ -518,18 +518,440 @@ describe("registerPrisme navigation: 'swap', forms", () => {
     expect(location.pathname).toBe('/')
   })
 
-  it('shows as it came an error page answering the form, without sending it again', async () => {
+  it('shows as it came a page of another layout answering the form, and Back loads the form again', async () => {
     const fetchMock = stubFormServer({
-      'POST /regions': { status: 419, html: '<!doctype html><html><head><title>Page expiree</title></head><body><h1>419</h1></body></html>' },
+      'POST /regions': { html: '<!doctype html><html><head><title>Recu</title></head><body><h1>Recu</h1></body></html>' },
     })
+    const reload = vi.spyOn(documentLoader, 'reload').mockImplementation(() => undefined)
     mountFirstPage(regionForm)
+    const entries = history.length
 
     submit('#save')
     await settle()
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(document.title).toBe('Page expiree')
-    expect(document.querySelector('h1')?.textContent).toBe('419')
+    expect(document.title).toBe('Recu')
+    expect(history.length).toBe(entries + 1)
+
+    history.back()
+    await settle()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+})
+
+const notice = () => document.querySelector<HTMLElement>('[data-prisme="notice"]')
+const nameField = () => document.querySelector<HTMLInputElement>('input[name="name"]')!
+
+/** A page of the app itself, menu included, as formation shows its errors. */
+const appError = (message: string) => pageHtml('Erreur', `<h1>Accès refusé</h1><p>${message}</p><a href="/">Retour</a>`)
+const laravelError = (code: number, message: string) => `<!doctype html><html><head><title>${message}</title></head><body><h1>${code}</h1><div>${message}</div></body></html>`
+
+describe("registerPrisme navigation: 'swap', a form the server refuses", () => {
+  it.each([
+    ['a bare error page', laravelError(500, 'Server Error')],
+    ['an error page in the layout of the app', appError('Oups')],
+  ])('keeps the filled form and Back working after a 500 with %s', async (_, html) => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:error'), revokeObjectURL: vi.fn() }))
+    const fetchMock = stubFormServer({
+      'POST /regions': { status: 500, html },
+      'GET /': { html: pageHtml('Accueil', '<h1>Accueil</h1>') },
+      'GET /create': { html: pageHtml('Nouvelle region', regionForm) },
+    })
+    mountFirstPage('<a id="create" href="/create">Creer</a>')
+    click('#create')
+    await settle()
+    nameField().value = 'mon long texte'
+    const failed = vi.fn()
+    document.addEventListener('prisme:submit-failed', failed, { once: true })
+
+    submit('#save')
+    await settle()
+
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+    expect(nameField().value).toBe('mon long texte')
+    expect(notice()?.getAttribute('role')).toBe('alert')
+    expect(notice()?.textContent).toContain('Vérifiez si l\'envoi a été pris en compte')
+    expect(notice()?.querySelector('a')?.getAttribute('href')).toBe('blob:error')
+    expect(document.activeElement).toBe(notice())
+    expect(document.getElementById('save')!.hasAttribute('aria-disabled')).toBe(false)
+    expect(failed.mock.calls[0][0].detail.status).toBe(500)
+
+    history.back()
+    await settle()
+    expect(document.querySelector('main h1')?.textContent).toBe('Accueil')
+    expect(notice()).toBeNull()
+  })
+
+  it.each([
+    [403, appError('Cet arrêté est signé.')],
+    [409, laravelError(409, 'Cet arrêté est signé.')],
+  ])('shows what the server says with a %i, without its menu, code or buttons', async (status, html) => {
+    stubFormServer({ 'POST /regions': { status, html } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    const text = notice()!.querySelector('p')!.textContent!
+    expect(text).toContain('Cet arrêté est signé.')
+    expect(text).toContain('toujours là')
+    expect(text).not.toMatch(/Retour|409/)
+    expect(nameField().value).toBe('Bretagne')
+  })
+
+  it.each([
+    [413, '<html><body><center><h1>413 Request Entity Too Large</h1></center><hr><center>nginx/1.27.0</center></body></html>', 'trop lourd'],
+    [429, laravelError(429, 'Too Many Requests'), 'Attendez un peu'],
+    [403, laravelError(403, 'Forbidden'), 'a refusé cet envoi'],
+  ])('says it in French when a %i only has a default English text', async (status, html, expected) => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:error'), revokeObjectURL: vi.fn() }))
+    stubFormServer({ 'POST /regions': { status, html } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    const text = notice()!.querySelector('p')!.textContent!
+    expect(text).toContain(expected)
+    expect(text).not.toMatch(/nginx|Too|Forbidden/)
+  })
+
+  it.each([
+    [413, laravelError(413, 'Charge utile trop grande'), 'L\'envoi est trop lourd.'],
+    [429, laravelError(429, 'Trop de requêtes'), 'Trop d\'envois en peu de temps.'],
+    [403, laravelError(403, 'Interdit'), 'Le serveur a refusé cet envoi.'],
+    [403, laravelError(403, 'Cette action n’est pas autorisée.'), 'Le serveur a refusé cet envoi.'],
+    // Laravel has no page of its own for a 409 or a 413: Symfony's comes, in English.
+    [413, '<html><body><h1>Oops! An Error Occurred</h1><h2>The server returned a "413 Payload Too Large".</h2><p>Something is broken. Please let us know what you were doing when this error occurred.</p></body></html>', 'L\'envoi est trop lourd.'],
+  ])('replaces the default text of a %i translated by Laravel, or shown by Symfony', async (status, html, expected) => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:error'), revokeObjectURL: vi.fn() }))
+    stubFormServer({ 'POST /regions': { status, html } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(notice()!.querySelector('p')!.textContent!.startsWith(expected)).toBe(true)
+  })
+
+  it('keeps a reason of the app that starts with a number', async () => {
+    stubFormServer({ 'POST /regions': { status: 409, html: laravelError(409, '120 signatures ont déjà été reçues.') } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(notice()?.textContent).toContain('120 signatures ont déjà été reçues.')
+  })
+
+  it.each([
+    [404, laravelError(404, 'Not Found')],
+    [403, appError('Vous ne pouvez pas ouvrir cette page.')],
+    [500, laravelError(500, 'Server Error')],
+  ])('does not say the form was refused when the page it redirects to answers %i', async (status, html) => {
+    const fetchMock = stubFormServer({ 'POST /regions': { redirectTo: '/regions/1' }, 'GET /regions/1': { status, html } })
+    mountFirstPage(regionForm)
+    const failed = vi.fn()
+    document.addEventListener('prisme:submit-failed', failed, { once: true })
+
+    submit('#save')
+    await settle()
+
+    const text = notice()!.querySelector('p')!.textContent!
+    expect(text).toContain('L\'envoi est parti')
+    expect(text).toContain('Vérifiez')
+    expect(text).not.toMatch(/refusé|Vous ne pouvez pas/)
+    expect(new URL(notice()!.querySelector('a')!.href).pathname).toBe('/regions/1')
+    expect(nameField().value).toBe('Bretagne')
+    expect(failed.mock.calls[0][0].detail).toMatchObject({ status, redirected: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not save an error without a page as a file', async () => {
+    stubFormServer({ 'POST /regions': { status: 502, html: 'bad gateway', type: 'text/plain' } })
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(saved).not.toHaveBeenCalled()
+    expect(notice()?.textContent).toContain('répondu par une erreur')
+  })
+
+  it('still shows a form returned with its errors in a 422', async () => {
+    stubFormServer({ 'POST /regions': { status: 422, html: pageHtml('Nouvelle region', '<p class="error">Le nom est obligatoire.</p>') } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(document.querySelector('.error')).not.toBeNull()
+    expect(notice()).toBeNull()
+  })
+
+  it('gives an expired form (419) a new token, and lets the person send it again', async () => {
+    const routes: Record<string, Answer> = {
+      'POST /regions': { status: 419, html: laravelError(419, 'Page Expired') },
+      'GET /': { html: pageHtml('Nouvelle region', regionForm.replace('csrf-1', 'csrf-2')) },
+    }
+    const fetchMock = stubFormServer(routes)
+    mountFirstPage(regionForm)
+    nameField().value = 'mon long texte'
+
+    submit('#save')
+    await settle()
+
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+    expect(notice()?.textContent).toContain('vous pouvez renvoyer')
+    expect(nameField().value).toBe('mon long texte')
+    const token = document.querySelector<HTMLInputElement>('input[name="_token"]')!
+    expect(token.value).toBe('csrf-2')
+
+    // A Vue component rendering again writes its old token back.
+    token.value = 'csrf-1'
+    routes['POST /regions'] = { html: pageHtml('Bretagne', '<h1>Bretagne</h1>') }
+    submit('#save')
+    await settle()
+
+    const body = fetchMock.mock.calls.at(-1)![1]!.body as FormData
+    expect(Object.fromEntries(body)).toMatchObject({ _token: 'csrf-2', name: 'mon long texte' })
+    expect(document.querySelector('main h1')?.textContent).toBe('Bretagne')
+    expect(notice()).toBeNull()
+  })
+
+  it('sends someone signed out to a new tab, and renews the form when they come back', async () => {
+    const routes: Record<string, Answer> = {
+      'POST /regions': { status: 419, html: laravelError(419, 'Page Expired') },
+      'GET /': { redirectTo: '/login' },
+      'GET /login': { html: pageHtml('Connexion', '<form><input type="hidden" name="_token" value="guest"></form>') },
+    }
+    stubFormServer(routes)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    const link = notice()!.querySelector('a')!
+    expect(link.textContent).toBe('Se reconnecter dans un nouvel onglet')
+    expect(link.target).toBe('_blank')
+    const token = document.querySelector<HTMLInputElement>('input[name="_token"]')!
+    expect(token.value).toBe('csrf-1')
+
+    routes['GET /'] = { html: pageHtml('Nouvelle region', regionForm.replace('csrf-1', 'csrf-2')) }
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+
+    expect(token.value).toBe('csrf-2')
+    expect(notice()?.textContent).toContain('vous pouvez renvoyer')
+  })
+
+  it('says to copy the text when the renewed form expires again', async () => {
+    stubFormServer({
+      'POST /regions': { status: 419, html: laravelError(419, 'Page Expired') },
+      'GET /': { html: pageHtml('Nouvelle region', regionForm.replace('csrf-1', 'csrf-2')) },
+    })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+    submit('#save')
+    await settle()
+
+    expect(notice()?.textContent).toContain('Copiez ce que vous avez saisi')
+  })
+
+  it('renews the form again when its token changed a second time, and offers to sign in once signed out', async () => {
+    const page = (token: string): Answer => ({ html: pageHtml('Nouvelle region', regionForm.replace('csrf-1', token)) })
+    const routes: Record<string, Answer> = {
+      'POST /regions': { status: 419, html: laravelError(419, 'Page Expired') },
+      'GET /': page('csrf-2'),
+      'GET /login': { html: pageHtml('Connexion', '') },
+    }
+    stubFormServer(routes)
+    mountFirstPage(regionForm)
+    submit('#save')
+    await settle()
+
+    routes['GET /'] = page('csrf-3')
+    submit('#save')
+    await settle()
+
+    expect(notice()?.textContent).toContain('vous pouvez renvoyer')
+    expect(document.querySelector<HTMLInputElement>('input[name="_token"]')!.value).toBe('csrf-3')
+
+    routes['GET /'] = { redirectTo: '/login' }
+    submit('#save')
+    await settle()
+
+    expect(notice()?.querySelector('a')?.textContent).toBe('Se reconnecter dans un nouvel onglet')
+  })
+
+  it('shows the message inside the dialog the form is in, the rest of the page being out of reach', async () => {
+    stubFormServer({ 'POST /regions': { status: 409, html: laravelError(409, 'Deja pris.') } })
+    mountFirstPage(`<div role="dialog">${regionForm}</div>`)
+
+    submit('#save')
+    await settle()
+
+    expect(notice()?.nextElementSibling).toBe(document.querySelector('form'))
+  })
+})
+
+describe("registerPrisme navigation: 'swap', offline", () => {
+  let online: boolean
+  beforeEach(() => {
+    online = false
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+  })
+
+  it('keeps the page and the form, and sends nothing', async () => {
+    const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    vi.stubGlobal('fetch', fetchMock)
+    const native = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(native).not.toHaveBeenCalled()
+    expect(notice()?.textContent).toContain('rien n\'a été envoyé')
+    expect(document.getElementById('save')!.hasAttribute('data-prisme-submitting')).toBe(false)
+  })
+
+  it('does not say nothing was sent when the network went during the submission', async () => {
+    online = true
+    vi.stubGlobal('fetch', vi.fn(async () => { online = false; throw new TypeError('Failed to fetch') }))
+    const native = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(native).not.toHaveBeenCalled()
+    expect(notice()?.textContent).toContain('Vérifiez si l\'envoi a été pris en compte')
+  })
+
+  it('leaves the form to the browser when the network is there but the answer cannot be read (SSO)', async () => {
+    online = true
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    const native = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(native).toHaveBeenCalledOnce()
+    expect(notice()).toBeNull()
+  })
+
+  it('keeps the page when a link cannot be opened, and its address after Back', async () => {
+    online = true
+    stubServer({ '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1><a id="next" href="/next">Suite</a>') } })
+    mountFirstPage('<a id="to-users" href="/users">Benevoles</a>')
+    click('#to-users')
+    await settle()
+
+    online = false
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    click('#next')
+    await settle()
+    expect(loads).not.toHaveBeenCalled()
+    expect(notice()?.textContent).toContain('la page ne peut pas s\'ouvrir')
+
+    history.back()
+    await settle()
+    expect(documentLoader.replace).not.toHaveBeenCalled()
+    expect(location.pathname).toBe('/users')
+    expect(document.querySelector('main h1')?.textContent).toBe('Liste')
+  })
+})
+
+describe("registerPrisme navigation: 'swap', events around a page change", () => {
+  function listenOnce(name: 'prisme:before-navigate' | 'prisme:navigated', listener: (event: CustomEvent) => void) {
+    document.addEventListener(name, listener as EventListener)
+    onTestFinished(() => document.removeEventListener(name, listener as EventListener))
+  }
+
+  it('asks before following a link or a GET form, and stays when a listener refuses', async () => {
+    const fetchMock = stubServer({ '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') } })
+    const asked: unknown[] = []
+    listenOnce('prisme:before-navigate', (event) => { asked.push(event.detail); event.preventDefault() })
+    mountFirstPage('<a id="to-users" href="/users">Benevoles</a><form action="/users"><button id="search">Chercher</button></form>')
+
+    const event = click('#to-users')
+    submit('#search')
+    await settle()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(asked).toEqual([{ url: `${location.origin}/users`, type: 'link' }, { url: `${location.origin}/users`, type: 'form' }])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(location.pathname).toBe('/')
+  })
+
+  it('puts the address back when Back is refused, and tells when a page is shown', async () => {
+    stubServer({
+      '/': { html: pageHtml('Accueil', '<h1>Accueil</h1>') },
+      '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') },
+    })
+    const shown = vi.fn()
+    let refuses = false
+    listenOnce('prisme:navigated', event => shown(event.detail.url))
+    listenOnce('prisme:before-navigate', (event) => { if (refuses && event.detail.type === 'history') event.preventDefault() })
+    mountFirstPage('<a id="to-users" href="/users">Benevoles</a>')
+    click('#to-users')
+    await settle()
+    expect(shown.mock.calls).toEqual([[`${location.origin}/users`]])
+
+    refuses = true
+    history.back()
+    await settle()
+    expect(location.pathname).toBe('/users')
+    expect(document.querySelector('main h1')?.textContent).toBe('Liste')
+
+    refuses = false
+    history.back()
+    await settle()
+    expect(location.pathname).toBe('/')
+    expect(document.querySelector('main h1')?.textContent).toBe('Accueil')
+  })
+
+  it('leaves alone a link in a text being edited, not one in a text only shown', async () => {
+    const fetchMock = stubServer({ '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') } })
+    mountFirstPage('<div contenteditable="true"><p><a id="edited" href="/users">Benevoles</a></p></div><div contenteditable="false"><a id="shown" href="/users">Benevoles</a></div>')
+
+    const event = click('#edited')
+    expect(event.defaultPrevented).toBe(false)
+    event.preventDefault()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    expect(click('#shown').defaultPrevented).toBe(true)
+    await settle()
+  })
+
+  it('keeps the page shown after Back then Forward, before the previous page came', async () => {
+    let answerHome!: (response: Response) => void
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => new URL(url).pathname === '/users'
+      ? Promise.resolve(new Response(pageHtml('Benevoles', '<h1>Liste</h1>'), { headers: { 'content-type': 'text/html' } }))
+      : new Promise<Response>((resolve, reject) => {
+          answerHome = resolve
+          init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        })))
+    mountFirstPage('<a id="to-users" href="/users">Benevoles</a>')
+    click('#to-users')
+    await settle()
+
+    history.back()
+    await settle()
+    history.forward()
+    await settle()
+    answerHome(new Response(pageHtml('Accueil', '<h1>Accueil</h1>'), { headers: { 'content-type': 'text/html' } }))
+    await settle()
+
+    expect(location.pathname).toBe('/users')
+    expect(document.querySelector('main h1')?.textContent).toBe('Liste')
+    expect(document.title).toBe('Benevoles')
   })
 })
 
@@ -552,6 +974,28 @@ describe("registerPrisme navigation: 'swap', feedback and touch", () => {
     await settle()
     expect(button.hasAttribute('data-prisme-submitting')).toBe(false)
     expect(button.hasAttribute('aria-disabled')).toBe(false)
+  })
+
+  it('keeps the form busy while the browser loads a page that cannot be swapped, until it comes back', async () => {
+    const fetchMock = stubFormServer({
+      'POST /regions': { redirectTo: '/map' },
+      'GET /map': { html: pageHtml('Carte', '<h1>Carte</h1>', '<script src="/map.js"></script>') },
+    })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+    const button = document.getElementById('save')!
+    expect(loads).toHaveBeenCalledOnce()
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.querySelector('form')!.getAttribute('aria-busy')).toBe('true')
+    submit('#save')
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    expect(button.hasAttribute('aria-disabled')).toBe(false)
+    expect(document.querySelector('form')!.hasAttribute('aria-busy')).toBe(false)
   })
 
   it('fetches a link as soon as a finger touches it, not on a mouse press', async () => {

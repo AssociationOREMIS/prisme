@@ -43,8 +43,11 @@ export interface PrFileUploadProps {
    * as it's added (call `onProgress` with 0-100 as the transfer advances). Per-file
    * status/progress/error then render inline in the file list. Without it,
    * PrFileUpload only ever collects File[] for a native/manual form submission.
+   *
+   * `signal` is aborted when the person removes or replaces the file before the end: give it to
+   * `fetch` to stop the transfer. It is not when the component goes: the transfer may go on.
    */
-  upload?: (file: File, onProgress: (percent: number) => void) => Promise<void>
+  upload?: (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<void>
   /**
    * Hides the list of refused files (too large, wrong type, too many) shown under the drop zone,
    * for an app that shows them itself from the `reject` event.
@@ -134,23 +137,49 @@ function extractUploadErrorMessage(err: unknown): string {
   return messages.fileUpload.uploadFailed
 }
 
-async function startUpload(file: File) {
+// The uploads under way, to stop the one of a file the person takes back.
+const uploadControllers = new Map<File, AbortController>()
+
+/**
+ * Only for a file removed or replaced by the person. One the app takes out of the v-model itself
+ * (stored, and shown elsewhere) still ends normally: its upload is announced and emitted.
+ */
+function withdraw(file: File) {
+  uploadControllers.get(file)?.abort()
+  uploadControllers.delete(file)
+  uploadStates.delete(file)
+}
+
+async function startUpload(file: File, afterReplacement = false) {
   if (!props.upload) return
+  const controller = new AbortController()
+  const { signal } = controller
+  uploadControllers.set(file, controller)
   uploadStates.set(file, { status: 'uploading', progress: 0 })
+  // The app first learns that the replaced file is gone (a watcher on its v-model): one that
+  // counts its files would refuse the new one otherwise.
+  if (afterReplacement) await nextTick()
+  if (signal.aborted) return
   try {
     await props.upload(file, (percent) => {
       const current = uploadStates.get(file)
-      if (current) current.progress = Math.min(Math.max(percent, 0), 100)
-    })
+      if (current && !signal.aborted) current.progress = Math.min(Math.max(percent, 0), 100)
+    }, signal)
+    // Taken back meanwhile: neither sent nor failed for the person, nothing to say about it.
+    if (signal.aborted) return
     uploadStates.set(file, { status: 'success', progress: 100 })
     announce(messages.fileUpload.uploadedFile(file.name))
     emit('uploaded', file)
   }
   catch (err) {
+    if (signal.aborted) return
     const message = extractUploadErrorMessage(err)
     uploadStates.set(file, { status: 'error', progress: 0, error: message })
     announce(messages.fileUpload.rejected(file.name, message))
     emit('upload-error', { file, error: message })
+  }
+  finally {
+    if (uploadControllers.get(file) === controller) uploadControllers.delete(file)
   }
 }
 
@@ -236,7 +265,9 @@ function formatSize(bytes: number): string {
 function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedFile[] } {
   const accepted: File[] = []
   const rejected: PrRejectedFile[] = []
-  const currentCount = currentFiles.value.length
+  // A single file is replaced by the new one: the file already there takes no room.
+  const currentCount = props.multiple ? currentFiles.value.length : 0
+  const maxFiles = props.multiple ? props.maxFiles : 1
 
   for (const file of files) {
     if (props.maxSize && file.size > props.maxSize) {
@@ -258,11 +289,11 @@ function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedF
     accepted.push(file)
   }
 
-  if (props.maxFiles) {
-    const available = Math.max(props.maxFiles - currentCount, 0)
+  if (maxFiles) {
+    const available = Math.max(maxFiles - currentCount, 0)
     const overflow = accepted.splice(available)
     for (const file of overflow) {
-      rejected.push({ file, reason: messages.fileUpload.tooMany(props.maxFiles) })
+      rejected.push({ file, reason: messages.fileUpload.tooMany(maxFiles) })
     }
   }
 
@@ -272,14 +303,19 @@ function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedF
 function processFiles(rawFiles: FileList | null) {
   if (!rawFiles || props.disabled) return
   const { accepted, rejected } = validateFiles(Array.from(rawFiles))
+  const replaced = props.multiple || !accepted.length ? [] : currentFiles.value.filter(file => !accepted.includes(file))
   rejectedFiles.value = rejected
-  if (rejected.length) {
-    announce(rejected.map(({ file, reason }) => messages.fileUpload.rejected(file.name, reason)).join('. '))
-    emit('reject', rejected)
-  }
+  // In one message, a second one would take its place: a file replaced has left the list too.
+  const news = [
+    ...replaced.map(file => messages.fileUpload.removed(file.name)),
+    ...rejected.map(({ file, reason }) => messages.fileUpload.rejected(file.name, reason)),
+  ]
+  if (news.length) announce(news.join('. '))
+  if (rejected.length) emit('reject', rejected)
   if (accepted.length) {
-    setFiles(props.multiple ? [...currentFiles.value, ...accepted] : accepted.slice(0, 1))
-    for (const file of accepted) startUpload(file)
+    for (const file of replaced) withdraw(file)
+    setFiles(props.multiple ? [...currentFiles.value, ...accepted] : accepted)
+    for (const file of accepted) void startUpload(file, replaced.length > 0)
   }
 }
 
@@ -314,7 +350,7 @@ function removeFile(index: number) {
   const updated = [...currentFiles.value]
   const [removed] = updated.splice(index, 1)
   if (removed) {
-    uploadStates.delete(removed)
+    withdraw(removed)
     announce(messages.fileUpload.removed(removed.name))
   }
   setFiles(updated)

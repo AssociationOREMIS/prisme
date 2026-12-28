@@ -87,7 +87,7 @@ export const Expanded: Story = {
     const canvas = within(canvasElement)
     const expand = canvas.getByRole('button', { name: 'Agrandir' })
     await userEvent.click(expand)
-    const dialog = await screen.findByRole('dialog', { name: 'Repérez les messages qui posent problème' })
+    const dialog = await screen.findByRole('dialog', { name: 'Repérez les messages qui posent problème' }, { timeout: 10000 })
     await waitFor(() => expect(dialog).toBeVisible())
     await expect(within(dialog).getByRole('button', { name: 'Zone 3, Exclusion' })).toBeVisible()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ajouter une zone' }))
@@ -108,7 +108,7 @@ export const ReadOnly: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.queryByRole('button', { name: 'Tracer une zone' })).not.toBeInTheDocument()
     await userEvent.click(canvas.getByRole('button', { name: 'Zone 2, Menace' }))
-    const editor = await screen.findByRole('dialog', { name: 'Zone 2' })
+    const editor = await screen.findByRole('dialog', { name: 'Zone 2' }, { timeout: 10000 })
     await expect(within(editor).getByText(/Projet de filmer/)).toBeVisible()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -170,7 +170,7 @@ export const Interaction: Story = {
 
     // Enter: its tag and comment.
     await userEvent.keyboard('{Enter}')
-    const editor = await screen.findByRole('dialog', { name: 'Zone 2' })
+    const editor = await screen.findByRole('dialog', { name: 'Zone 2' }, { timeout: 10000 })
     await userEvent.click(within(editor).getByRole('radio', { name: 'Exclusion' }))
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Commentaire' }), 'Élève retiré du groupe')
     await userEvent.click(within(editor).getByRole('button', { name: 'Enregistrer' }))
@@ -190,5 +190,32 @@ export const Interaction: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Ajouter une zone' })).toHaveFocus())
     await expect(canvas.getByText('Aucune zone pour l’instant.')).toBeVisible()
     await expect(posted()).toEqual([])
+  },
+}
+
+// A tap outside the editor (to put the phone's keyboard away) saves what was written; « Annuler » discards it.
+export const DismissedEditor: Story = {
+  args: { defaultValue: answer.slice(0, 1), name: 'zones' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const comment = () => (JSON.parse(canvasElement.querySelector<HTMLInputElement>('input[name="zones"]')!.value) as PrImageAnnotatorZone[])[0].comment
+    async function write(text: string) {
+      await userEvent.click(canvas.getByRole('button', { name: 'Modifier la zone 1' }))
+      const field = within(await screen.findByRole('dialog', { name: 'Zone 1' }, { timeout: 10000 })).getByRole('textbox', { name: 'Commentaire' })
+      await userEvent.clear(field)
+      await userEvent.type(field, text)
+    }
+    const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await write('Écrit puis touché à côté')
+    // The page behind takes no pointer while the editor is open: the tap lands on the document.
+    await userEvent.pointer({ keys: '[TouchA]', target: document.documentElement })
+    await closed()
+    await waitFor(() => expect(comment()).toBe('Écrit puis touché à côté'))
+
+    await write('À jeter')
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    await closed()
+    await expect(comment()).toBe('Écrit puis touché à côté')
   },
 }

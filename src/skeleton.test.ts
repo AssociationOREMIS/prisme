@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { getPrSkeletonStyles, PR_SKELETON_COLORS, prSkeletonFor } from './skeleton'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getPrLoadFailedScript, getPrSkeletonStyles, PR_SKELETON_COLORS, prSkeletonFor } from './skeleton'
 
 const stylesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'styles')
 const read = (file: string) => fs.readFileSync(path.join(stylesDir, file), 'utf8')
@@ -68,5 +68,76 @@ describe('prSkeletonFor', () => {
 
   it('leaves components without a usual shape empty', () => {
     expect(prSkeletonFor('PrToast')).toBeUndefined()
+  })
+})
+
+describe('getPrLoadFailedScript', () => {
+  const message = () => document.querySelector<HTMLElement>('[data-prisme="load-failed"]')
+  const app = () => document.getElementById('app')!
+  const skeleton = () => document.querySelector<HTMLElement>('.pr-sk-page')!
+  const run = (options?: Parameters<typeof getPrLoadFailedScript>[0]) => new Function(getPrLoadFailedScript(options))()
+
+  function failScript(attributes: Record<string, string>) {
+    const script = document.createElement('script')
+    for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value)
+    // Not in the document: jsdom would try to load it.
+    window.dispatchEvent(Object.defineProperty(new Event('error'), 'target', { value: script }))
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="app" v-cloak></div><div class="pr-sk-page"></div>'
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('says so when the script of the app fails, in place of the skeleton', () => {
+    run()
+    failScript({ type: 'module' })
+    failScript({ type: 'module' })
+
+    expect(document.querySelectorAll('[data-prisme="load-failed"]')).toHaveLength(1)
+    expect(message()?.getAttribute('role')).toBe('alert')
+    expect(message()?.querySelector('button')?.textContent).toBe('Recharger la page')
+    expect(skeleton().style.display).toBe('none')
+  })
+
+  it('leaves other scripts and the chat bubble aside', () => {
+    run()
+    failScript({ src: '/stats.js' })
+    failScript({ 'type': 'module', 'data-oremis-chat': '' })
+
+    expect(message()).toBeNull()
+  })
+
+  it('waits for a slow connection, and goes away if Vue starts after all', async () => {
+    run({ timeout: 5000 })
+    vi.advanceTimersByTime(4999)
+    expect(message()).toBeNull()
+    vi.advanceTimersByTime(1)
+    expect(message()).not.toBeNull()
+
+    app().removeAttribute('v-cloak')
+    await Promise.resolve()
+    expect(message()).toBeNull()
+    expect(skeleton().style.display).toBe('')
+  })
+
+  it('shows nothing on a page that started', () => {
+    app().removeAttribute('v-cloak')
+    run()
+    vi.advanceTimersByTime(60_000)
+
+    expect(message()).toBeNull()
+  })
+
+  it('can be written in a Blade view and under a strict policy', () => {
+    const script = getPrLoadFailedScript({ message: '</script><b>' })
+
+    expect(script).not.toMatch(/<\/?script|\{\{|\{!!|@/)
+    expect(script).not.toMatch(/innerHTML|<style/)
   })
 })

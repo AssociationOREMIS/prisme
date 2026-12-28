@@ -492,6 +492,48 @@ export interface PrMessages {
   linkList: {
     empty: string
   }
+  /** What did not load: the page's script (`getPrLoadFailedScript`), or one component. */
+  loadFailed: {
+    page: string
+    reload: string
+    /** Beside the button that reloads, once trying again failed. */
+    reloadWarning: string
+    /** In place of the component, with its `label` when it has one. */
+    element: (label?: string) => string
+    retry: string
+  }
+  /** Navigation without reload (`registerPrisme`): shown over the page, which stays as it was. */
+  navigation: {
+    /** Offline, before a form is sent. */
+    offline: string
+    /** Offline, a link or Back. */
+    offlinePage: string
+    /** The connection was lost while a form was being sent: nobody knows whether it arrived. */
+    interrupted: string
+    /** The server failed: it may have saved before failing. */
+    serverError: string
+    /** The form was taken, but the page it leads to answers with an error. */
+    nextPageFailed: string
+    /** Link to that page. */
+    nextPage: string
+    /** Refusals (403, 409...) to which the server gives no reason of its own. */
+    refused: string
+    tooLarge: string
+    tooManyRequests: string
+    /** After the message of the server. */
+    textKept: string
+    /** Expired page (419): it works again. */
+    sessionRenewed: string
+    /** Expired page (419): the person must sign in again. */
+    signedOut: string
+    signIn: string
+    /** Expired page (419) again after it was renewed. */
+    sessionStuck: string
+    /** Link to the error page as the server sent it. */
+    errorPage: string
+    /** Question of `usePrUnsavedGuard`. */
+    unsaved: string
+  }
   navbar: {
     unknownRole: string
     /** Added for screen readers to the brand link of `homeHref`. */
@@ -532,6 +574,10 @@ export interface PrMessages {
     superscript: string
     link: string
     linkPrompt: string
+    /** The link's address cannot be used (`javascript:`...). */
+    linkRefused: string
+    /** The selection cannot carry a link, whatever its address (an image, code). */
+    linkNotHere: string
     highlight: string
     textColor: string
     /** Name of a color of the text color palette. */
@@ -559,12 +605,16 @@ export interface PrMessages {
     image: string
     youtube: string
     youtubePrompt: string
+    /** The address typed is not one of a YouTube video (Vimeo...). */
+    youtubeRefused: string
     table: string
     emoji: string
     undo: string
     redo: string
     counts: (characters: number, words: number) => string
     noUploadHandler: string
+    /** Pasted or dropped images left out: only their author could open them, or several came at once. */
+    pastedImagesDropped: string
     uploadFailed: string
     /** Live status while an image uploads, and once it is uploaded. */
     imageUploading: string
@@ -1224,6 +1274,31 @@ export const prMessagesFr: PrMessages = {
   linkList: {
     empty: 'Aucun élément.',
   },
+  loadFailed: {
+    page: 'La page ne s\'est pas chargée correctement. Vérifiez votre connexion, puis rechargez-la.',
+    reload: 'Recharger la page',
+    reloadWarning: 'Recharger efface ce que vous avez saisi sans l\'enregistrer.',
+    element: (label) => (label ? `« ${label} » ne s'est pas chargé.` : 'Cet élément ne s\'est pas chargé.'),
+    retry: 'Réessayer',
+  },
+  navigation: {
+    offline: 'Pas de connexion : rien n\'a été envoyé. Ce que vous avez saisi est toujours là, réessayez quand la connexion sera revenue.',
+    offlinePage: 'Pas de connexion : la page ne peut pas s\'ouvrir. Réessayez quand la connexion sera revenue.',
+    interrupted: 'La connexion a été coupée pendant l\'envoi. Ce que vous avez saisi est toujours là. Vérifiez si l\'envoi a été pris en compte avant de recommencer.',
+    serverError: 'Le serveur a répondu par une erreur. Ce que vous avez saisi est toujours là. Vérifiez si l\'envoi a été pris en compte avant de recommencer.',
+    nextPageFailed: 'L\'envoi est parti, mais la page suivante ne s\'ouvre pas. Vérifiez s\'il a été pris en compte avant de recommencer.',
+    nextPage: 'Ouvrir la page suivante (nouvel onglet)',
+    refused: 'Le serveur a refusé cet envoi.',
+    tooLarge: 'L\'envoi est trop lourd. Choisissez des fichiers plus légers, ou envoyez-les en plusieurs fois.',
+    tooManyRequests: 'Trop d\'envois en peu de temps. Attendez un peu, puis recommencez.',
+    textKept: 'Ce que vous avez saisi est toujours là.',
+    sessionRenewed: 'Cette page était ouverte depuis trop longtemps. Elle est de nouveau prête et ce que vous avez saisi est toujours là : vous pouvez renvoyer.',
+    signedOut: 'Votre session a pris fin. Ce que vous avez saisi est toujours là : reconnectez-vous dans un nouvel onglet, puis revenez ici pour renvoyer.',
+    signIn: 'Se reconnecter dans un nouvel onglet',
+    sessionStuck: 'Cette page a expiré et n\'a pas pu être remise en état. Copiez ce que vous avez saisi, puis rechargez la page.',
+    errorPage: 'Voir la page d\'erreur (nouvel onglet)',
+    unsaved: 'Vos modifications ne sont pas enregistrées. Quitter cette page quand même ?',
+  },
   navbar: {
     unknownRole: 'Rôle inconnu',
     home: 'accueil',
@@ -1259,6 +1334,8 @@ export const prMessagesFr: PrMessages = {
     superscript: 'Exposant',
     link: 'Lien',
     linkPrompt: 'URL du lien :',
+    linkRefused: 'Le lien n\'a pas pu être ajouté. Vérifiez son adresse, par exemple https://www.oremis.fr.',
+    linkNotHere: 'Vous ne pouvez pas mettre de lien à cet endroit. Placez-vous dans du texte simple, puis réessayez.',
     highlight: 'Surligner',
     textColor: 'Couleur du texte',
     textColorName: color => ({ red: 'Rouge', orange: 'Orange', green: 'Vert', blue: 'Bleu', purple: 'Violet', gray: 'Gris' })[color],
@@ -1285,12 +1362,14 @@ export const prMessagesFr: PrMessages = {
     image: 'Insérer une image',
     youtube: 'Intégrer une vidéo YouTube',
     youtubePrompt: 'Collez le lien de la vidéo YouTube :',
+    youtubeRefused: 'Cette adresse n\'est pas celle d\'une vidéo YouTube. Copiez le lien de la vidéo sur youtube.com.',
     table: 'Insérer un tableau',
     emoji: 'Insérer un emoji',
     undo: 'Annuler',
     redo: 'Rétablir',
     counts: (characters, words) => `${characters} caractères · ${words} mots`,
-    noUploadHandler: 'Aucun gestionnaire d\'envoi d\'image n\'est configuré pour cet éditeur.',
+    noUploadHandler: 'Vous ne pouvez pas ajouter d\'image dans ce texte.',
+    pastedImagesDropped: 'Les images n\'ont pas toutes été gardées. Ajoutez-les une par une.',
     uploadFailed: 'L\'envoi de l\'image a échoué. Réessayez avec un fichier JPG, PNG ou WebP de moins de 8 Mo.',
     imageUploading: 'Envoi de l\'image en cours…',
     imageUploaded: 'Image envoyée.',

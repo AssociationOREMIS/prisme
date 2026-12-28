@@ -110,8 +110,15 @@ function labelOf(item: T): string {
   return label === undefined ? keyOf(item) : String(label)
 }
 
-/** CSS attribute selector of an item, safe whatever its key holds. */
-const itemSelector = (key: string) => `[data-pr-sortable-key="${key.replace(/["\\]/g, '\\$&')}"]`
+// A row may hold a list of its own (modules and their lessons), whose items can share its key and come
+// before its buttons in the page: a row is a direct child of the list, a control a direct child of its row.
+function rowOf(key: string): HTMLElement | undefined {
+  return ([...(list.value?.children ?? [])] as HTMLElement[]).find((row) => row.dataset.prSortableKey === key)
+}
+
+function rowControl(key: string, selector: string): HTMLElement | undefined {
+  return ([...(rowOf(key)?.children ?? [])] as HTMLElement[]).find((control) => control.matches(selector))
+}
 
 const handle: SortableListHandle = {
   group: () => props.group,
@@ -136,8 +143,9 @@ const handle: SortableListHandle = {
     return index === -1 ? others.length : index
   },
   focusHandle: (key) => {
-    void nextTick(() => root.value?.querySelector<HTMLElement>(`${itemSelector(key)} .pr-sortable-list__handle`)?.focus())
+    void nextTick(() => rowControl(key, '.pr-sortable-list__handle')?.focus())
   },
+  rowControl,
   announce: (text) => {
     announcement.value = text
   },
@@ -240,12 +248,10 @@ function moveByButton(item: T, index: number, direction: -1 | 1): void {
   const state = finishDrag()
   // Past a full list, the announcement still names it: the item did not land where expected.
   announceIn(state, (label, position, total) => [skipped, messages.sortableList.dropped(label, position, total)].filter(Boolean).join(' '))
-  const list = state?.current.element()
   const button = direction < 0 ? 'up' : 'down'
   void nextTick(() => {
-    const row = list?.querySelector<HTMLElement>(itemSelector(key))
-    ;(row?.querySelector<HTMLElement>(`.pr-sortable-list__move-${button}[aria-disabled="false"]`)
-      ?? row?.querySelector<HTMLElement>('.pr-sortable-list__move-up, .pr-sortable-list__move-down'))?.focus()
+    (state?.current.rowControl(key, `.pr-sortable-list__move-${button}[aria-disabled="false"]`)
+      ?? state?.current.rowControl(key, '.pr-sortable-list__move-up, .pr-sortable-list__move-down'))?.focus()
   })
 }
 
@@ -258,7 +264,7 @@ function onFocusOut(): void {
       return
     }
     const active = (state.current.element()?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement
-    if (!(active instanceof HTMLElement && active.matches(`${itemSelector(state.key)} .pr-sortable-list__handle`))) {
+    if (!active || active !== state.current.rowControl(state.key, '.pr-sortable-list__handle')) {
       announceIn(finishDrag(), messages.sortableList.dropped)
     }
   }, 0)
@@ -286,7 +292,7 @@ function onPointerDown(event: PointerEvent, item: T): void {
 }
 
 function beginPointerDrag(event: PointerEvent, item: T): void {
-  const row = root.value?.querySelector<HTMLElement>(itemSelector(keyOf(item)))
+  const row = rowOf(keyOf(item))
   if (!row) {
     return
   }

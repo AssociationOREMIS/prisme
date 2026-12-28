@@ -321,8 +321,12 @@ export type {
 export { usePrAutosave } from './composables/usePrAutosave'
 export type { PrAutosaveOptions, PrAutosaveReturn, PrAutosaveStatus } from './composables/usePrAutosave'
 
+export { usePrUnsavedGuard } from './composables/usePrUnsavedGuard'
+export type { PrUnsavedGuardOptions, PrUnsavedGuardReturn } from './composables/usePrUnsavedGuard'
+
 export { mountPrismeIsolated } from './composables/mountPrismeIsolated'
-export { getPrSkeletonStyles, prSkeletonFor } from './skeleton'
+export { getPrLoadFailedScript, getPrSkeletonStyles, prSkeletonFor } from './skeleton'
+export type { PrLoadFailedScriptOptions } from './skeleton'
 export type {
   PrIsolatedMountOptions,
   PrIsolatedMountResult,

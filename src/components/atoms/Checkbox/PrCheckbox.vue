@@ -73,6 +73,9 @@ const describedBy = computed(() => [
 ].filter(Boolean).join(' ') || undefined)
 
 const checkboxClass = computed(() => [
+  // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
+  // field, so it sits under the box. Elsewhere the page jumped to its top and the message was not seen.
+  'pr:relative pr:[&>[data-hidden]]:top-[1.125rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
   'pr-checkbox pr:inline-flex pr:items-start pr:gap-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text)] pr:leading-[var(--pr-line-height-tight)]',
   props.disabled ? 'pr-checkbox--disabled pr:cursor-not-allowed pr:text-[color:var(--pr-color-text-muted)]' : '',
 ])

@@ -1,8 +1,9 @@
 import { defineAsyncComponent, type App, type Component } from 'vue'
 import { componentLoaders } from './components/loaders.generated'
 import { PrCrawlable } from './components/atoms/Crawlable'
+import { LOAD_RETRY_DELAYS, loadErrorFor } from './bladeLoadError'
 import { enableSwapNavigation, MARKER } from './bladeNavigation'
-import { providePrMessages, type PrMessagesOverride } from './i18n/context'
+import { providePrMessages, resolvePrMessages, type PrMessagesOverride } from './i18n/context'
 
 export interface RegisterPrismeOptions {
   /**
@@ -12,6 +13,11 @@ export interface RegisterPrismeOptions {
   eager?: Record<string, Component>
   /** Placeholder shown while a lazy component loads (a skeleton), or undefined for none: `prSkeletonFor`. */
   loading?: (name: string) => Component | undefined
+  /**
+   * Told when a component's file did not load, after two new tries (a cut connection, a tab opened
+   * before a deployment). A message with a « Réessayer » button already takes the component's place.
+   */
+  onLoadError?: (name: string, error: unknown) => void
   /** Milliseconds before the placeholder shows, so a fast load never flickers. Default 150. */
   delay?: number
   /**
@@ -94,6 +100,16 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
       loader,
       loadingComponent: options.loading?.(name),
       delay: options.delay ?? 150,
+      errorComponent: loadErrorFor(name, loader, error => options.onLoadError?.(name, error)),
+      onError: (error, retry, fail, attempts) => {
+        const delay = LOAD_RETRY_DELAYS[attempts - 1]
+        if (delay !== undefined) {
+          setTimeout(retry, delay)
+          return
+        }
+        options.onLoadError?.(name, error)
+        fail()
+      },
     }))
   }
 
@@ -105,7 +121,7 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
   app.mount = (...args: Parameters<App['mount']>) => {
     const swap = options.navigation === undefined ? navigationInThisBrowser() !== 'off' : options.navigation === 'swap'
     const container = typeof args[0] === 'string' ? document.querySelector(args[0]) : args[0]
-    if (swap && container instanceof Element) enableSwapNavigation(app, container, { prefetch: Boolean(prefetch) })
+    if (swap && container instanceof Element) enableSwapNavigation(app, container, { prefetch: Boolean(prefetch), messages: resolvePrMessages(options.messages) })
 
     const instance = mount(...args)
 
@@ -248,6 +264,8 @@ function preloadWhenIdle(loaders: Array<() => Promise<unknown>>): void {
 }
 
 export { componentLoaders }
+
+export type { PrBeforeNavigateDetail, PrNavigatedDetail, PrSubmitFailedDetail } from './utils/navigationEvents'
 
 /** Placeholders for `registerPrisme(app, { loading: prSkeletonFor })`, styled by `getPrSkeletonStyles()`. */
 export { prSkeletonFor } from './skeleton'

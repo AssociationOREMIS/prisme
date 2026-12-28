@@ -64,6 +64,9 @@ const describedBy = computed(() => [
 ].filter(Boolean).join(' ') || undefined)
 
 const switchClass = computed(() => [
+  // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
+  // field, so it sits under the switch. Elsewhere the page jumped to its top and the message was not seen.
+  'pr:relative pr:[&>[data-hidden]]:top-[1.25rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:auto_1.125rem]!',
   'pr-switch pr:inline-flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text)]',
   props.disabled ? 'pr-switch--disabled pr:cursor-not-allowed pr:text-[color:var(--pr-color-text-muted)]' : '',
 ])

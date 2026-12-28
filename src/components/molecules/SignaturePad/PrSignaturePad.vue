@@ -62,14 +62,23 @@ watch(() => props.modelValue, (value) => {
   if (value === undefined || value === given) return
   given = value
   signature.value = value
+  starting = value
+  startingMode = mode.value
   strokes.value = []
   redraw()
 })
 
 const mode = ref<PrSignatureMode>(props.modes[0] ?? 'draw')
+/**
+ * The signature given from outside, and the way that was open with it. Looking at the other ways
+ * must not lose it: it stays until the person draws, writes or picks another one.
+ */
+let starting = signature.value
+let startingMode = mode.value
 const tabs = computed(() => props.modes.map(value => ({ value, label: t.value.modes[value] })))
 
 function give(value: string | null): void {
+  if (value === signature.value) return
   given = value
   signature.value = value
   emit('update:modelValue', value)
@@ -118,6 +127,7 @@ function onPointerDown(event: PointerEvent): void {
   if (activePointer !== null || (event.pointerType === 'mouse' && event.button !== 0)) return
   event.preventDefault()
   activePointer = event.pointerId
+  starting = null
   try {
     canvasElement()?.setPointerCapture(event.pointerId)
   } catch {
@@ -140,7 +150,7 @@ function onPointerEnd(event: PointerEvent): void {
 }
 function finishDrawing(): void {
   const canvas = canvasElement()
-  give(strokes.value.length && canvas ? signaturePng(canvas) : null)
+  give(strokes.value.length && canvas ? signaturePng(canvas) : starting)
 }
 function undo(): void {
   if (!strokes.value.length) return
@@ -150,69 +160,109 @@ function undo(): void {
   announce(strokes.value.length ? t.value.undone : t.value.cleared)
 }
 function clear(): void {
+  starting = null
   strokes.value = []
   redraw()
   give(null)
   announce(t.value.cleared)
 }
 
-// Typing.
-const typed = ref(props.defaultName)
+// The image of a typed name or of a photo comes a little after it: until then, `signature` is the
+// previous one. `pending` is true from the change to its image, `job` makes it.
+const pending = ref(false)
 let typeTimer: ReturnType<typeof setTimeout> | undefined
 let work = 0
-async function writeName(): Promise<void> {
-  const mine = ++work
-  const png = await signatureFromText(typed.value, props.fontFamily)
-  if (mine === work) give(png)
+let job: Promise<void> = Promise.resolve()
+/** What was being made is out of date, and nothing takes its place yet. */
+function dropWork(): void {
+  work += 1
+  pending.value = false
+  clearTimeout(typeTimer)
+  typeTimer = undefined
+}
+function startWork(make: (isCurrent: () => boolean) => Promise<void>): void {
+  dropWork()
+  const mine = work
+  pending.value = true
+  job = make(() => mine === work).finally(() => {
+    if (mine === work) pending.value = false
+  })
+}
+/** Waits for the image of what was just typed or picked, then returns the signature up to date. */
+async function ready(): Promise<string | null> {
+  while (pending.value) {
+    // No need to wait for the end of a pause in the typing.
+    if (typeTimer !== undefined) writeName()
+    await job
+  }
+  return signature.value
+}
+
+// Typing.
+const typed = ref(props.defaultName)
+function writeName(): void {
+  startWork(async (isCurrent) => {
+    const png = await signatureFromText(typed.value, props.fontFamily).catch(() => null)
+    if (isCurrent()) give(png ?? starting)
+  })
 }
 watch(typed, () => {
-  clearTimeout(typeTimer)
-  typeTimer = setTimeout(() => void writeName(), 200)
+  dropWork()
+  starting = null
+  pending.value = true
+  typeTimer = setTimeout(writeName, 200)
 })
 
 // A photo or a scan.
 const files = ref<File[]>([])
 const fileError = ref('')
-watch(files, async ([file]) => {
-  const mine = ++work
+watch(files, ([file]) => {
   fileError.value = ''
   if (!file) {
-    if (mode.value === 'upload') give(null)
+    dropWork()
+    if (mode.value === 'upload') give(starting)
     return
   }
-  try {
-    const png = await signatureFromFile(file)
-    if (mine !== work) return
+  starting = null
+  startWork(async (isCurrent) => {
+    const png = await signatureFromFile(file).catch(() => null)
+    if (!isCurrent()) return
     give(png)
     if (!png) fileError.value = t.value.unreadable
-  } catch {
-    if (mine !== work) return
-    give(null)
-    fileError.value = t.value.unreadable
-  }
+  })
 })
 
 // Each way keeps what was made with it: going back to it gives it again.
 watch(mode, (value) => {
-  work += 1
-  clearTimeout(typeTimer)
-  if (value === 'type') void writeName()
+  dropWork()
+  if (starting !== null && value === startingMode) give(starting)
+  else if (value === 'type') writeName()
   else if (value === 'upload') files.value = [...files.value]
-  else setTimeout(() => {
-    redraw()
-    finishDrawing()
-  })
+  else {
+    const mine = work
+    // Once the canvas is back in the page, unless another way was opened meanwhile.
+    setTimeout(() => {
+      if (mine !== work) return
+      redraw()
+      finishDrawing()
+    })
+  }
 })
 
 onMounted(() => {
-  if (mode.value === 'type' && !signature.value && typed.value) void writeName()
+  if (mode.value === 'type' && !signature.value && typed.value) writeName()
 })
-onBeforeUnmount(() => {
-  work += 1
-  clearTimeout(typeTimer)
-})
+onBeforeUnmount(dropWork)
 
-defineExpose({ clear })
+/**
+ * The person made something that closing would lose, even in a way that is not open: a drawing, a
+ * name other than the one proposed, a photo that could be read.
+ */
+const made = computed(() => strokes.value.length > 0
+  || (typed.value.trim() !== '' && typed.value !== props.defaultName)
+  || (files.value.length > 0 && !fileError.value))
+
+defineExpose({ clear, made, pending, ready })
 </script>
 
 <template>

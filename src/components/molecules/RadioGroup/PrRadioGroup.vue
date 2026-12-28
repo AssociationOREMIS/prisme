@@ -68,6 +68,9 @@ const describedBy = computed(() => [
 
 const radioRootClass = computed(() => [
   'pr-radio-group__root',
+  // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
+  // field, so it sits under the first radio. Elsewhere the page jumped to its top and the message was not seen.
+  'pr:relative pr:[&>[data-hidden]]:top-[1.125rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
   props.orientation === 'horizontal'
     ? 'pr-radio-group__root--horizontal pr:flex pr:flex-wrap pr:gap-[var(--pr-space-4)]'
     : 'pr:grid pr:gap-[var(--pr-space-3)]',

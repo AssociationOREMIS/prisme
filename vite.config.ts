@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
@@ -29,10 +30,30 @@ function storybookProject(name: string, theme?: 'light' | 'dark'): TestProjectIn
         enforce: 'post',
         config: () => ({ resolve: { alias: { vue: path.join(dirname, 'node_modules/vue/dist/vue.esm-browser.js') } } }),
       },
+      {
+        // The PDF.js worker (over 1 MB, already built) went through every Vite plugin: up to 9 s on a busy
+        // machine, and the PDF stories timed out. Served as it is on the disk, before them.
+        name: 'prisme:raw-pdf-worker',
+        configureServer(server) {
+          const file = 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
+          server.middlewares.use((request, response, next) => {
+            // The import of its address (`?url`) stays with Vite.
+            const [url, query = ''] = (request.url ?? '').split('?')
+            if (url !== `/${file}` || /(^|&)(url|import)(&|=|$)/.test(query)) return next()
+            readFile(path.join(dirname, file)).then((source) => {
+              response.setHeader('Content-Type', 'text/javascript')
+              response.setHeader('Cache-Control', 'max-age=3600')
+              response.end(source)
+            }, next)
+          })
+        },
+      },
     ],
     define: theme ? { __PRISME_TEST_THEME__: JSON.stringify(theme) } : {},
     test: {
       name,
+      // Above the 20 s the PDF stories may wait for a page to be drawn.
+      testTimeout: 30_000,
       browser: {
         enabled: true,
         headless: true,

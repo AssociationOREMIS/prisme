@@ -60,3 +60,38 @@ export const UncheckedValue: Story = {
     await expect(new FormData(form).getAll('active').at(-1)).toBe('1')
   },
 }
+
+/**
+ * A required field left empty at the bottom of a long page: the browser refuses to send, focuses the native
+ * input and shows its message on it. It must be on the field, and the page must not jump.
+ */
+export const RequiredLeftEmpty: Story = {
+  render: () => ({
+    components: { PrSwitch },
+    template: `
+      <form data-testid="form" style="padding-top: 1500px;" @submit.prevent>
+        <PrSwitch name="field" required label="Je suis disponible" />
+        <button type="submit" style="display: block; margin-top: 1rem;">Envoyer</button>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    canvas.getByRole('button', { name: 'Envoyer' }).scrollIntoView({ block: 'end' })
+    const scrolled = window.scrollY
+    await expect(scrolled).toBeGreaterThan(500)
+
+    ;(canvas.getByTestId('form') as HTMLFormElement).requestSubmit()
+
+    await expect(document.activeElement).toHaveAttribute('name', 'field')
+    await expect(Math.abs(window.scrollY - scrolled)).toBeLessThan(2)
+    const input = document.activeElement!.getBoundingClientRect()
+    const control = canvasElement.querySelector('.pr-switch__control')!.getBoundingClientRect()
+    await expect(input.top).toBeGreaterThanOrEqual(control.top)
+    await expect(input.bottom).toBeLessThanOrEqual(control.bottom + 2)
+    await expect(input.left).toBeGreaterThanOrEqual(control.left)
+    await expect(input.right).toBeLessThanOrEqual(control.right)
+    ;(document.activeElement as HTMLElement).blur()
+    window.scrollTo(0, 0)
+  },
+}

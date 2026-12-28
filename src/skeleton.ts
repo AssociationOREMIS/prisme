@@ -1,4 +1,5 @@
 import { defineComponent, h, type Component, type VNode } from 'vue'
+import { prMessagesFr } from './i18n/messages'
 
 /**
  * Colors of the loading placeholders, light and dark: the theme tokens' values written out,
@@ -70,6 +71,79 @@ body { margin: 0; background: var(--pr-sk-background); }
 }
 .pr-sk-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 `.trim()
+}
+
+export interface PrLoadFailedScriptOptions {
+  /** `id` of the element Vue mounts on, hidden by `v-cloak` until then. Default `app`. */
+  appId?: string
+  /** Time (ms) left to a slow connection before the message shows. Default 15000. */
+  timeout?: number
+  /** Scripts whose failure says nothing about the page. Default: the OREMIS chat bubble. */
+  ignore?: string
+  message?: string
+  reloadLabel?: string
+}
+
+/**
+ * Script to inline in the layout, before the app's own: when that one does not load (a weak mobile
+ * network, a file gone), Vue never mounts and the page would stay hidden, or on its skeleton, for
+ * good. It then shows a message and a button to reload. If Vue starts after all, the message goes.
+ *
+ * Like `getPrThemeInitScript()`, an app writes it into a Blade partial at install. With a Content
+ * Security Policy, the nonce goes on the tag: `<script nonce="{{ Vite::cspNonce() }}">`. The script
+ * adds no markup and no `<style>` of its own, so it needs nothing else.
+ */
+export function getPrLoadFailedScript(options: PrLoadFailedScriptOptions = {}): string {
+  // `<` escaped: a text could otherwise close the script it is written in.
+  const settings = JSON.stringify({
+    appId: options.appId ?? 'app',
+    timeout: options.timeout ?? 15_000,
+    ignore: options.ignore ?? '[data-oremis-chat]',
+    message: options.message ?? prMessagesFr.loadFailed.page,
+    reload: options.reloadLabel ?? prMessagesFr.loadFailed.reload,
+  }).replaceAll('<', '\\u003c')
+
+  return `(() => {
+  const settings = ${settings};
+  let shown = false;
+  function show() {
+    const app = document.getElementById(settings.appId);
+    if (shown || !app || !app.hasAttribute('v-cloak')) return;
+    shown = true;
+    const box = document.createElement('div');
+    box.setAttribute('data-prisme', 'load-failed');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'box-sizing:border-box;max-width:36rem;margin:3rem auto;padding:1.5rem;border:1px solid #8291a7;border-radius:0.5rem;background:#fff;color:#0f172a;font:1rem/1.5 system-ui,sans-serif';
+    const text = document.createElement('p');
+    text.style.cssText = 'margin:0 0 1rem';
+    text.textContent = settings.message;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.style.cssText = 'min-height:2.75rem;padding:0.5rem 1rem;border:0;border-radius:0.375rem;background:#0d2c99;color:#fff;font:inherit;font-weight:600;cursor:pointer';
+    button.textContent = settings.reload;
+    button.addEventListener('click', () => location.reload());
+    box.append(text, button);
+    app.before(box);
+    const skeleton = app.nextElementSibling;
+    const hidesSkeleton = skeleton instanceof HTMLElement && skeleton.classList.contains('pr-sk-page');
+    if (hidesSkeleton) skeleton.style.display = 'none';
+    new MutationObserver((_, observer) => {
+      if (app.hasAttribute('v-cloak')) return;
+      observer.disconnect();
+      box.remove();
+      if (hidesSkeleton) skeleton.style.display = '';
+    }).observe(app, { attributes: true, attributeFilter: ['v-cloak'] });
+  }
+  function whenRead() {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, { once: true });
+    else show();
+  }
+  window.addEventListener('error', (event) => {
+    const script = event.target;
+    if (script instanceof HTMLScriptElement && script.type === 'module' && !script.matches(settings.ignore)) whenRead();
+  }, true);
+  setTimeout(whenRead, settings.timeout);
+})();`
 }
 
 const bone = (shape: string, style?: string): VNode => h('span', { class: `pr-sk pr-sk--${shape}`, style, 'aria-hidden': 'true' })

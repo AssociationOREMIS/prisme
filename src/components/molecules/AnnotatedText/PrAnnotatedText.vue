@@ -44,6 +44,7 @@ import {
 import { Callout } from '../../../tiptap/callout'
 import { ScopedTableHeader } from '../../../tiptap/scoped-table-header'
 import { usePrMessages } from '../../../i18n/context'
+import { usePendingDraft } from '../../pendingDraft'
 import { PrButton } from '../../atoms/Button'
 import { PrTextarea } from '../../atoms/Textarea'
 
@@ -95,6 +96,11 @@ export interface PrAnnotatedTextProps {
   createId?: () => string
   /** Language of the text, for the cut into sentences. The locale of the messages by default. */
   locale?: string
+  /**
+   * Keeps the comment being written when the component goes away (a change of step). Off by
+   * default: only what was saved is kept. « Annuler » still discards.
+   */
+  keepDraft?: boolean
 }
 
 const props = withDefaults(defineProps<PrAnnotatedTextProps>(), {
@@ -110,6 +116,7 @@ const props = withDefaults(defineProps<PrAnnotatedTextProps>(), {
   extensions: () => [],
   createId: undefined,
   locale: undefined,
+  keepDraft: false,
 })
 
 const emit = defineEmits<{
@@ -123,6 +130,8 @@ const emit = defineEmits<{
   'select': [annotation: PrAnnotation | null]
   /** The annotations whose passage is not in the text (it changed), each time that list changes. */
   'orphans': [annotations: PrAnnotation[]]
+  /** The annotations as they would be with the comment being written, as it is typed; `null` once saved or cancelled. */
+  'draft': [annotations: PrAnnotation[] | null]
 }>()
 
 defineSlots<{
@@ -215,6 +224,8 @@ const panel = ref<Panel | null>(null)
 const panelMode = ref<'menu' | 'comment' | 'tag'>('menu')
 const draft = ref('')
 const draftStart = ref('')
+// The id of a passage commented before it is highlighted: the same in `draft` and once saved.
+const draftId = ref('')
 const panelRef = ref<HTMLElement | null>(null)
 const textRef = ref<HTMLElement | null>(null)
 const rootRef = ref<HTMLElement | null>(null)
@@ -239,6 +250,43 @@ const panelTitle = computed(() => {
   return messages.annotation(activeEntry.value.number, activeStyle.value?.tag?.label)
 })
 
+/** The annotation with the comment being written, or `null` when it says nothing more than the saved one. */
+function draftAnnotation(): { next: PrAnnotation, previous?: PrAnnotation } | null {
+  const current = panel.value
+  if (!current || props.readonly || !draftDirty.value) return null
+  const id = current.kind === 'view' ? current.id : draftId.value
+  const comment = draft.value.trim()
+  const previous = annotations.value.find(annotation => annotation.id === id)
+  if (comment === (previous?.comment ?? '').trim() || (!previous && current.kind === 'view')) return null
+  const next: PrAnnotation = { ...(previous ?? { id, ...describeTextRange(text.value, current as PrTextRange) }), comment }
+  if (!comment) delete next.comment
+  return { next, previous }
+}
+
+function withDraft(): PrAnnotation[] | null {
+  const change = draftAnnotation()
+  if (!change) return null
+  const { next, previous } = change
+  return previous ? annotations.value.map(annotation => (annotation.id === next.id ? next : annotation)) : [...annotations.value, next]
+}
+
+/** Saves the comment being written, if there is one, without touching the menu nor the focus. */
+function keepComment() {
+  const change = draftAnnotation()
+  const next = withDraft()
+  if (!change || !next) return
+  commit(next)
+  if (change.previous) emit('update', change.next, change.previous)
+  else emit('create', change.next)
+  announce(change.previous ? messages.updated : messages.created(undefined))
+}
+
+usePendingDraft(withDraft, {
+  notify: value => emit('draft', value),
+  keep: () => props.keepDraft,
+  save: keepComment,
+})
+
 let announceTimer: ReturnType<typeof setTimeout> | undefined
 function announce(text: string) {
   announcement.value = ''
@@ -260,6 +308,8 @@ function focusText() {
 
 function openCreate(range: PrTextRange, options: { focus?: boolean } = {}) {
   if (props.readonly) return
+  // Another passage: the comment being written is saved first, there is only one menu.
+  keepComment()
   if (panel.value?.kind === 'view') emit('select', null)
   panel.value = { kind: 'create', start: range.start, end: range.end }
   panelMode.value = 'menu'
@@ -268,6 +318,7 @@ function openCreate(range: PrTextRange, options: { focus?: boolean } = {}) {
 }
 
 function openView(id: string, options: { focus?: boolean, others?: string[] } = {}) {
+  keepComment()
   const annotation = annotations.value.find(item => item.id === id)
   if (!annotation) return
   const changed = activeId.value !== id
@@ -303,16 +354,17 @@ function newId(): string {
   return `pr-annotation-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-function create(extra: { tag?: string, comment?: string }) {
+function create(extra: { id?: string, tag?: string, comment?: string }) {
   const current = panel.value
   const instance = editor.value
   if (!current || current.kind !== 'create' || !instance || props.readonly) return
   const focusInPanel = Boolean(panelRef.value?.contains(document.activeElement))
-  const annotation: PrAnnotation = { id: newId(), ...describeTextRange(text.value, current) }
+  const annotation: PrAnnotation = { id: extra.id ?? newId(), ...describeTextRange(text.value, current) }
   if (extra.tag) annotation.tag = extra.tag
   if (extra.comment?.trim()) annotation.comment = extra.comment.trim()
 
-  commit([...annotations.value, annotation])
+  // The app may already have put the draft in the v-model: replaced, not doubled.
+  commit([...annotations.value.filter(item => item.id !== annotation.id), annotation])
   emit('create', annotation)
   announce(messages.created(extra.tag ? tagStyles.value.get(extra.tag)?.tag.label : undefined))
 
@@ -353,13 +405,14 @@ function remove(id: string) {
 function startComment() {
   draftStart.value = panel.value?.kind === 'view' ? activeAnnotation.value?.comment ?? '' : ''
   draft.value = draftStart.value
+  draftId.value = panel.value?.kind === 'create' ? newId() : ''
   panelMode.value = 'comment'
   focusPanel('textarea')
 }
 
 function saveComment() {
   if (panel.value?.kind === 'create') {
-    create({ comment: draft.value })
+    create({ id: draftId.value, comment: draft.value })
     focusPanel('[data-action="comment"]')
     return
   }

@@ -144,3 +144,39 @@ export const InANativeForm: Story = {
     await expect(canvas.getByRole('radio', { name: 'Haute' })).toHaveFocus()
   },
 }
+
+/**
+ * A required field left empty at the bottom of a long page: the browser refuses to send, focuses the native
+ * input and shows its message on it. It must be on the field, and the page must not jump.
+ */
+export const RequiredLeftEmpty: Story = {
+  render: () => ({
+    components: { PrRadioGroup },
+    setup: () => ({ options: [{ label: 'Oui', value: 'yes' }, { label: 'Non', value: 'no' }] }),
+    template: `
+      <form data-testid="form" style="padding-top: 1500px;" @submit.prevent>
+        <PrRadioGroup name="field" required label="Permis de conduire" :options="options" />
+        <button type="submit" style="display: block; margin-top: 1rem;">Envoyer</button>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    canvas.getByRole('button', { name: 'Envoyer' }).scrollIntoView({ block: 'end' })
+    const scrolled = window.scrollY
+    await expect(scrolled).toBeGreaterThan(500)
+
+    ;(canvas.getByTestId('form') as HTMLFormElement).requestSubmit()
+
+    await expect(document.activeElement).toHaveAttribute('name', 'field')
+    await expect(Math.abs(window.scrollY - scrolled)).toBeLessThan(2)
+    const input = document.activeElement!.getBoundingClientRect()
+    const control = canvasElement.querySelector('.pr-radio-group__item')!.getBoundingClientRect()
+    await expect(input.top).toBeGreaterThanOrEqual(control.top)
+    await expect(input.bottom).toBeLessThanOrEqual(control.bottom + 2)
+    await expect(input.left).toBeGreaterThanOrEqual(control.left)
+    await expect(input.right).toBeLessThanOrEqual(control.right)
+    ;(document.activeElement as HTMLElement).blur()
+    window.scrollTo(0, 0)
+  },
+}

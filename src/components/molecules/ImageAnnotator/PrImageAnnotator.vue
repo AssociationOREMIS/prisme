@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { Maximize, Pencil, Plus, SquareDashed, Trash2 } from '@lucide/vue'
 import { PopoverAnchor, PopoverClose, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
 import { usePrMessages } from '../../../i18n/context'
+import { usePendingDraft } from '../../pendingDraft'
 import { PrButton } from '../../atoms/Button'
 import { PrTextarea } from '../../atoms/Textarea'
 import { PrDialog } from '../Dialog'
@@ -54,6 +55,11 @@ export interface PrImageAnnotatorProps {
   imageMaxHeight?: string
   /** « Agrandir » button: the image and its zones full screen, in a `PrDialog`. On by default. */
   expandable?: boolean
+  /**
+   * Keeps the tag and comment being written when the component goes away (a change of step), and
+   * posts them with `name`. Off by default: only what was saved is kept. « Annuler » still discards.
+   */
+  keepDraft?: boolean
 }
 
 const props = withDefaults(defineProps<PrImageAnnotatorProps>(), {
@@ -69,10 +75,13 @@ const props = withDefaults(defineProps<PrImageAnnotatorProps>(), {
   height: undefined,
   imageMaxHeight: undefined,
   expandable: true,
+  keepDraft: false,
 })
 
 const emit = defineEmits<{
   'update:modelValue': [zones: PrImageAnnotatorZone[]]
+  /** The zones as they would be with the comment being written, as it is typed; `null` once saved or cancelled. */
+  'draft': [zones: PrImageAnnotatorZone[] | null]
 }>()
 
 const messages = usePrMessages()
@@ -106,7 +115,6 @@ const tagOf = (zone: PrImageAnnotatorZone) => props.tags.find(tag => tag.value =
 const zoneName = (zone: PrImageAnnotatorZone, index: number) => t.value.zone(index + 1, tagOf(zone)?.label)
 const canAdd = computed(() => !props.readonly && (props.maxZones === undefined || zones.value.length < props.maxZones))
 const countText = computed(() => t.value.count(zones.value.length, props.maxZones))
-const serialized = computed(() => JSON.stringify(zones.value))
 
 // One polite live region: what was added, moved, resized, saved or deleted, once the change is over.
 const announcement = ref('')
@@ -349,25 +357,49 @@ function onZoneDoubleClick(event: MouseEvent, zone: PrImageAnnotatorZone): void 
   if (!props.readonly) openEditor(zone, event.currentTarget as HTMLElement)
 }
 
-function onEditorOpenChange(open: boolean): void {
-  if (!open) editing.value = null
-}
-
-function saveEditor(): void {
-  const state = editing.value
-  if (!state) return
+/** The zones with the tag and comment of the editor, or `null` when they are those already saved. */
+function editedZones(): PrImageAnnotatorZone[] | null {
+  const current = editingZone.value
+  if (!current || props.readonly) return null
   const comment = editComment.value.trim()
-  const next = zones.value.map((zone) => {
-    if (zone.id !== state.id) return zone
+  if (editTag.value === (current.tag ?? '') && comment === (current.comment ?? '').trim()) return null
+  return zones.value.map((zone) => {
+    if (zone.id !== current.id) return { ...zone }
     // Without a tag or a comment, the key is left out rather than posted empty.
     const updated: PrImageAnnotatorZone = { id: zone.id, ...rectOf(zone) }
     if (editTag.value) updated.tag = editTag.value
     if (comment) updated.comment = comment
     return updated
   })
-  commit(next)
-  announce(t.value.updated(indexOf(state.id) + 1))
+}
+
+// The full screen view has its own editor: what is written there is pending here too.
+const expandedDraft = ref<PrImageAnnotatorZone[] | null>(null)
+const pendingZones = usePendingDraft(() => editedZones() ?? expandedDraft.value, {
+  notify: value => emit('draft', value),
+  keep: () => props.keepDraft,
+  save: commit,
+})
+const serialized = computed(() => JSON.stringify((props.keepDraft && pendingZones.value) || zones.value))
+
+function saveEditor(): void {
+  if (!editing.value) return
+  const next = editedZones()
+  if (next) commit(next)
+  announce(t.value.updated(editingIndex.value + 1))
   editing.value = null
+}
+
+function cancelEditor(): void {
+  editing.value = null
+}
+
+// Closed by a tap outside (often only to put the phone's keyboard away) or Escape: what was written
+// is saved. « Annuler » is the way to discard it, and does not go through here.
+function onEditorOpenChange(open: boolean): void {
+  if (open) return
+  if (editedZones()) saveEditor()
+  else editing.value = null
 }
 
 function onEditorCloseAutoFocus(event: Event, anchor: HTMLElement | undefined, id: string | undefined): void {
@@ -611,9 +643,7 @@ const toolButtonClass = 'pr-image-annotator__tool pr:inline-flex pr:min-h-11 pr:
             </fieldset>
             <PrTextarea v-model="editComment" :label="t.comment" :rows="3" />
             <div class="pr:flex pr:flex-wrap pr:justify-end pr:gap-[var(--pr-space-2)]">
-              <PopoverClose as-child>
-                <PrButton variant="secondary" size="sm">{{ t.cancel }}</PrButton>
-              </PopoverClose>
+              <PrButton variant="secondary" size="sm" @click="cancelEditor">{{ t.cancel }}</PrButton>
               <PrButton size="sm" @click="saveEditor">{{ t.save }}</PrButton>
             </div>
           </div>
@@ -643,6 +673,7 @@ const toolButtonClass = 'pr-image-annotator__tool pr:inline-flex pr:min-h-11 pr:
         image-max-height="calc(100dvh - 18rem)"
         :expandable="false"
         @update:model-value="commit"
+        @draft="expandedDraft = $event"
       />
     </PrDialog>
   </div>

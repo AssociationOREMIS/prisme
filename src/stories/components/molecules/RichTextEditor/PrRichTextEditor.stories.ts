@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { PanelTop } from '@lucide/vue'
 import { Node } from '@tiptap/core'
 import { ref } from 'vue'
@@ -96,6 +96,48 @@ export const WithImageUpload: Story = {
     },
     template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" hint="Le bouton image insère une image factice." :upload-image="uploadImage" /></div>',
   }),
+}
+
+// A pasted screenshot is uploaded like any image, then its alternative text is asked. An address
+// typed without https:// is completed, and written in the text when nothing is selected.
+export const PastedImageAndTypedLink: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p></p>')
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      return { value, uploadImage }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" :upload-image="uploadImage" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+    const prompt = spyOn(window, 'prompt').mockReturnValue('www.oremis.fr')
+
+    await userEvent.click(editable)
+    await userEvent.click(canvas.getByRole('button', { name: 'Lien' }))
+    prompt.mockRestore()
+    await waitFor(() => expect(editable.querySelector('a')).toHaveAttribute('href', 'https://www.oremis.fr'))
+    await waitFor(() => expect(editable).toHaveFocus())
+    await userEvent.keyboard(' est en ligne')
+    await expect(editable.querySelector('a')).toHaveTextContent(/^www\.oremis\.fr$/)
+
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    await userEvent.type(await canvas.findByRole('textbox', { name: /Texte alternatif/ }), 'Le planning')
+    await userEvent.click(canvas.getByRole('button', { name: 'Insérer l\'image' }))
+    await waitFor(() => expect(editable.querySelector('img')).toHaveAttribute('alt', 'Le planning'))
+
+    // « Copier l'image » in a web app: HTML nobody else could open, and the file next to it.
+    const copiedImage = new DataTransfer()
+    copiedImage.setData('text/html', '<img src="blob:https://web.example.org/abc-1">')
+    copiedImage.items.add(new File(['x'], 'image.png', { type: 'image/png' }))
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData: copiedImage, bubbles: true, cancelable: true }))
+    await expect(await canvas.findByRole('textbox', { name: /Texte alternatif/ })).toBeVisible()
+    await expect(editable.querySelector('img[src^="blob:"]')).toBeNull()
+  },
 }
 
 export const Interaction: Story = {

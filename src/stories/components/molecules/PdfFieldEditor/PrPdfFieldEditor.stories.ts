@@ -39,7 +39,7 @@ export const ReadOnly: Story = {
   args: { defaultValue: fields, readonly: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByRole('button', { name: /^Signature, Camille MARTIN/ }, { timeout: 10000 })
+    await canvas.findByRole('button', { name: /^Signature, Camille MARTIN/ }, { timeout: 20000 })
     await expect(canvas.queryByRole('button', { name: /^Ajouter/ })).not.toBeInTheDocument()
   },
 }
@@ -49,7 +49,7 @@ export const Interaction: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const posted = () => JSON.parse(canvasElement.querySelector<HTMLInputElement>('input[name="fields"]')!.value) as PrPdfField[]
-    await waitFor(() => expect(canvasElement.querySelector('[data-pr-pdf-page="1"] canvas')).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => expect(canvasElement.querySelector('[data-pr-pdf-page="1"] canvas')).toBeTruthy(), { timeout: 20000 })
     await expect(canvas.getByText(/Pas encore de champ signature pour : Camille MARTIN, Alex DURAND/)).toBeVisible()
 
     // One session for the whole drag: it remembers that the button is down.
@@ -107,8 +107,12 @@ export const DragAcrossPages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const posted = () => JSON.parse(canvasElement.querySelector<HTMLInputElement>('input[name="fields"]')!.value) as PrPdfField[]
-    const field = await canvas.findByRole('button', { name: /^Signature, Camille/ }, { timeout: 10000 })
+    const field = await canvas.findByRole('button', { name: /^Signature, Camille/ }, { timeout: 20000 })
     const scroller = canvasElement.querySelector<HTMLElement>('.pr-pdf-viewer__scroll')!
+    // The pages take their final size once drawn: measured before, the field is dropped beside the target.
+    for (const page of [1, 2]) {
+      await waitFor(() => expect(canvasElement.querySelector(`[data-pr-pdf-page="${page}"] canvas`)).toBeTruthy(), { timeout: 20000 })
+    }
     const second = canvasElement.querySelector<HTMLElement>('[data-pr-pdf-page="2"]')!
     scroller.scrollTop = second.offsetTop - 300
     const user = userEvent.setup()

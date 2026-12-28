@@ -10,6 +10,7 @@ import {
 } from 'reka-ui'
 import { useId } from 'vue'
 import { usePrMessages } from '../../../i18n/context'
+import { useDialogFieldListeners } from '../Dialog/editedFields'
 
 export interface PrPopoverProps {
   open?: boolean
@@ -33,6 +34,8 @@ withDefaults(defineProps<PrPopoverProps>(), {
 })
 
 const messages = usePrMessages()
+// Opened from a PrDialog: a field changed here keeps the dialog open on a click outside too.
+const dialogFieldListeners = useDialogFieldListeners()
 const titleId = `pr-popover-${useId()}-title`
 
 const emit = defineEmits<{
@@ -60,6 +63,7 @@ const emit = defineEmits<{
         :side-offset="8"
         :collision-padding="8"
         :aria-labelledby="title ? titleId : undefined"
+        v-bind="dialogFieldListeners"
       >
         <div v-if="title || $slots.header" class="pr-popover__header pr:mb-[var(--pr-space-3)] pr:flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-3)]">
           <slot name="header">

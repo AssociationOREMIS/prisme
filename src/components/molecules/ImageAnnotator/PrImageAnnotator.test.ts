@@ -311,3 +311,93 @@ describe('PrImageAnnotator pointer', () => {
     expect(zone.classList).toContain('pr:touch-none')
   })
 })
+
+describe('PrImageAnnotator comment being written', () => {
+  // Heard by listeners: test-utils forgets the events of a component once it is unmounted.
+  function heard() {
+    const updates: PrImageAnnotatorZone[][] = []
+    const drafts: (PrImageAnnotatorZone[] | null)[] = []
+    const listeners = { 'onUpdate:modelValue': (value: PrImageAnnotatorZone[]) => updates.push(value), 'onDraft': (value: PrImageAnnotatorZone[] | null) => drafts.push(value) }
+    return { updates, drafts, listeners }
+  }
+  const closed = () => vi.waitFor(() => expect(document.querySelector('.pr-image-annotator__editor')).toBeNull())
+  async function write(comment: string) {
+    zoneButtons()[1].dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    const textarea = (await openEditor()).querySelector('textarea')!
+    textarea.value = comment
+    textarea.dispatchEvent(new Event('input'))
+    await nextTick()
+  }
+
+  it('saves it when Escape closes the editor', async () => {
+    const wrapper = mountAnnotator()
+    await write('Personne ne lui parle')
+    await press(document.querySelector<HTMLElement>('.pr-image-annotator__editor textarea')!, 'Escape')
+    await closed()
+    expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
+    expect(lastEmitted(wrapper)?.[1]).toEqual({ ...zones[1], comment: 'Personne ne lui parle' })
+  })
+
+  it('discards it with « Annuler », and tells the app nothing is pending any more', async () => {
+    const { updates, drafts, listeners } = heard()
+    const wrapper = mountAnnotator({ keepDraft: true, ...listeners })
+    await write('Personne ne lui parle')
+    expect(drafts).toEqual([[zones[0], { ...zones[1], comment: 'Personne ne lui parle' }]])
+    button('Annuler').click()
+    await closed()
+    expect(drafts.at(-1)).toBeNull()
+    wrapper.unmount()
+    expect(updates).toEqual([])
+  })
+
+  it('emits nothing when nothing changed', async () => {
+    const { updates, drafts, listeners } = heard()
+    const wrapper = mountAnnotator({ keepDraft: true, ...listeners })
+    await write('   ')
+    await press(document.querySelector<HTMLElement>('.pr-image-annotator__editor textarea')!, 'Escape')
+    await closed()
+    await write('')
+    button('Enregistrer').click()
+    await closed()
+    wrapper.unmount()
+    expect(updates).toEqual([])
+    expect(drafts).toEqual([])
+  })
+
+  it('goes away with the component, unless `keepDraft`', async () => {
+    const dropped = heard()
+    const first = mountAnnotator(dropped.listeners)
+    await write('Perdu')
+    first.unmount()
+    expect(dropped.updates).toEqual([])
+    expect(dropped.drafts.at(-1)).toBeNull()
+
+    const kept = heard()
+    const second = mountAnnotator({ keepDraft: true, name: 'zones', ...kept.listeners })
+    await write('Gardé')
+    expect(JSON.parse(document.querySelector<HTMLInputElement>('input[name="zones"]')!.value)[1].comment).toBe('Gardé')
+    second.unmount()
+    expect(kept.updates).toEqual([[zones[0], { ...zones[1], comment: 'Gardé' }]])
+    expect(kept.drafts.at(-1)).toBeNull()
+  })
+
+  it('reports what is written in the full screen view', async () => {
+    const { updates, drafts, listeners } = heard()
+    const wrapper = mountAnnotator({ keepDraft: true, ...listeners })
+    button('Agrandir').click()
+    const zone = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLElement>('.pr-image-annotator__dialog [data-zone-id="b"]')
+      if (!element) throw new Error('No full screen view yet')
+      return element
+    })
+    zone.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    const textarea = (await openEditor()).querySelector('textarea')!
+    textarea.value = 'En grand'
+    textarea.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(drafts.at(-1)?.[1].comment).toBe('En grand')
+    wrapper.unmount()
+    expect(updates).toEqual([[zones[0], { ...zones[1], comment: 'En grand' }]])
+    expect(drafts.at(-1)).toBeNull()
+  })
+})

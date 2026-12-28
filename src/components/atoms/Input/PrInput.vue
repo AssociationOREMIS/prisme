@@ -96,6 +96,13 @@ function updateValue(event: Event) {
   emit('update:modelValue', value)
 }
 
+// The wheel changes a focused number field (12 became 11 while scrolling to the save button) and holds
+// the page still. Without the focus the page scrolls and the value stays; passive, so it never delays it.
+function onWheel(event: WheelEvent) {
+  const input = event.currentTarget as HTMLInputElement
+  if (props.type === 'number' && input.matches(':focus')) input.blur()
+}
+
 // The template root is a wrapper <div>, not the <input> — forward fallthrough
 // attrs (autocomplete, pattern, inputmode, data-*, ...) to the actual control.
 defineOptions({ inheritAttrs: false })
@@ -134,6 +141,7 @@ defineOptions({ inheritAttrs: false })
           :aria-invalid="errorText ? 'true' : undefined"
           :aria-describedby="describedBy"
           @input="updateValue"
+          @wheel.passive="onWheel"
         >
       </span>
       <input
@@ -150,6 +158,7 @@ defineOptions({ inheritAttrs: false })
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
         @input="updateValue"
+        @wheel.passive="onWheel"
       >
       <slot name="append" />
     </div>

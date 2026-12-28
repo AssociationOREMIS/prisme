@@ -49,7 +49,7 @@ function mountModules() {
 }
 
 const titles = (items: Lesson[]) => items.map((item) => item.title)
-const grip = (wrapper: VueWrapper, name: string) => wrapper.find(`button[aria-label="Déplacer ${name}"]`)
+const grip = (wrapper: VueWrapper, name: string) => wrapper.find<HTMLElement>(`button[aria-label="Déplacer ${name}"]`)
 const live = (wrapper: VueWrapper) => wrapper.findAll('[role="status"]').map((region) => region.text()).join(' ')
 
 async function press(wrapper: VueWrapper, name: string, key: string) {
@@ -319,6 +319,109 @@ describe('PrSortableList max', () => {
     expect(titles(pool.value)).toEqual(['Entretien'])
     expect(titles(second.value)).toEqual(['Signalement'])
     expect(changes).toEqual([{ item: { id: 1, title: 'Signalement' }, from: 'pool', to: 'd2', oldIndex: 0, newIndex: 0 }])
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('PrSortableList nested', () => {
+  interface Module extends Lesson { lessons: Lesson[] }
+
+  /** The plan of a formation: lessons listed inside their module, numbered from `firstLessonId`. */
+  function mountPlan(firstLessonId: number) {
+    const lesson = (offset: number, title: string): Lesson => ({ id: firstLessonId + offset, title })
+    const modules = ref<Module[]>([
+      { id: 1, title: 'Accueil', lessons: [lesson(0, 'Bienvenue'), lesson(1, 'Se présenter')] },
+      { id: 2, title: 'Repérer', lessons: [lesson(2, 'Les signes'), lesson(3, 'Les acteurs')] },
+      { id: 3, title: 'Agir', lessons: [lesson(4, 'La loi')] },
+    ])
+    const moduleChanges: unknown[] = []
+    const lessonChanges: unknown[] = []
+    const wrapper = mount(defineComponent({
+      components: { PrSortableList },
+      setup: () => ({ modules, moduleChanges, lessonChanges }),
+      template: `
+        <PrSortableList v-model="modules" group="modules" aria-label="Modules" @change="moduleChanges.push($event)">
+          <template #default="{ item: module }">
+            <strong>{{ module.title }}</strong>
+            <PrSortableList v-model="module.lessons" group="lessons" :list-id="module.id" :aria-label="module.title" @change="lessonChanges.push($event)">
+              <template #default="{ item }"><span>{{ item.title }}</span></template>
+            </PrSortableList>
+          </template>
+        </PrSortableList>
+      `,
+    }), { attachTo: document.body })
+    wrappers.push(wrapper)
+
+    return { wrapper, modules, moduleChanges, lessonChanges }
+  }
+
+  const focused = () => document.activeElement?.getAttribute('aria-label')
+
+  /** Press the focused button, as Enter does: a wrong focus moves the wrong item. */
+  async function clickFocused() {
+    ;(document.activeElement as HTMLElement).click()
+    await nextTick()
+    await nextTick()
+  }
+
+  // Modules and lessons come from two tables: their ids may be the same or not.
+  it.each([['the same keys', 1], ['other keys', 101]])('keeps the focus on the button of the module that moved, with lessons of %s', async (_, firstLessonId) => {
+    const { wrapper, modules, moduleChanges, lessonChanges } = mountPlan(firstLessonId)
+
+    wrapper.find<HTMLElement>('button[aria-label="Descendre Accueil"]').element.focus()
+    await clickFocused()
+    expect(focused()).toBe('Descendre Accueil')
+
+    await clickFocused()
+    expect(titles(modules.value)).toEqual(['Repérer', 'Agir', 'Accueil'])
+    // Last of the list: its « Descendre » is off, the focus goes to its own « Monter ».
+    expect(focused()).toBe('Monter Accueil')
+    expect(moduleChanges).toHaveLength(2)
+    expect(lessonChanges).toEqual([])
+  })
+
+  it('keeps hold of a module moved with the arrows when a lesson has its key', async () => {
+    vi.useFakeTimers()
+    const { wrapper, modules, moduleChanges } = mountPlan(1)
+
+    grip(wrapper, 'Repérer').element.focus()
+    await press(wrapper, 'Repérer', ' ')
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      await press(wrapper, 'Repérer', key)
+      // The check made when the grip loses the focus runs on a timer.
+      vi.runAllTimers()
+      expect(focused()).toBe('Déplacer Repérer')
+      expect(dragState.value?.key).toBe('2')
+    }
+
+    await press(wrapper, 'Repérer', 'ArrowUp')
+    await press(wrapper, 'Repérer', 'Escape')
+    expect(dragState.value).toBeNull()
+    expect(titles(modules.value)).toEqual(['Accueil', 'Repérer', 'Agir'])
+    expect(moduleChanges).toEqual([])
+  })
+
+  it('drops a held module when the focus goes to a lesson that has its key', async () => {
+    vi.useFakeTimers()
+    const { wrapper } = mountPlan(1)
+
+    grip(wrapper, 'Accueil').element.focus()
+    await press(wrapper, 'Accueil', ' ')
+    grip(wrapper, 'Bienvenue').element.focus()
+    vi.runAllTimers()
+
+    expect(dragState.value).toBeNull()
+  })
+
+  it('drags a copy of the module, not of a lesson that has its key', async () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const { wrapper } = mountPlan(1)
+
+    grip(wrapper, 'Repérer').element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 30 }))
+
+    expect(document.querySelector('.pr-sortable-list__overlay strong')?.textContent).toBe('Repérer')
+    window.dispatchEvent(new MouseEvent('pointerup'))
     vi.unstubAllGlobals()
   })
 })

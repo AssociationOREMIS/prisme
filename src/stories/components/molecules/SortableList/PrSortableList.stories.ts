@@ -87,6 +87,63 @@ export const Modules: Story = {
   },
 }
 
+interface PlanModule {
+  id: number
+  title: string
+  lessons: Pick<Lesson, 'id' | 'title'>[]
+}
+
+/** Lessons listed inside their module, each kind in its own group: ids may be the same in both. */
+export const Nested: Story = {
+  render: () => ({
+    components: { PrSortableList },
+    setup() {
+      const modules = ref<PlanModule[]>([
+        { id: 1, title: 'Accueil', lessons: [{ id: 1, title: 'Bienvenue' }, { id: 2, title: 'Se presenter' }] },
+        { id: 2, title: 'Reperer', lessons: [{ id: 3, title: 'Les signes' }] },
+        { id: 3, title: 'Agir', lessons: [{ id: 4, title: 'La loi' }] },
+      ])
+
+      return { modules }
+    },
+    template: `
+      <div class="story-column" style="max-width: 32rem">
+        <PrSortableList v-model="modules" group="plan-modules" aria-label="Modules">
+          <template #default="{ item: module }">
+            <strong data-testid="module">{{ module.title }}</strong>
+            <PrSortableList v-model="module.lessons" group="plan-lessons" :list-id="module.id" :aria-label="'Lecons de ' + module.title">
+              <template #default="{ item }"><span data-testid="lesson">{{ item.title }}</span></template>
+            </PrSortableList>
+          </template>
+        </PrSortableList>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const texts = (testId: string) => canvas.getAllByTestId(testId).map((element) => element.textContent)
+
+    // Enter twice on the same button: the module goes down twice, its lessons do not move.
+    canvas.getByRole('button', { name: 'Descendre Accueil' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Descendre Accueil' })).toHaveFocus())
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(texts('module')).toEqual(['Reperer', 'Agir', 'Accueil']))
+    await expect(texts('lesson')).toEqual(['Les signes', 'La loi', 'Bienvenue', 'Se presenter'])
+
+    // Arrows: the held module keeps answering, up to Escape, which puts it back.
+    canvas.getByRole('button', { name: 'Déplacer Reperer' }).focus()
+    await userEvent.keyboard(' ')
+    for (const key of ['{ArrowDown}', '{ArrowDown}', '{ArrowUp}']) {
+      await userEvent.keyboard(key)
+      await waitFor(() => expect(canvas.getByRole('button', { name: 'Déplacer Reperer' })).toHaveFocus())
+    }
+    await expect(texts('module')).toEqual(['Agir', 'Reperer', 'Accueil'])
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(texts('module')).toEqual(['Reperer', 'Agir', 'Accueil']))
+  },
+}
+
 /** Without v-model, in a Blade form: the keys are posted in their order as `lesson_ids[]`. */
 export const InAForm: Story = {
   render: () => ({

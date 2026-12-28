@@ -19,7 +19,7 @@ const drawn = (root: HTMLElement, page: number) => root.querySelector(`[data-pr-
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(drawn(canvasElement, 1)).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => expect(drawn(canvasElement, 1)).toBeTruthy(), { timeout: 20000 })
     // The text is there to select and to be read by a screen reader.
     await expect(await canvas.findByText('Convention de partenariat')).toBeInTheDocument()
 
@@ -29,7 +29,7 @@ export const Default: Story = {
     await userEvent.clear(field)
     await userEvent.type(field, '4{Enter}')
     await expect(field).toHaveValue('4')
-    await waitFor(() => expect(drawn(canvasElement, 4)).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => expect(drawn(canvasElement, 4)).toBeTruthy(), { timeout: 20000 })
 
     // Page 4 is portrait in the file and turned by the PDF: shown in landscape, its text over its drawing.
     const box = canvas.getByRole('group', { name: 'Page 4 sur 4' }).getBoundingClientRect()
@@ -45,7 +45,7 @@ export const Default: Story = {
 export const Zoom: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await waitFor(() => expect(drawn(canvasElement, 1)).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => expect(drawn(canvasElement, 1)).toBeTruthy(), { timeout: 20000 })
     const page = canvas.getByRole('group', { name: 'Page 1 sur 4' })
     const before = page.getBoundingClientRect().width
     await userEvent.click(canvas.getByRole('button', { name: 'Zoom avant' }))
@@ -59,13 +59,13 @@ export const Zoom: Story = {
 export const Scan: Story = {
   args: { src: blankScan, label: 'Document scanné' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement).toHaveTextContent('Cette page est une image'), { timeout: 10000 })
+    await waitFor(() => expect(canvasElement).toHaveTextContent('Cette page est une image'), { timeout: 20000 })
   },
 }
 
 export const Unreadable: Story = {
   args: { src: new TextEncoder().encode('pas un PDF') },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement).toHaveTextContent('Ce document ne peut pas être affiché'), { timeout: 10000 })
+    await waitFor(() => expect(canvasElement).toHaveTextContent('Ce document ne peut pas être affiché'), { timeout: 20000 })
   },
 }

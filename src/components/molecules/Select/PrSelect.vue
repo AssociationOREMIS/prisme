@@ -21,7 +21,7 @@ import { usePrMessages } from '../../../i18n/context'
 import { useFieldValue } from '../../fieldValue'
 import { useControlAttrs } from '../../controlAttrs'
 import { warnWithoutName } from '../../accessibleName'
-import { fieldControlPaddingClass, fieldControlSizeClass, fieldRowClass, type PrFieldSize } from '../../fieldSize'
+import { fieldControlPaddingClass, fieldControlSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrSelectOption {
   label: string
@@ -110,6 +110,11 @@ const describedBy = computed(() => [
   props.hint ? hintId.value : undefined,
 ].filter(Boolean).join(' ') || undefined)
 
+// reka-ui adds a native <select> for the form, hidden at the top left corner of the nearest positioned
+// ancestor. When the browser refuses an empty required field it focuses that <select>: without one
+// the page jumped to its top and the message was not seen. The row holds it, at the bottom of the trigger.
+const rowClass = 'pr:relative pr:min-w-0 pr:[&>select]:top-auto! pr:[&>select]:bottom-0! pr:[&>select]:m-0! pr:[&>select]:[inset-inline:0.5rem_auto]!'
+
 // `aria-*`, `data-*`... reach the trigger (and `autocomplete` the select reka posts), class and
 // style stay on the wrapper.
 defineOptions({ inheritAttrs: false })
@@ -122,7 +127,7 @@ function triggerAttrs() {
 <template>
   <div v-bind="rootAttrs()" class="pr-select pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <PrLabel v-if="label" :for="triggerId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
-    <div :class="fieldRowClass(Boolean($slots.append))">
+    <div :class="[rowClass, $slots.append ? 'pr-field__row pr:flex pr:items-center pr:gap-[var(--pr-space-2)]' : 'pr:grid']">
       <SelectRoot
         :model-value="toInternal(currentValue)"
         :default-value="toInternal(defaultValue)"

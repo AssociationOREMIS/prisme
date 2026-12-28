@@ -177,6 +177,13 @@ function onBlur() {
   if (clamped !== currentValue.value) setValue(clamped)
 }
 
+// The wheel changes a focused number field (12 became 11 while scrolling to the save button) and holds
+// the page still. Without the focus the page scrolls and the value stays; passive, so it never delays it.
+function onWheel(event: WheelEvent) {
+  const input = event.currentTarget as HTMLInputElement
+  if (input.matches(':focus')) input.blur()
+}
+
 // The template root is a wrapper <div>, not the <input> — forward fallthrough
 // attrs (inputmode, autofocus, data-*, ...) to the actual control.
 defineOptions({ inheritAttrs: false })
@@ -224,6 +231,7 @@ defineOptions({ inheritAttrs: false })
         :aria-describedby="describedBy"
         @input="onInput"
         @keydown="onKeydown"
+        @wheel.passive="onWheel"
         @focus="onFocus"
         @blur="onBlur"
       >

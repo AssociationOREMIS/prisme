@@ -192,6 +192,9 @@ async function handIn() {
 | `debounce` | 1000 | Pause de saisie (ms) avant l'envoi. |
 | `serverSavedAt` | | Date du dernier enregistrement cote serveur (ms, `Date` ou ISO). La copie du navigateur, si elle n'a jamais atteint le serveur, la remplace au demarrage quand elle est plus recente ; sans elle, des que la copie n'a jamais atteint le serveur. Une copie deja envoyee n'est jamais restauree. |
 | `retryDelay` / `maxRetryDelay` | 2000 / 60000 | Premier delai avant un nouvel essai, double a chaque echec, et son plafond. |
+| `flushOnStop` | `false` | Envoie la derniere modification quand le composant est retire avant la fin de la pause (changement d'ecran). |
+
+Sans `flushOnStop`, une frappe faite juste avant de changer d'ecran n'est pas envoyee : elle reste dans la copie du navigateur, ou elle est perdue sans `storageKey`. Avec l'option, un dernier envoi part tout de suite (apres celui en cours s'il y en a un), sans nouvel essai en cas d'echec et jamais hors ligne : gardez `storageKey` pour ces cas et pour un onglet ferme. Si l'envoi en cours echoue, seule une modification faite depuis part encore. Apres un appel volontaire a `stop()`, meme une fois le composant retire (reponse 409 de l'envoi en cours, par exemple), plus rien n'est envoye.
 
 Il renvoie `status` (`idle`, `saving`, `saved`, `offline`, `error`), `lastSavedAt`, `pending` (des changements que le serveur n'a pas encore, pour prevenir avant de quitter la page), `restored` (la copie du navigateur a remplace la valeur du serveur), `error`, `flush()` (resout `true` quand le serveur a la valeur), `clear()` et `stop()` (appele tout seul avec le composant). Sans reseau (`navigator.onLine`), rien n'est tente : la valeur attend dans le navigateur et part des l'evenement `online`. Un `localStorage` indisponible (navigation privee, donnees du site bloquees) n'empeche pas l'envoi. La valeur doit etre du JSON (texte, nombres, tableaux, objets simples) ; une valeur modifiee pendant un envoi repart a la pause suivante.
 
@@ -309,11 +312,12 @@ const slashItems: PrRichTextEditorSlashItem[] = [{
 
 - **Barre d'outils** : un seul arret de tabulation (motif "toolbar" de l'APG), fleches gauche/droite, Debut et Fin entre les boutons, Tab revient au dernier bouton utilise. Les boutons bascule (gras, italique, listes, encadres...) portent `aria-pressed`. Les boutons emoji et couleur ouvrent un menu (fleches, Debut/Fin, Entree choisit, Echap rend le focus au bouton), avec des noms d'emoji en francais (`messages.richTextEditor.emojiName`).
 - **Images** : apres l'envoi, un panneau sous la barre d'outils demande le texte alternatif, ou la case "Image decorative" (`alt=""`). Aucune image n'est inseree sans `alt`. Le bouton "Texte alternatif et taille de l'image" (actif quand une image est selectionnee) modifie l'`alt`, la legende facultative (`<figure>` et `<figcaption>`, affichee sous l'image) et la largeur (petite 240 px, moyenne 480 px, pleine largeur) : c'est l'alternative au clavier des poignees de redimensionnement, qui restent a la souris. Sous l'editeur, des avertissements signalent a l'auteur ce qu'il doit corriger : une image sans `alt` (contenu plus ancien), un titre qui saute un niveau (un « Sous-titre » sans « Titre » au-dessus, le texte commencant au niveau 2 sous le `h1` de la page) et un tableau sans ligne d'en-tete. `contentIssues(doc)` les compte pour une app qui monte son propre editeur. `insertImageFromFile(file)` ouvre ce panneau ; `insertImageFromFile(file, alt)` insere directement avec cet `alt`.
-- **Videos YouTube** : le titre de l'iframe est demande a l'insertion ("Video YouTube" par defaut).
+- **Images collees** : une capture d'ecran collee (Ctrl+V) suit le meme chemin que le bouton (`uploadImage`, puis le texte alternatif). Du texte copie de Word ou d'Excel reste du texte, meme si le presse-papiers contient aussi une image. Les images d'un HTML colle que personne d'autre ne pourrait ouvrir (`data:`, `file:`, `blob:`, `cid:`...) sont ecartees, avec un message ; une seule image est envoyee a la fois, un message le dit aussi ; celles deja enregistrees s'ouvrent toujours.
+- **Videos YouTube** : le titre de l'iframe est demande a l'insertion ("Video YouTube" par defaut). Une adresse d'un autre site est refusee, avec un message.
 - **Tableaux** : les cellules d'en-tete ont `scope="col"` (ligne d'en-tete) ou `scope="row"` (colonne d'en-tete). Le bouton "Legende et colonnes du tableau" (actif dans un tableau) ouvre un panneau : la legende (`<caption>`, RGAA 5.4), affichee au-dessus du tableau et lue en premier, et la largeur de la colonne courante (etroite 100 px, moyenne 200 px, large 320 px, automatique), l'alternative au clavier du glisser des bordures.
 - **Listes a cocher** : chaque case a un `aria-label` (le texte de la tache), dans l'editeur et dans le HTML enregistre, et une cible de 24 px.
 - **Encadres** : le HTML contient le sens de l'encadre en texte ("Attention :"), masque visuellement par la classe `pr-editor-sr-only` d'`editor-content.css`. Une page qui affiche ce HTML sans `editor-content.css` montre ce prefixe en clair.
-- **Liens** : soulignes dans `.pr-editor-content`.
+- **Liens** : soulignes dans `.pr-editor-content`. Le bouton complete l'adresse tapee (`https://` devant `www.oremis.fr`, `mailto:` devant un e-mail) et laisse `/page`, `#ancre` et `tel:` tels quels. Sans texte selectionne, l'adresse devient le texte du lien.
 - **Couleur du texte** : une palette fermee de six couleurs (rouge, orange, vert, bleu, violet, gris) dans un menu (`menuitemradio`, la couleur en cours est cochee), au lieu d'un selecteur libre. Chacune est lisible (4,5:1) sur les fonds clairs, et `editor-content.css` l'affiche dans une teinte plus claire en theme sombre. tiptap l'enregistre en `rgb(...)` (`style="color: rgb(185, 28, 28)"`) : le nettoyeur HTML doit garder la propriete `color`. `PR_TEXT_COLORS` (`@oremis/prisme/editor`) donne la palette. La couleur ne doit pas porter seule une information (RGAA 3.1).
 
 Les noeuds tiptap accessibles (`AccessibleImage`, `AccessibleYoutube`, `AccessibleTaskItem`, `AccessibleTable`, `ScopedTableHeader`) sont exportes par `@oremis/prisme/editor` (et `@oremis/prisme/tiptap/<nom>`), pour une app qui monte son propre editeur. Un nettoyeur HTML cote serveur (HTMLPurifier...) doit garder `alt`, `title` (iframe), `scope`, les elements `caption`, `figure` et `figcaption`, `aria-label` (cases), `class` et `data-callout-prefix`/`data-callout-content`, sinon ces informations sont perdues a l'affichage.
@@ -345,6 +349,7 @@ const annotations = ref<PrAnnotation[]>([]) // enregistrees avec la copie
 - **Surligner** : a la souris, au doigt (appui long) ou au clavier (Maj + fleches), un menu s'ouvre sous le passage : les etiquettes (`tags` : `value`, `label`, `color`, `underline`), sinon « Surligner », et « Commenter ». Tab y va depuis le texte, Echap revient au texte. Un choix emet `create` et `update:modelValue` ; le menu du nouveau surlignage s'ouvre (« Ajouter un commentaire », « Changer l'etiquette », « Supprimer », qui emettent `update` et `remove`).
 - **Un surlignage** : un clic, ou Entree avec le curseur dessus, ouvre son menu et emet `select` (`null` a la fermeture). Plusieurs passages se chevauchent ? Le plus court s'ouvre, les autres sont proposes dans son menu. Avec `list`, la liste sous le texte (numero, etiquette, citation, commentaire) mene a chaque passage ; le slot `list` (`{ items, orphans, open }`) la remplace, `openAnnotation(id)` (expose) fait de meme depuis l'app. Le slot `annotation` ajoute du contenu au menu d'un surlignage.
 - **Par phrase** (`select-by="sentence"`), pour le toucher et le clavier : un appui sur une phrase la prend en entier, les fleches passent de phrase en phrase (Maj pour en prendre plusieurs, Debut et Fin), Entree ou Espace ouvrent le menu. Les phrases sont decoupees par `Intl.Segmenter` (dans la langue de `locale`, celle des messages par defaut), par la ponctuation sans lui. Une selection a la souris s'etend aux phrases entieres.
+- **Commentaire en cours d'ecriture** : ouvrir un autre passage l'enregistre, « Annuler » l'abandonne. L'evenement `draft` et `keep-draft` : voir [Texte pas encore enregistre](#texte-pas-encore-enregistre-draft-keep-draft).
 - **`readonly`** : le resultat montre au candidat, sans ajout ni modification ; chaque surlignage s'ouvre toujours pour lire son etiquette et son commentaire.
 - **Le texte** (`content`) : le HTML de `PrRichTextEditor` ou du JSON tiptap. `extensions` ajoute les blocs d'une app. Un nouveau `content` retrouve les annotations dans le nouveau texte.
 
@@ -597,14 +602,27 @@ Le benevole trace des rectangles sur une image du dossier (une capture fictive, 
 
 - **Valeur** : un tableau de zones `{ id, x, y, width, height, tag?, comment? }`, en **pourcentage de l'image** (0 a 100) : les zones restent au bon endroit a toutes les tailles d'ecran, et se comparent telles quelles aux zones attendues du formateur. Deux decimales. Les zones recues sont verifiees et ramenees dans l'image. `v-model` ou `default-value` ; `name` envoie le tableau en JSON dans un champ cache (`json_decode($request->input('zones'), true)` cote Laravel). Une nouvelle zone a un `id` `zone-...` que l'app peut remplacer par le sien.
 - **Tracer** : le bouton « Tracer une zone » (`aria-pressed`) active le mode trace ; glisser sur l'image dessine un rectangle. Le mode reste actif pour en tracer plusieurs, comme l'outil de Paint. `touch-action: none` n'est pose sur l'image que dans ce mode : hors mode, le doigt fait defiler la page. Un trace plus petit que `min-size` (2 % par defaut) ne cree rien.
-- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover ; Suppr ou le bouton « Supprimer » la retirent.
+- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover (toucher a cote ou Echap enregistre ce qui a change, « Annuler » l'abandonne) ; Suppr ou le bouton « Supprimer » la retirent.
 - **Clavier** : « Ajouter une zone » cree un carre de 20 % au centre (decale pour les suivants) et lui donne le focus. Chaque zone est un bouton et un arret de Tab, dans l'ordre des numeros : un « roving tabindex » aurait pris les fleches, qui servent ici a deplacer. Sur une zone : fleches = deplacer de 1 %, Maj + fleches = redimensionner (bords droit et bas), Ctrl (ou Cmd) en plus = pas de 10 %, Entree ou Espace = etiquette et commentaire, Suppr ou Retour arriere = supprimer (le focus va a la zone suivante, sinon a la precedente, sinon a « Ajouter une zone »). L'aide est ecrite sous l'image (une autre aide sur ecran tactile) et liee a chaque zone (`aria-describedby`). Les zones ne sortent jamais de l'image.
 - **Lisible sans voir l'image** : chaque zone porte un numero (badge) et une bordure, et s'appelle « Zone 2, Moquerie » ; la couleur de l'etiquette n'est jamais seule. La liste sous l'image reprend numero, etiquette et commentaire, avec les boutons Modifier et Supprimer. Annonces polies : zone ajoutee, deplacee ou redimensionnee (une fois les touches relachees, avec la position en %), enregistree, supprimee.
 - **Lecture seule** : ni outils ni boutons de liste ; une zone ouvre un popover qui lit son etiquette et son commentaire.
 - **En grand** : « Agrandir » (`expandable`, actif par defaut) ouvre l'image et ses zones dans un `PrDialog` `size="full"`, ou tout se modifie de la meme facon. `image-max-height` limite la hauteur de l'image (`32rem`), sa largeur suit ; `width` et `height` gardent sa place avant le chargement.
 - `max-zones` : au-dela, « Ajouter » et « Tracer » sont `aria-disabled` et un message dit pourquoi ; le compteur affiche « 3 zones sur 5 ».
 - Choix technique : des boutons HTML positionnes en pourcentage sur l'image, plutot qu'un calque SVG. Ils suivent l'image a toutes les tailles sans recalcul ni `viewBox`, prennent le focus, un nom et un contour de focus comme tout bouton, et le numero est du texte de la page (pas de bordure deformee par un `preserveAspectRatio="none"`).
+- `draft` et `keep-draft` : voir ci-dessous.
 - Pas encore dans le zoom de `PrImageViewer` : l'agrandissement passe par la fenetre plein ecran du composant. Tracer sur une image zoomee et deplacee (calque dans la transformation de la visionneuse) reste a faire.
+
+### Texte pas encore enregistre (`draft`, `keep-draft`)
+
+`PrImageAnnotator`, `PrMediaPlayer` et `PrAnnotatedText` ont un petit formulaire (commentaire, repere) avec « Enregistrer » et « Annuler ». Deux ajouts facultatifs evitent de perdre un texte commence quand l'etape change ou que le temps finit :
+
+- **`@draft`** : au fil de la frappe, la valeur complete telle qu'elle serait une fois le texte enregistre, ou `null` quand il n'y a plus rien en attente (enregistre, annule, composant retire). L'app peut prevenir, ou la mettre dans son champ cache. L'ecouter a l'envoi du formulaire serait trop tard : le champ ne suit qu'au rendu suivant.
+- **`keep-draft`** : quand le composant disparait (`v-if`, changement d'etape), le texte commence est ajoute au `v-model` au lieu d'etre perdu. Avec `name` (`PrImageAnnotator`, `PrMediaPlayer`), il est aussi dans le champ cache. A activer en le disant a la personne : son texte est garde sans qu'elle ait appuye sur « Enregistrer ».
+
+```vue
+<PrMediaPlayer v-model="markers" title="Mise en situation" src="/scene.webm" allow-markers keep-draft @draft="pending = $event" />
+<input type="hidden" name="markers" :value="JSON.stringify(pending ?? markers)">
+```
 
 ### Video et audio avec reperes (`PrMediaPlayer`)
 
@@ -627,7 +645,7 @@ Un lecteur video ou audio pour les documents d'une etude de cas (mise en situati
 - **Transcription** (RGAA 4.1) : `transcript`, un texte (des paragraphes separes par une ligne vide) ou des passages `[{ start, end?, text, speaker? }]`. Chaque passage commence par un bouton de son temps qui y place la lecture ; le passage en cours est mis en evidence (`aria-current`, sans annonce a chaque changement) et la boite de la transcription, qui defile seule, le garde en vue pendant la lecture (jamais la page, ni pendant qu'on y lit). Une recherche filtre les passages, accents et majuscules ignores (`transcript-search`, actif). A cote de la video a partir de 48rem de large **du composant** ; dessous et repliee derriere « Afficher la transcription » sous 42rem.
 - **Controles** : lecture/pause, reculer et avancer de 10 s, barre de position (curseur natif dont la valeur est dite en toutes lettres : « 1 minute 24 secondes sur 3 minutes »), temps ecoule et total (`1:24 / 3:05`, `h:mm:ss` au-dela d'une heure), son coupe et volume (le curseur est masque sous 28rem, les telephones ont leurs touches), vitesse 0,75, 1, 1,25 et 1,5 (`PR_MEDIA_PLAYER_RATES`), plein ecran pour la video (le lecteur entier, controles et reperes compris ; la video seule sur iPhone). Boutons de 44 px.
 - **Clavier**, quand le focus est dans le lecteur (et jamais dans un champ de saisie) : Espace ou K lecture/pause, fleches gauche et droite 5 s, haut et bas le volume, M le son, C les sous-titres, F le plein ecran. Espace sur un bouton reste le clic du bouton, les fleches sur un curseur le deplacent. La liste est rappelee sous le lecteur (« Raccourcis clavier ») et dans `aria-keyshortcuts`. Un clic sur l'image lance ou met en pause.
-- **Reperes** : `v-model` (ou `default-value`) est la liste `[{ id, time, label?, comment? }]`, renvoyee triee par temps (`sortMediaMarkers`). Avec `allow-markers`, « Poser un repere ici » met en pause (`pause-on-marker`, actif) et ouvre un titre et un commentaire au temps courant ; Entree enregistre, Echap annule. Chaque repere de la liste a un bouton « 1:24 » (lu « Aller a 1 minute 24 secondes »), « Modifier » et « Supprimer » ; il est aussi pose sur la barre de position, en bouton nomme (« Repere a 1 minute 24 secondes : Signal d'alerte »). Ajout, modification et suppression sont annonces poliment, et le focus va toujours quelque part d'utile. `readonly` montre les reperes et leurs commentaires sans les changer (la vue de l'examinateur).
+- **Reperes** : `v-model` (ou `default-value`) est la liste `[{ id, time, label?, comment? }]`, renvoyee triee par temps (`sortMediaMarkers`). Avec `allow-markers`, « Poser un repere ici » met en pause (`pause-on-marker`, actif) et ouvre un titre et un commentaire au temps courant ; Entree enregistre, Echap annule, ouvrir un autre repere enregistre celui en cours (`draft` et `keep-draft` : voir ci-dessus). Chaque repere de la liste a un bouton « 1:24 » (lu « Aller a 1 minute 24 secondes »), « Modifier » et « Supprimer » ; il est aussi pose sur la barre de position, en bouton nomme (« Repere a 1 minute 24 secondes : Signal d'alerte »). Ajout, modification et suppression sont annonces poliment, et le focus va toujours quelque part d'utile. `readonly` montre les reperes et leurs commentaires sans les changer (la vue de l'examinateur).
 - **Formulaire Blade** : `name` envoie les reperes en JSON dans un champ cache (`[]` sans repere, pour qu'une liste videe soit bien envoyee). Cote serveur : `'markers' => 'required|json'`, puis `json_decode($request->input('markers'), true)`.
 - **Telechargement** : desactive par defaut (`downloadable` ajoute un lien « Telecharger le media ») ; le menu contextuel de la video est retire. Le fichier reste accessible a qui cherche son adresse : la protection d'un document se fait cote serveur.
 - `play()`, `pause()`, `seek(secondes)` et `media` (l'element) sont exposes par une `ref`. `formatMediaTime` et `spokenMediaTime` donnent les temps ecrits et dits.
@@ -778,6 +796,10 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 ### Largeur des fenetres et des volets (`size`)
 
 `PrDialog` et `PrSheet` prennent `size="sm" | "md" | "lg" | "xl"` (`md` par defaut, leur largeur d'avant). Une fenetre : 24, 34, 48 ou 64rem, par exemple `lg` pour un formulaire avec un exemple ou un tableau, `xl` pour agrandir une image. `PrDialog` prend aussi `size="full"` : tout l'ecran d'un telephone (100dvh, sans marge ni coins arrondis), presque tout celui d'un ordinateur (une marge de `--pr-space-4`), pour regarder un document de pres ; le corps defile toujours. Un volet lateral : 20, 26, 36 ou 48rem, par exemple `lg` pour un formulaire avec un editeur de texte riche ; en haut ou en bas, `size` regle sa hauteur. Les deux restent dans l'ecran sur mobile.
+
+### Fermer une fenetre en cliquant a cote
+
+Un clic ou un appui a cote d'un `PrDialog` le ferme tant que rien n'y a ete modifie. Des que la personne a change un champ (texte, case, liste, signature..., aussi dans un `PrPopover` ouvert depuis la fenetre), il reste ouvert : la croix, Echap et vos boutons le ferment toujours. Une app qui ecoute `@interact-outside` sur le `PrDialog` decide elle-meme : `event.preventDefault()` garde la fenetre ouverte, un ecouteur vide (`@interact-outside="() => {}"`) la laisse se fermer comme avant, par exemple pour demander une confirmation dans `@update:open`. Une fois le `<form>` envoye et remplace par un message sans champ (« Copie envoyee »), le clic a cote ferme de nouveau ; sans `<form>`, ajoutez l'ecouteur vide. Ne comptent pas comme une modification : l'ordre d'un `PrSortableList`, une mise en forme seule dans `PrRichTextEditor` sans `name`, les zones de `PrImageAnnotator` et les champs poses dans `PrPdfFieldEditor`. `PrSheet` se ferme toujours au clic a cote.
 
 ### Superposition des couches (`--pr-z-*`)
 
@@ -1049,6 +1071,28 @@ writeFileSync('resources/views/partials/prisme-skeleton-styles.blade.php', `<sty
 
 Formes disponibles : `pr-sk--text`, `title`, `label`, `field`, `textarea`, `button`, `switch`, `icon`, `block`, `circle`, alignees par `pr-sk-stack` (en colonne) et `pr-sk-row` (en ligne). `.pr-sk-page` ne s'affiche que juste apres un `#app[v-cloak]`, et disparait au montage de Vue. Sans sidebar, `pr-sk-page__content--centered` centre le contenu. L'animation s'arrete pour les personnes qui reduisent les animations. `prSkeletonFor` reprend les memes classes pour les composants charges a la demande.
 
+#### Quand un fichier ne se charge pas
+
+**Un composant** charge a la demande dont le fichier n'arrive pas (connexion coupee, onglet ouvert avant un deploiement) est redemande deux fois (apres 0,5 s puis 2 s). Ensuite, « Pole » ne s'est pas chargé. s'affiche a sa place, avec un bouton « Réessayer » ; il revient aussi tout seul avec le reseau, avec ses props et ses slots, sans recharger la page. Si le nouvel essai echoue, un bouton « Recharger la page » previent que la saisie non enregistree sera effacee. Une boite de dialogue fermee ou un toast, invisibles, n'affichent rien. `registerPrisme(app, { onLoadError: (name, error) => ... })` previent l'app (journal d'erreurs, detection d'une nouvelle version).
+
+**Le script de l'app** lui-meme : sans lui, `v-cloak` n'est jamais retire et la page reste cachee, ou sur son squelette. `getPrLoadFailedScript()` fournit un petit script, facultatif, qui affiche alors un message et un bouton pour recharger : des que le script de l'app echoue, sinon apres 15 s. Si Vue demarre plus tard, le message disparait. Comme les styles du squelette, ecrivez-le dans une vue Blade a l'installation, avec le nonce si l'app a une CSP :
+
+```js
+// scripts/generate-prisme.mjs
+import { getPrLoadFailedScript } from '@oremis/prisme'
+
+writeFileSync('resources/views/partials/prisme-load-failed.blade.php', `<script nonce="{{ Vite::cspNonce() }}">${getPrLoadFailedScript()}</script>\n`)
+```
+
+```blade
+<head>
+    @include('partials.prisme-load-failed') {{-- avant @vite --}}
+    @vite(...)
+</head>
+```
+
+Options : `appId` (`app`), `timeout` (15000), `message`, `reloadLabel`, `ignore` (selecteur des scripts dont l'echec ne compte pas, par defaut la bulle de chat OREMIS).
+
 #### HTML lisible sans JavaScript (`pr-crawlable`)
 
 Vue compile la page dans le navigateur : ce qu'un composant dessine a partir de ses props n'existe pas dans le HTML envoye par le serveur. Le titre `h1` de `<pr-hero title="...">`, le lien d'un `<pr-button href="...">`, le menu d'un `PrNavigationMenu`, les liens d'un `PrFooter` et les cartes d'un `PrCarousel` (`:items='@json(...)'`) n'y sont pas. Les robots qui n'executent pas JavaScript (ceux des assistants IA : GPTBot, ClaudeBot, PerplexityBot ; les extracteurs de liens) ne trouvent alors ni titre ni lien, et un visiteur sans JavaScript ne les voit pas non plus.
@@ -1211,22 +1255,60 @@ Sur un site public, le `<head>` suit aussi : la description, l'adresse canonique
 Rien a changer dans les controleurs ni dans les vues. La page se recharge normalement :
 
 - si la page suivante apporte un script ou une feuille de style que la page actuelle n'a pas (`@push('scripts')`, carte, editeur...) ;
-- si la reponse n'est pas du HTML (un export), vient d'un autre site (session expiree renvoyee au SSO) ou n'arrive pas ;
+- si la reponse n'est pas du HTML (un export), vient d'un autre site (session expiree renvoyee au SSO) ou n'arrive pas (hors ligne, la page reste en place avec un message) ;
 - pour les liens `download`, `target`, `logout`, ou marques `data-prisme-reload` (sur le lien ou un parent).
 
-Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
+Un lien dans un texte en cours d'edition (`contenteditable`) n'est jamais suivi : le clic place le curseur.
+
+Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois, meme quand le navigateur met du temps a charger la page suivante. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
 
 Un formulaire n'est jamais envoye deux fois. Quand sa reponse ne peut pas remplacer le contenu :
 
 - un fichier (un export) est telecharge, la page reste en place ;
 - une redirection vers un autre site (SSO) ou vers une page d'une autre mise en page est suivie normalement ;
-- une page d'erreur renvoyee par le formulaire lui-meme (session expiree 419, erreur 500) est affichee telle quelle.
+- une page d'une autre mise en page, renvoyee par le formulaire lui-meme, est affichee telle quelle.
 
-Seule exception : si la reponse n'arrive pas (connexion coupee, ou redirection vers un autre site que le navigateur refuse de lire), le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
+**Apres une erreur, la page et le formulaire rempli restent en place**, avec un message au-dessus (`role="alert"`) au lieu de la page d'erreur :
+
+- 403, 409, 413, 429 et les autres refus : le texte de la page d'erreur du serveur (`abort(403, 'Cet arrêté est signé.')`), sans son menu ni ses boutons. Un texte par defaut de Laravel ou du serveur web (« Forbidden », « Interdit », « 413 Request Entity Too Large ») est remplace par une phrase plus claire ;
+- 500 et suivantes : « Vérifiez si l'envoi a été pris en compte avant de recommencer », car le serveur a pu enregistrer avant d'echouer. Un lien ouvre la page d'erreur dans un nouvel onglet (celle de Laravel en developpement) ;
+- 419 : Prisme redemande la page et donne un nouveau token CSRF au formulaire, la personne n'a plus qu'a renvoyer. Si sa session est finie, un lien ouvre la connexion dans un nouvel onglet, et le token est renouvele a son retour ;
+- le formulaire est accepte mais la page vers laquelle le serveur redirige repond par une erreur (404 apres une suppression suivie de `back()`) : le message dit que l'envoi est parti, invite a verifier avant de recommencer, et un lien ouvre cette page dans un nouvel onglet ;
+- hors ligne (`navigator.onLine`) : rien n'est envoye, le message le dit.
+
+Une 422 qui rend le formulaire avec ses erreurs s'affiche comme une validation ratee. `data-prisme-reload` garde la page d'erreur du navigateur. Les textes sont dans `messages.navigation`.
+
+**A verifier dans chaque app en passant a cette version** : la page n'etant plus remplacee apres une erreur, un composant qui bloque lui-meme son bouton a l'envoi (`@submit="sending = true"` avec `:loading="sending"`) doit le liberer, sinon il reste bloque pour de bon. Le plus simple est de retirer cet etat, Prisme montre deja le bouton occupe. Sinon :
+
+```ts
+const release = () => { sending.value = false }
+onMounted(() => document.addEventListener('prisme:submit-failed', release))
+onBeforeUnmount(() => document.removeEventListener('prisme:submit-failed', release))
+```
+
+Seule exception a l'envoi unique : si la reponse n'arrive pas alors que le reseau est la (le plus souvent une redirection vers un autre site, que le navigateur refuse de lire), le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
 
 Le navigateur garde l'envoi des formulaires deja geres par l'app (`@submit.prevent`, un `onsubmit="return confirm(...)"` refuse), de ceux qui ont une `target`, qui vont vers un autre site ou vers une adresse contenant `logout`, et de ceux marques `data-prisme-reload` (sur le formulaire, un parent ou le bouton).
 
 Un script de l'app qui agit sur la page a son chargement (`DOMContentLoaded`, `querySelector` apres le montage) ne se relance pas quand la page change : chargez-le avec `@push('scripts')` (la page se recharge alors normalement) ou marquez ses liens `data-prisme-reload`.
+
+##### Modifications non enregistrees (`usePrUnsavedGuard`)
+
+`beforeunload` seul ne suffit pas : sans rechargement, le navigateur ne quitte pas la page et ne demande rien. Dans un composant qui a quelque chose a perdre :
+
+```ts
+import { usePrUnsavedGuard } from '@oremis/prisme/composables/usePrUnsavedGuard'
+
+const { allowLeaving } = usePrUnsavedGuard(isDirty) // ref ou fonction
+```
+
+Tant que `isDirty` est vrai, la question est posee avant de suivre un lien, un formulaire GET, Precedent ou Suivant, et par le navigateur si l'onglet se ferme. Un refus garde la page et son adresse. Quand le formulaire protege est lui-meme envoye, appelez `allowLeaving()` (`@submit="allowLeaving"`) ; la personne peut toucher ou faire defiler la page pendant l'envoi sans qu'aucune question soit posee, et la protection revient des qu'elle reprend sa saisie, ou si l'envoi echoue. L'envoi d'un **autre** formulaire POST de la page n'est pas intercepte. Une app qui a deja sa propre protection garde l'une ou l'autre, pas les deux sur la meme page : la question serait posee deux fois.
+
+Le composable repose sur des evenements de `document`, utilisables directement :
+
+- `prisme:before-navigate` (`detail: { url, type }`, `type` valant `link`, `form` ou `history`) : avant tout changement de page, `preventDefault()` l'annule ;
+- `prisme:navigated` (`detail: { url }`) : la nouvelle page est affichee (statistiques, scripts a relancer) ;
+- `prisme:submit-failed` (`detail: { form, status, redirected }`) : un formulaire n'a pas abouti, la page reste. `redirected` vaut `true` quand le formulaire a ete accepte et que l'erreur vient de la page suivante : il est sans doute enregistre.
 
 `navigation: false` coupe la navigation sans rechargement pour une app. Pour comparer ou ecarter une cause dans son propre navigateur, dans la console : `localStorage.setItem('prisme:navigation', 'off')` puis recharger (`localStorage.removeItem('prisme:navigation')` pour revenir).
 

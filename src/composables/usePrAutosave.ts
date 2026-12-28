@@ -27,6 +27,12 @@ export interface PrAutosaveOptions<T> {
   retryDelay?: number
   /** Longest delay (ms) between two tries. Default 60000. */
   maxRetryDelay?: number
+  /**
+   * Sends a change still waiting when the component goes away (another screen of the app), instead of
+   * dropping it. One try, without a retry. After a call to `stop()`, even once the component is gone,
+   * nothing more is sent: it means the value must no longer be saved. Closing the tab does not count, only `storageKey` covers it. Default false.
+   */
+  flushOnStop?: boolean
 }
 
 export interface PrAutosaveReturn {
@@ -43,7 +49,7 @@ export interface PrAutosaveReturn {
   flush: () => Promise<boolean>
   /** Removes the copy kept in this browser (after the value was handed in, for instance). */
   clear: () => void
-  /** Stops watching the value and removes timers and listeners. Called on its own with the component. */
+  /** Stops watching the value and removes timers and listeners, without sending what is left. Called on its own with the component (see `flushOnStop`). */
   stop: () => void
 }
 
@@ -131,6 +137,12 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
   let inFlight: Promise<boolean> | null = null
   let failures = 0
   let stopped = false
+  // `stop()` was called by the app, not only by the component going away: nothing may be sent anymore.
+  let cancelled = false
+  // Version of the last value given to `save`, whether it reached the server or not.
+  let sentVersion = 0
+  // Date of the last copy written or restored here, to recognise it once stopped.
+  let copiedAt: number | null = null
 
   function clearTimers(): void {
     clearTimeout(debounceTimer)
@@ -139,8 +151,22 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
     retryTimer = undefined
   }
 
-  function keepCopy(synced: boolean, updatedAt = Date.now()): void {
-    writeCopy<T>(options.storageKey, { value: source.value, updatedAt, synced })
+  function keepCopy(synced: boolean): void {
+    copiedAt = Date.now()
+    writeCopy<T>(options.storageKey, { value: source.value, updatedAt: copiedAt, synced })
+  }
+
+  /** The server has the last value: the copy no longer has to be sent. */
+  function markCopySynced(): void {
+    if (!stopped) {
+      keepCopy(true)
+
+      return
+    }
+
+    // The screen may have been opened again meanwhile, with newer changes under the same key.
+    const kept = readCopy<T>(options.storageKey)
+    if (kept && kept.updatedAt === copiedAt) writeCopy<T>(options.storageKey, { ...kept, synced: true })
   }
 
   function schedule(delay = debounce): void {
@@ -160,17 +186,20 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
     }
 
     status.value = 'error'
+    if (stopped) return
+
     failures += 1
     clearTimeout(retryTimer)
     retryTimer = setTimeout(() => void send(), Math.min(retryDelay * 2 ** (failures - 1), maxRetryDelay))
   }
 
-  async function attempt(): Promise<boolean> {
+  async function attempt(value = source.value): Promise<boolean> {
     const sending = version.value
+    sentVersion = sending
     status.value = 'saving'
 
     try {
-      await options.save(source.value)
+      await options.save(value)
     } catch (reason) {
       onFailure(reason)
 
@@ -182,7 +211,7 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
     error.value = null
     lastSavedAt.value = new Date()
     status.value = 'saved'
-    if (!pending.value) keepCopy(true)
+    if (!pending.value) markCopySynced()
 
     return true
   }
@@ -222,6 +251,7 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
   // with a clock ahead, override newer work saved from another device).
   if (copy && !copy.synced && (serverTime === null || copy.updatedAt > serverTime)) {
     source.value = copy.value
+    copiedAt = copy.updatedAt
     restored.value = true
     if (!copy.synced) {
       version.value += 1
@@ -249,7 +279,7 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
     window.addEventListener('offline', onOffline)
   }
 
-  function stop(): void {
+  function tearDown(): void {
     if (stopped) return
     stopped = true
     stopWatch()
@@ -260,7 +290,33 @@ export function usePrAutosave<T>(source: Ref<T>, options: PrAutosaveOptions<T>):
     }
   }
 
-  if (getCurrentScope()) onScopeDispose(stop)
+  function stop(): void {
+    cancelled = true
+    tearDown()
+  }
+
+  async function sendLast(): Promise<void> {
+    if (inFlight) {
+      // `source` may hold something else once this save is over: what is sent is its value now.
+      const { value } = JSON.parse(JSON.stringify({ value: source.value })) as { value: T }
+      await inFlight
+      // Meanwhile the app may have called `stop()` (a refused save) or the network dropped. A value
+      // that was already sent and failed is not tried again.
+      if (!cancelled && !isOffline() && version.value !== sentVersion) await attempt(value)
+
+      return
+    }
+
+    await attempt()
+  }
+
+  function onDispose(): void {
+    // Before `tearDown()`, so the save starts from a live state; not after a `stop()` of the app.
+    if (options.flushOnStop && !stopped && pending.value && !isOffline()) void sendLast()
+    tearDown()
+  }
+
+  if (getCurrentScope()) onScopeDispose(onDispose)
 
   return {
     status: readonly(status),

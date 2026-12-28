@@ -21,6 +21,7 @@ import { PrInput } from '../../atoms/Input'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { useFieldValue } from '../../fieldValue'
+import { usePendingDraft } from '../../pendingDraft'
 import MediaMarkerForm from './MediaMarkerForm.vue'
 import {
   currentSegmentIndex,
@@ -88,6 +89,11 @@ export interface PrMediaPlayerProps {
   transcriptSearch?: boolean
   /** `crossorigin` of the media, for tracks served from another domain. */
   crossorigin?: 'anonymous' | 'use-credentials'
+  /**
+   * Keeps the marker being written when the player goes away (a change of step), and sends it with
+   * `name`. Off by default: only what was saved is kept. « Annuler » still discards.
+   */
+  keepDraft?: boolean
 }
 
 const props = withDefaults(defineProps<PrMediaPlayerProps>(), {
@@ -107,10 +113,13 @@ const props = withDefaults(defineProps<PrMediaPlayerProps>(), {
   downloadable: false,
   transcriptSearch: true,
   crossorigin: undefined,
+  keepDraft: false,
 })
 
 const emit = defineEmits<{
   'update:modelValue': [markers: PrMediaMarker[]]
+  /** The markers as they would be with the one being written, as it is typed; `null` once saved or cancelled. */
+  'draft': [markers: PrMediaMarker[] | null]
 }>()
 
 const messages = usePrMessages()
@@ -337,7 +346,7 @@ const { value: markerValue, set: setMarkerValue } = useFieldValue<PrMediaMarker[
 const markers = computed(() => sortMediaMarkers(markerValue.value ?? []))
 const canEdit = computed(() => props.allowMarkers && !props.readonly)
 const showMarkers = computed(() => canEdit.value || markers.value.length > 0)
-const markersJson = computed(() => JSON.stringify(markers.value.map(({ id, time, label, comment }) => ({ id, time, label: label ?? '', comment: comment ?? '' }))))
+const markersJson = computed(() => JSON.stringify(((props.keepDraft && pendingMarkers.value) || markers.value).map(({ id, time, label, comment }) => ({ id, time, label: label ?? '', comment: comment ?? '' }))))
 const markerPosition = (time: number) => `calc(0.5rem + (100% - 1rem) * ${Math.min(1, Math.max(0, time / totalTime.value))})`
 
 function commit(next: PrMediaMarker[]) {
@@ -352,6 +361,28 @@ const addButton = ref<{ $el?: HTMLElement } | null>(null)
 const goId = (marker: PrMediaMarker) => `${uid}-go-${marker.id}`
 const editId = (marker: PrMediaMarker) => `${uid}-edit-${marker.id}`
 
+function markerOf(current: Draft): PrMediaMarker {
+  const label = current.label.trim()
+  const comment = current.comment.trim()
+  return { id: current.id, time: current.time, ...(label ? { label } : {}), ...(comment ? { comment } : {}) }
+}
+const withMarker = (marker: PrMediaMarker) => sortMediaMarkers([...markers.value.filter(item => item.id !== marker.id), marker])
+
+const pendingMarkers = usePendingDraft(() => {
+  const current = draft.value
+  if (!current || !canEdit.value) return null
+  const saved = markers.value.find(item => item.id === current.id)
+  // The marker being edited was removed by the app: its form is gone too.
+  if (!saved && !current.isNew) return null
+  const marker = markerOf(current)
+  if ((marker.label ?? '') === (saved?.label ?? '').trim() && (marker.comment ?? '') === (saved?.comment ?? '').trim()) return null
+  return withMarker(marker)
+}, {
+  notify: value => emit('draft', value),
+  keep: () => props.keepDraft,
+  save: commit,
+})
+
 function focusById(id: string) {
   void nextTick(() => document.getElementById(id)?.focus())
 }
@@ -363,22 +394,29 @@ function focusAddButton() {
   })
 }
 
+/** Another marker is opened: the one being written is saved first, there is only one form. */
+function saveBeforeAnother() {
+  const current = draft.value
+  if (!current || !pendingMarkers.value) return
+  commit(pendingMarkers.value)
+  announce(current.isNew ? messages.mediaPlayer.markerAdded(spoken(current.time)) : messages.mediaPlayer.markerSaved(spoken(current.time)))
+}
+
 function addMarker() {
+  saveBeforeAnother()
   if (props.pauseOnMarker && playing.value) pause()
   const time = Math.round((media.value?.currentTime ?? currentTime.value) * 10) / 10
   draft.value = { id: newMarkerId(), time, label: '', comment: '', isNew: true }
 }
 function editMarker(marker: PrMediaMarker) {
+  saveBeforeAnother()
   draft.value = { id: marker.id, time: marker.time, label: marker.label ?? '', comment: marker.comment ?? '', isNew: false }
 }
 function saveDraft() {
   const current = draft.value
   if (!current) return
-  const label = current.label.trim()
-  const comment = current.comment.trim()
-  const marker: PrMediaMarker = { id: current.id, time: current.time, ...(label ? { label } : {}), ...(comment ? { comment } : {}) }
-  const others = markers.value.filter(item => item.id !== current.id)
-  commit([...others, marker])
+  const marker = markerOf(current)
+  commit(withMarker(marker))
   draft.value = null
   announce(current.isNew ? messages.mediaPlayer.markerAdded(spoken(marker.time)) : messages.mediaPlayer.markerSaved(spoken(marker.time)))
   focusById(goId(marker))

@@ -1,5 +1,8 @@
 import { compile, nextTick, shallowRef, type App, type RenderFunction, type VNode } from 'vue'
+import { closeNotice, readServerMessage, showNotice, type NoticeOptions } from './bladeNotice'
 import { refreshCurrentAddress } from './components/atoms/Link/currentAddress'
+import { prMessagesFr, type PrMessages } from './i18n/messages'
+import { PR_BEFORE_NAVIGATE, PR_NAVIGATED, PR_SUBMIT_FAILED, type PrBeforeNavigateDetail } from './utils/navigationEvents'
 
 /**
  * Navigation without page reloads for Vue apps mounted over Blade pages (`navigation: 'swap'` of
@@ -17,8 +20,9 @@ import { refreshCurrentAddress } from './components/atoms/Link/currentAddress'
  * A form is sent the way the browser would send it (same fields, same button, same CSRF token), and
  * the page the server redirects to is shown: the next page after a success, the same page with its
  * errors and old values after a failed validation. A form is not sent again when its answer cannot be
- * swapped: the page it led to is loaded by its address, a file is saved, an error page is shown as is.
- * Only an answer that never came (offline) leaves the form to the browser.
+ * swapped: the page it led to is loaded by its address, a file is saved. After an error (or offline) the
+ * page stays with the form as it was filled in, and a message says what happened (bladeNotice.ts).
+ * Only an answer the browser refuses to read (a redirect to another site) leaves the form to it.
  */
 
 /** The part of the layout that changes from one page to the next. */
@@ -64,6 +68,9 @@ const EXCLUDED_FORMS = '[data-prisme-reload] form, form[data-prisme-reload]'
 /** A hovered link is fetched after this delay, and the answer kept this long for the click. */
 const HOVER_DELAY = 80
 const PREFETCH_TTL = 15_000
+
+/** How long a form stays busy while the browser loads the next page, in case it never leaves this one. */
+const LEAVING_TIMEOUT = 30_000
 
 interface FetchedPage {
   url: string
@@ -114,8 +121,12 @@ function assetsOf(doc: Document, app: Element | null): string[] {
   return assets
 }
 
+/** In a text being edited, a click on a link places the cursor: browsers never follow it. */
+const isInEditedText = (link: Element): boolean =>
+  (link.closest('[contenteditable]')?.getAttribute('contenteditable') ?? 'false') !== 'false'
+
 function isNavigableLink(link: HTMLAnchorElement): boolean {
-  if (link.matches(EXCLUDED_LINKS)) return false
+  if (link.matches(EXCLUDED_LINKS) || isInEditedText(link)) return false
 
   const url = new URL(link.href, location.href)
   if (url.origin !== location.origin || /logout/i.test(url.pathname)) return false
@@ -123,6 +134,11 @@ function isNavigableLink(link: HTMLAnchorElement): boolean {
   // A link to an anchor of the current page is left to the browser.
   return !(url.hash && url.pathname === location.pathname && url.search === location.search)
 }
+
+/** `true` only tells of a network interface, `false` is certain. */
+const isOffline = (): boolean => navigator.onLine === false
+
+const csrfTokenOf = (doc: Document): string | null => doc.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? null
 
 const withoutHash = (url: string): string => url.split('#')[0]
 
@@ -182,13 +198,18 @@ async function saveFile(response: Response, url: URL): Promise<void> {
 export const documentLoader = {
   assign: (url: string): void => location.assign(url),
   replace: (url: string): void => location.replace(url),
+  reload: (): void => location.reload(),
 }
 
-/** Shows a page that cannot be swapped and must not be asked for again (an error answering a form). */
+/** Shows a page that cannot be swapped and must not be asked for again (another layout answering a form). */
 function replaceDocument(html: string): void {
   document.open()
   document.write(html)
   document.close()
+
+  // `document.open()` removed every listener: without these, Back changed the address and nothing else.
+  history.pushState({ prisme: true } satisfies HistoryState, '', location.href)
+  window.addEventListener('popstate', () => documentLoader.reload())
 }
 
 /** Vue's patch flag that turns its compiler optimisations off for a node (`PatchFlags.BAIL`). */
@@ -234,9 +255,12 @@ function bailOut(node: unknown): void {
  * Returns the template to mount the app with: its main content carries a key, so each page gets
  * fresh components while the shell around it is only patched.
  */
-export function enableSwapNavigation(app: App, container: Element, options: { prefetch: boolean }): void {
+export function enableSwapNavigation(app: App, container: Element, options: { prefetch: boolean, messages?: PrMessages }): void {
   const root = app._component as { render?: RenderFunction, template?: string }
   if (root.render || root.template || !container.id) return
+
+  const messages = options.messages ?? prMessagesFr
+  const texts = messages.navigation
 
   let pageKey = 0
   const keyMain = (appElement: Element): void => {
@@ -271,7 +295,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
   root.render = render
 
   let currentUrl = withoutHash(location.href)
-  let controller: AbortController | null = null
+  let pending: { controller: AbortController, kind: 'push' | 'pop' | 'submit' } | null = null
   const prefetched = new Map<string, { page: Promise<FetchedPage | null>, at: number }>()
 
   history.scrollRestoration = 'manual'
@@ -299,7 +323,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       template: appElement.innerHTML,
       assets: assetsOf(doc, appElement),
       metadata: [...doc.head.querySelectorAll(PAGE_METADATA)].map(element => element.outerHTML),
-      csrfToken: doc.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? null,
+      csrfToken: csrfTokenOf(doc),
       lang: doc.documentElement.getAttribute('lang'),
     }
   }
@@ -325,10 +349,22 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
   const progress = progressBar()
 
+  /** The request under way: one at a time, and Back must know whether it may drop it. */
+  const begin = (kind: 'push' | 'pop' | 'submit'): AbortSignal => {
+    pending?.controller.abort()
+    pending = { controller: new AbortController(), kind }
+    return pending.controller.signal
+  }
+
+  /** Tells the page is about to change, before anything does. False when a listener keeps it. */
+  const mayNavigate = (url: string, type: PrBeforeNavigateDetail['type']): boolean =>
+    document.dispatchEvent(new CustomEvent(PR_BEFORE_NAVIGATE, { cancelable: true, detail: { url, type } }))
+
+  /** Back or Forward given up: the address is already the other page's, the shown one's comes back. */
+  const restoreAddress = (): void => history.pushState({ prisme: true } satisfies HistoryState, '', currentUrl)
+
   const navigate = async (url: string, mode: 'push' | 'pop', scrollY = 0): Promise<void> => {
-    controller?.abort()
-    controller = new AbortController()
-    const signal = controller.signal
+    const signal = begin(mode)
     const startedAt = performance.now()
     const stopProgress = progress.startAfter(150)
 
@@ -336,14 +372,20 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     try {
       page = await (takePrefetched(url) ?? fetchPage(url, signal))
     } catch {
-      stopProgress()
-      if (signal.aborted) return
       page = null
+    } finally {
+      stopProgress()
     }
     if (signal.aborted) return
-    stopProgress()
+    pending = null
 
     if (!page || !canSwap(page)) {
+      // The browser would put its own error page in place of this one, and of what is typed in it.
+      if (isOffline()) {
+        if (mode === 'pop') restoreAddress()
+        showNotice({ text: texts.offlinePage, messages })
+        return
+      }
       if (mode === 'pop') {
         documentLoader.replace(page?.url ?? url)
       } else {
@@ -360,58 +402,173 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
     await showPage(page, () => restoreScroll(mode === 'pop' ? scrollY : 0, new URL(page.url).hash))
 
-    measure(startedAt, page.url)
+    navigated(startedAt, page.url)
+  }
+
+  /** The form stays as it was filled in, with a message. */
+  const keepForm = (form: HTMLFormElement, status: number | null, notice: Pick<NoticeOptions, 'text' | 'link'>, redirected = false): AbortSignal => {
+    document.dispatchEvent(new CustomEvent(PR_SUBMIT_FAILED, { detail: { form, status, redirected } }))
+    return showNotice({ ...notice, form, messages, focus: true })
+  }
+
+  // CSRF tokens the server no longer takes, and the one that replaced them. A Vue component may write
+  // the old one back in its hidden field when it renders: it is replaced again on the way out.
+  const expiredTokens = new Set<string>()
+  let renewedToken: string | null = null
+
+  /** Asks for the current page again to give its forms a valid token, returned. Null when it now leads elsewhere (signed out). */
+  const renewToken = async (): Promise<string | null> => {
+    try {
+      const response = await request(location.href)
+      if (!response.ok || response.redirected || !isHtml(response)) return null
+
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+      const token = csrfTokenOf(doc) ?? doc.querySelector('input[name="_token"]')?.getAttribute('value')
+      if (!token) return null
+
+      for (const input of document.querySelectorAll<HTMLInputElement>('input[name="_token"]')) {
+        expiredTokens.add(input.value)
+        input.value = token
+      }
+      expiredTokens.delete(token)
+      renewedToken = token
+      document.querySelector('meta[name="csrf-token"]')?.setAttribute('content', token)
+      return token
+    } catch {
+      return null
+    }
+  }
+
+  /** 419: the form is fine but its token is not. The person sends it again themselves, never Prisme. */
+  const handleExpired = async (form: HTMLFormElement, sentToken: unknown, signal: AbortSignal): Promise<void> => {
+    if (typeof sentToken === 'string') expiredTokens.add(sentToken)
+
+    const token = await renewToken()
+    if (signal.aborted) return
+    if (token !== null) {
+      // The token just refused, given again: sending once more would change nothing.
+      keepForm(form, 419, { text: token === sentToken ? texts.sessionStuck : texts.sessionRenewed })
+      return
+    }
+
+    const closed = keepForm(form, 419, { text: texts.signedOut, link: { href: location.href, label: texts.signIn } })
+    // Back from the tab where they signed in.
+    window.addEventListener('focus', async () => {
+      if (await renewToken() !== null && !closed.aborted) showNotice({ text: texts.sessionRenewed, form, messages })
+    }, { signal: closed })
+  }
+
+  /** An error answered a form. Its page is not shown in place of the form, only what it says. */
+  const handleRefusal = async (form: HTMLFormElement, response: Response, html: string | null, sentToken: unknown, signal: AbortSignal): Promise<void> => {
+    const { status } = response
+    if (status === 419) {
+      await handleExpired(form, sentToken, signal)
+      return
+    }
+    // The form was taken and led to another page: the error is that page's, not a refusal of the form.
+    if (response.redirected) {
+      keepForm(form, status, { text: texts.nextPageFailed, link: { href: response.url, label: texts.nextPage } }, true)
+      return
+    }
+
+    const doc = html === null ? null : new DOMParser().parseFromString(html, 'text/html')
+    if (status < 500 && doc) {
+      const appElement = doc.getElementById(container.id)
+      const message = readServerMessage(appElement ? pageContent(appElement) : doc.body)
+      if (message) {
+        keepForm(form, status, { text: `${message}\n${texts.textKept}` })
+        return
+      }
+    }
+
+    const reason = status === 413 ? texts.tooLarge : status === 429 ? texts.tooManyRequests : texts.refused
+    const text = status < 500 ? `${reason}\n${texts.textKept}` : texts.serverError
+    if (!doc || html === null) {
+      keepForm(form, status, { text })
+      return
+    }
+
+    // The page itself stays one click away (Laravel's error page while developing). Opened from a
+    // blob, it needs the server's address for its own files.
+    const base = document.createElement('base')
+    base.href = response.url || location.href
+    const page = html.replace(/<head[^>]*>/i, head => head + base.outerHTML)
+    const href = URL.createObjectURL(new Blob([page], { type: 'text/html;charset=utf-8' }))
+    keepForm(form, status, { text, link: { href, label: texts.errorPage } })
+      .addEventListener('abort', () => URL.revokeObjectURL(href), { once: true })
   }
 
   /**
    * Sends a form and shows the page it leads to. The request is never sent twice: whatever answer
-   * cannot be swapped is shown another way (the page loaded by its address, a file saved).
+   * cannot be swapped is shown another way (the page loaded by its address, a file saved, a message).
+   * Resolves `true` when the browser is leaving the page, which stays on screen until the next one comes.
    */
-  const submit = async (form: HTMLFormElement, submitter: Submitter | null, formRequest: FormRequest): Promise<void> => {
-    controller?.abort()
-    controller = new AbortController()
-    const signal = controller.signal
+  const submit = async (form: HTMLFormElement, submitter: Submitter | null, formRequest: FormRequest, stopProgress: () => void): Promise<boolean> => {
+    const signal = begin('submit')
     const startedAt = performance.now()
-    const stopProgress = progress.startAfter(150)
+    closeNotice()
+
+    if (isOffline()) {
+      keepForm(form, null, { text: texts.offline })
+      return false
+    }
+
     // The data changed: a page fetched on hover may be outdated.
     prefetched.clear()
+    const { body } = formRequest
+    if (renewedToken !== null && expiredTokens.has(String(body.get('_token')))) body.set('_token', renewedToken)
 
     let response: Response
     try {
-      response = await request(formRequest.url, { method: 'POST', body: formRequest.body, signal })
+      response = await request(formRequest.url, { method: 'POST', body, signal })
     } catch {
-      stopProgress()
-      // The answer never came (offline): the browser sends the form again and shows its own error.
-      if (!signal.aborted) submitNatively(form, submitter, formRequest)
-      return
+      if (signal.aborted) return false
+      if (isOffline()) {
+        keepForm(form, null, { text: texts.interrupted })
+        return false
+      }
+      // The answer cannot be read (a redirect to another site): the browser sends the form again.
+      submitNatively(form, submitter, formRequest)
+      return true
     }
 
     const finalUrl = new URL(response.url || formRequest.url)
     if (finalUrl.origin !== location.origin) {
       documentLoader.assign(finalUrl.href)
-      return
+      return true
     }
-    if (!isHtml(response)) {
+    if (response.ok && !isHtml(response)) {
       await saveFile(response, finalUrl)
-      stopProgress()
-      return
+      return false
     }
 
-    const html = await response.text()
-    if (signal.aborted) return
-    stopProgress()
+    let html: string | null
+    try {
+      html = isHtml(response) ? await response.text() : null
+    } catch {
+      // The connection was cut in the middle of the answer.
+      if (!signal.aborted) keepForm(form, response.status, { text: texts.interrupted })
+      return false
+    }
+    if (signal.aborted) return false
 
-    const page = parsePage(html, finalUrl, formRequest.url)
+    const page = html === null ? null : parsePage(html, finalUrl, formRequest.url)
+    // 422: the form shown again with its errors, by an app that does not redirect.
+    if (html === null || (!response.ok && !(response.status === 422 && page && canSwap(page)))) {
+      await handleRefusal(form, response, html, body.get('_token'), signal)
+      return false
+    }
     if (!page || !canSwap(page)) {
       // A redirect is followed by its address, like the browser does; an answer to the form itself
-      // (an expired session, a server error) cannot be asked for again, so it is shown as it came.
+      // (a page of another layout) cannot be asked for again, so it is shown as it came.
       if (response.redirected) {
         documentLoader.assign(finalUrl.href)
-      } else {
-        replaceDocument(html)
+        return true
       }
-      return
+      replaceDocument(html)
+      return false
     }
+    stopProgress()
 
     // A page rendered by the POST itself keeps the current address: reloading it must not send the form.
     const url = response.redirected ? page.url : location.href
@@ -427,10 +584,21 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     await showPage({ ...page, url }, () => restoreScroll(samePage ? scrollY : 0, samePage ? '' : new URL(url).hash))
     if (samePage) pageContent(container)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 
+    navigated(startedAt, url)
+    return false
+  }
+
+  const navigated = (startedAt: number, url: string): void => {
     measure(startedAt, url)
+    document.dispatchEvent(new CustomEvent(PR_NAVIGATED, { detail: { url } }))
   }
 
   const showPage = async (page: FetchedPage, afterRender: () => void): Promise<void> => {
+    closeNotice()
+    // The new page comes with its own token.
+    expiredTokens.clear()
+    renewedToken = null
+
     const swap = async (): Promise<void> => {
       refreshCurrentAddress()
       current.value = compileTemplate(page.template)
@@ -454,7 +622,10 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
   const listeners = new AbortController()
   const listen = { signal: listeners.signal }
-  app.onUnmount(() => listeners.abort())
+  app.onUnmount(() => {
+    listeners.abort()
+    closeNotice()
+  })
 
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -463,10 +634,22 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     if (!(link instanceof HTMLAnchorElement) || !isNavigableLink(link)) return
 
     event.preventDefault()
-    void navigate(link.href, 'push')
+    if (mayNavigate(link.href, 'link')) void navigate(link.href, 'push')
   }, listen)
 
   const submitting = new WeakSet<HTMLFormElement>()
+
+  /** The page shown again by the back/forward cache, or never left (a download, a refusal to leave). */
+  const whenBack = (callback: () => void): void => {
+    const waiting = new AbortController()
+    const back = (): void => {
+      waiting.abort()
+      clearTimeout(timer)
+      callback()
+    }
+    const timer = setTimeout(back, LEAVING_TIMEOUT)
+    window.addEventListener('pageshow', (event) => { if (event.persisted) back() }, { signal: waiting.signal })
+  }
 
   // On the document, after the form's own handlers: a submission they prevented (a confirm() refused,
   // a Vue `@submit.prevent`) is left alone.
@@ -480,7 +663,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
 
     event.preventDefault()
     if (formRequest.method === 'GET') {
-      void navigate(formRequest.url, 'push')
+      if (mayNavigate(formRequest.url, 'form')) void navigate(formRequest.url, 'push')
       return
     }
 
@@ -493,7 +676,9 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     const wasDisabled = button?.getAttribute('aria-disabled')
     button?.setAttribute(SUBMITTING, '')
     button?.setAttribute('aria-disabled', 'true')
-    void submit(form, submitter, formRequest).finally(() => {
+    const stopProgress = progress.startAfter(150)
+    const release = (): void => {
+      stopProgress()
       submitting.delete(form)
       form.removeAttribute('aria-busy')
       button?.removeAttribute(SUBMITTING)
@@ -502,12 +687,26 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       } else {
         button?.setAttribute('aria-disabled', wasDisabled)
       }
+    }
+    // While the browser loads the next page, the form still looks busy and is not sent a second time.
+    submit(form, submitter, formRequest, stopProgress).then(isLeaving => isLeaving ? whenBack(release) : release(), (error: unknown) => {
+      release()
+      throw error
     })
   }, listen)
 
   window.addEventListener('popstate', (event) => {
     const state = event.state as HistoryState | null
-    if (!state?.prisme || withoutHash(location.href) === currentUrl) return
+    if (withoutHash(location.href) === currentUrl) {
+      // Back then Forward before the page came: the one shown is the right one again. A form being sent goes on.
+      if (pending?.kind === 'pop') pending.controller.abort()
+      return
+    }
+    if (!state?.prisme) return
+    if (!mayNavigate(location.href, 'history')) {
+      restoreAddress()
+      return
+    }
     void navigate(location.href, 'pop', state.scrollY ?? 0)
   }, listen)
 

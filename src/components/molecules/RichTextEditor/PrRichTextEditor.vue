@@ -46,7 +46,7 @@ import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { Emoji, emojis as defaultEmojis } from '@tiptap/extension-emoji'
 import { Highlight } from '@tiptap/extension-highlight'
-import { Link } from '@tiptap/extension-link'
+import { isAllowedUri, Link } from '@tiptap/extension-link'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Subscript } from '@tiptap/extension-subscript'
 import { Superscript } from '@tiptap/extension-superscript'
@@ -55,6 +55,7 @@ import { TaskList } from '@tiptap/extension-task-list'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { TextStyleKit } from '@tiptap/extension-text-style'
 import { Typography } from '@tiptap/extension-typography'
+import { getEmbedUrlFromYoutubeUrl } from '@tiptap/extension-youtube'
 import { StarterKit } from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
@@ -81,6 +82,8 @@ import { usePrMessages } from '../../../i18n/context'
 import type { PrRichTextEditorBlock } from '../../../i18n/messages'
 import { BlockKeys, htmlToSource, SlashCommand, type PrBlockMoveResult, type PrRichTextEditorSlashItem, type PrSlashMenuRenderer } from './blocks'
 import { contentIssues, type PrContentIssues } from './checks'
+import { completeHref } from './links'
+import { dropUnreachableImages, imageFilesOf, isBlankSlice } from './paste'
 import PrRichTextEditorBlockHandle from './PrRichTextEditorBlockHandle.vue'
 import PrRichTextEditorSlashMenu from './PrRichTextEditorSlashMenu.vue'
 
@@ -95,7 +98,7 @@ export interface PrRichTextEditorProps {
   id?: string
   name?: string
   /**
-   * Called when an image is inserted (toolbar button, or dropped into the
+   * Called when an image is inserted (toolbar button, dropped or pasted into the
    * editor). Resolve with the uploaded image's URL: the editor then asks for
    * its alternative text and inserts it. Reject (or throw) to surface an error
    * message instead. Without this prop, image insertion is disabled.
@@ -237,6 +240,8 @@ function contentAttributes(): Record<string, string> {
 
 const isUploadingImage = ref(false)
 const uploadError = ref<string | null>(null)
+// A link or video the editor refused: its address, or the place of the cursor.
+const addressError = ref<string | null>(null)
 // Polite status of the image upload, for screen readers (the hourglass icon only shows it).
 const uploadStatus = ref('')
 const isEmojiPickerOpen = ref(false)
@@ -673,6 +678,30 @@ onUpdated(() => {
   if (isBlocks) watchForm()
 })
 
+// Counted while the pasted (or dropped) HTML is read, just before `handlePaste` (or `handleDrop`) runs.
+let pastedImagesDropped = 0
+
+/**
+ * Says that images of a pasted text were left out, or clears the message of the previous paste.
+ * Returns how many were.
+ */
+function reportDroppedImages(): number {
+  const dropped = pastedImagesDropped
+  pastedImagesDropped = 0
+  uploadError.value = dropped > 0 ? messages.richTextEditor.pastedImagesDropped : null
+
+  return dropped
+}
+
+/** Uploads the first of `count` pasted or dropped images: one at a time, as with the button, and says when others are left out. */
+function insertFirstImage(file: File, count: number) {
+  const isBusy = isUploadingImage.value
+  if (!isBusy) void insertImageFromFile(file)
+
+  // After the call, which clears the message. An upload refused at once keeps its own message.
+  if (isBusy || (count > 1 && isUploadingImage.value)) uploadError.value = messages.richTextEditor.pastedImagesDropped
+}
+
 // What the hidden input submits. Without a v-model (a plain Blade form passing the initial
 // HTML once), `modelValue` never follows the edits, so the form would post the original text.
 const html = ref(props.modelValue)
@@ -737,7 +766,26 @@ const editor = useEditor({
 
       return false
     },
+    transformPastedHTML(pasted) {
+      const { html: kept, dropped } = dropUnreachableImages(pasted)
+      pastedImagesDropped = dropped
+
+      return kept
+    },
+    handlePaste(_view, event, slice) {
+      const dropped = reportDroppedImages()
+      const files = imageFilesOf(event.clipboardData)
+
+      // Word and Excel put a picture of the copied text next to the text itself: the text wins.
+      if (!files[0] || !isBlankSlice(slice)) return false
+
+      // The HTML and the files describe the same images: the longer list is their number.
+      insertFirstImage(files[0], Math.max(files.length, dropped))
+
+      return true
+    },
     handleDrop(_view, event) {
+      reportDroppedImages()
       const file = event.dataTransfer?.files?.[0]
 
       if (!file || !file.type.startsWith('image/')) {
@@ -746,7 +794,7 @@ const editor = useEditor({
 
       event.preventDefault()
 
-      insertImageFromFile(file)
+      insertFirstImage(file, imageFilesOf(event.dataTransfer).length)
 
       return true
     },
@@ -1019,9 +1067,9 @@ function onTablePanelKeydown(event: KeyboardEvent) {
  * Uploads `file` through the `uploadImage` prop and, on success, asks for its
  * alternative text before inserting it at the current cursor position. With
  * `alt` (`''` for a decorative image), inserts it right away instead. Used by
- * the toolbar's image button and drag-and-drop, also exposed (see
+ * the toolbar's image button, drag-and-drop and paste, also exposed (see
  * `defineExpose` below) so a consumer with its own image-picking UI (e.g. a
- * paste handler) can drive the same upload-then-insert flow, and so tests can
+ * media library) can drive the same upload-then-insert flow, and so tests can
  * exercise it without simulating a real file input/drag-and-drop. Resolves
  * with the uploaded URL once the upload is done.
  */
@@ -1056,11 +1104,15 @@ function pickAndUploadImage() {
 }
 
 function promptForYoutubeVideo() {
-  const url = window.prompt(messages.richTextEditor.youtubePrompt)
+  const url = window.prompt(messages.richTextEditor.youtubePrompt)?.trim()
 
   if (!url) {
     return
   }
+
+  // Before asking for a title: another site's video (Vimeo...) cannot be shown.
+  addressError.value = getEmbedUrlFromYoutubeUrl({ url }) ? null : messages.richTextEditor.youtubeRefused
+  if (addressError.value) return
 
   const title = window.prompt(messages.richTextEditor.youtubeTitlePrompt, messages.richTextEditor.youtubeDefaultTitle)
 
@@ -1074,20 +1126,64 @@ function promptForYoutubeVideo() {
 }
 
 function promptForLink() {
-  const previousUrl = editor.value?.getAttributes('link').href ?? ''
-  const url = window.prompt(messages.richTextEditor.linkPrompt, previousUrl)
+  const instance = editor.value
+  if (!instance) return
 
-  if (url === null) {
+  // Before asking for the address: an image, inline code or a code block cannot carry a link, whatever it is.
+  const canCarryLink = instance.isActive('link') || instance.can().setMark('link')
+  addressError.value = canCarryLink ? null : messages.richTextEditor.linkNotHere
+  if (!canCarryLink) return
+
+  const previousUrl = instance.getAttributes('link').href ?? ''
+  const url = window.prompt(messages.richTextEditor.linkPrompt, previousUrl)?.trim()
+
+  if (url === undefined) {
     return
   }
 
   if (url === '') {
-    editor.value?.chain().focus().extendMarkRange('link').unsetLink().run()
+    instance.chain().focus().extendMarkRange('link').unsetLink().run()
 
     return
   }
 
-  editor.value?.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+  const href = completeHref(url)
+  if (!isAllowedUri(href)) {
+    addressError.value = messages.richTextEditor.linkRefused
+
+    return
+  }
+
+  if (instance.state.selection.empty && !instance.isActive('link')) {
+    insertLinkedAddress(instance, url, href)
+
+    return
+  }
+
+  instance.chain().focus().extendMarkRange('link').setLink({ href }).run()
+}
+
+/** Nothing selected to carry the link: the address itself becomes its text. */
+function insertLinkedAddress(instance: Editor, text: string, href: string) {
+  const { from } = instance.state.selection
+  const end = from + text.length
+
+  instance.chain().focus()
+    .command(({ tr }) => {
+      tr.insertText(text)
+
+      return true
+    })
+    .setTextSelection({ from, to: end })
+    .setLink({ href })
+    .setTextSelection(end)
+    // What is typed next is not part of the link.
+    .command(({ tr, state }) => {
+      tr.removeStoredMark(state.schema.marks.link)
+
+      return true
+    })
+    .run()
 }
 
 function insertTable() {
@@ -1833,6 +1929,9 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
 
       <p v-if="uploadError" class="pr-rich-text-editor__upload-error pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-danger)]" role="alert">
         {{ uploadError }}
+      </p>
+      <p v-if="addressError" class="pr-rich-text-editor__address-error pr:m-0 pr:rounded-b-[var(--pr-radius-lg)] pr:border-t pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-5)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-danger)]" role="alert">
+        {{ addressError }}
       </p>
 
       <p v-if="issues.imagesMissingAlt > 0" class="pr-rich-text-editor__missing-alt pr-rich-text-editor__issue" :class="issueClass">

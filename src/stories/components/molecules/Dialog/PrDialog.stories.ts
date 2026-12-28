@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
+import { PrSlider } from '../../../../components/atoms/Slider'
+import { PrColorPicker } from '../../../../components/molecules/ColorPicker'
+import { PrCombobox } from '../../../../components/molecules/Combobox'
+import { PrPopover } from '../../../../components/molecules/Popover'
+import { PrSelect } from '../../../../components/molecules/Select'
 import { PrDialog } from '../../../../components/molecules/Dialog'
 import '../../../stories.css'
 
@@ -117,6 +123,137 @@ export const FullSize: Story = {
     const body = dialog.querySelector<HTMLElement>('.pr-dialog__body')!
     await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight)
     await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  },
+}
+
+// A click beside the dialog closes it until a field was changed: what was typed or chosen is not lost.
+export const KeptOpenOnceEdited: Story = {
+  args: { title: 'Rejeter le recu', description: undefined },
+  render: (args) => ({
+    components: { PrButton, PrCombobox, PrDialog, PrInput, PrSelect, PrSlider },
+    setup() {
+      const options = [{ label: 'Date manquante', value: 'date' }, { label: 'Montant illisible', value: 'amount' }]
+      return { args, options }
+    },
+    template: `
+      <PrDialog v-bind="args">
+        <template #trigger>
+          <PrButton>Rejeter</PrButton>
+        </template>
+        <div class="story-column">
+          <PrSelect label="Raison" :options="options" />
+          <PrCombobox label="Autre raison" :options="options" />
+          <PrSlider label="Urgence" :default-value="20" />
+          <PrInput label="Motif" />
+        </div>
+      </PrDialog>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    // Outside the dialog the page takes no pointer events: the click lands on the overlay.
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const clickOutside = () => user.click(document.querySelector('.pr-dialog__overlay')!)
+    const open = async () => {
+      await user.click(within(canvasElement).getByRole('button', { name: 'Rejeter' }))
+      const dialog = await screen.findByRole('dialog')
+      // reka-ui listens to the document one task after the opening.
+      await new Promise(resolve => setTimeout(resolve, 50))
+      return dialog
+    }
+    const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const optionsClosed = () => waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+
+    // Untouched, or a list opened and closed without a choice.
+    let dialog = await open()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Raison' }))
+    await screen.findByRole('listbox')
+    await user.keyboard('{Escape}')
+    await optionsClosed()
+    await clickOutside()
+    await closed()
+
+    const changes = [
+      async () => {
+        await user.click(within(dialog).getByRole('combobox', { name: 'Raison' }))
+        await user.click(await screen.findByRole('option', { name: 'Date manquante' }))
+        await optionsClosed()
+      },
+      async () => {
+        await user.click(within(dialog).getByRole('combobox', { name: 'Autre raison' }))
+        await user.keyboard('{ArrowDown}')
+        await user.click(await screen.findByRole('option', { name: 'Montant illisible' }))
+        await optionsClosed()
+      },
+      async () => {
+        within(dialog).getByRole('slider').focus()
+        await user.keyboard('{ArrowRight}')
+      },
+      async () => {
+        await user.type(within(dialog).getByRole('textbox', { name: 'Motif' }), 'Illisible')
+      },
+    ]
+    for (const change of changes) {
+      dialog = await open()
+      await change()
+      await clickOutside()
+      // Longer than the closing animation.
+      await new Promise(resolve => setTimeout(resolve, 300))
+      await expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await closed()
+    }
+  },
+}
+
+// A color picked in a popover counts too, and a form that was sent has nothing left to lose.
+export const PopoverAndSentForm: Story = {
+  args: { title: 'Modifier le bouton', description: undefined },
+  render: (args) => ({
+    components: { PrButton, PrColorPicker, PrDialog, PrInput, PrPopover },
+    setup() {
+      const color = ref<string | null>('#ffffff')
+      const colorOpen = ref(false)
+      const sent = ref(false)
+      return { args, color, colorOpen, sent }
+    },
+    template: `
+      <PrDialog v-bind="args" @update:open="sent = false">
+        <template #trigger>
+          <PrButton>Modifier</PrButton>
+        </template>
+        <p v-if="sent">Bouton enregistre</p>
+        <form v-else class="story-column" @submit.prevent="sent = true">
+          <PrPopover v-model:open="colorOpen" title="Couleur">
+            <template #trigger><PrButton type="button" variant="secondary">Couleur {{ color }}</PrButton></template>
+            <PrColorPicker v-model="color" label="Couleur" :allow-none="false" @pick="colorOpen = false" />
+          </PrPopover>
+          <PrInput label="Texte" />
+          <PrButton type="submit">Enregistrer</PrButton>
+        </form>
+      </PrDialog>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const clickOutside = () => user.click(document.querySelector('.pr-dialog__overlay')!)
+    await user.click(within(canvasElement).getByRole('button', { name: 'Modifier' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier le bouton' })
+    // reka-ui listens to the document one task after the opening.
+    await new Promise(resolve => setTimeout(resolve, 50))
+
+    await user.click(within(dialog).getByRole('button', { name: /Couleur/ }))
+    await waitFor(() => expect(document.querySelector('.pr-popover')).toBeVisible())
+    await user.click(document.querySelector('.pr-color-picker__swatch[aria-pressed="false"]')!)
+    await waitFor(() => expect(document.querySelector('.pr-popover')).toBeNull())
+    await clickOutside()
+    // Longer than the closing animation.
+    await new Promise(resolve => setTimeout(resolve, 300))
+    await expect(dialog).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+    await within(dialog).findByText('Bouton enregistre')
+    await clickOutside()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   },
 }
