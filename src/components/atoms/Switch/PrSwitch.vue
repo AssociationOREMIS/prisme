@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import { useErrorText, type PrFieldError } from '../../fieldError'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrSwitchProps {
   modelValue?: boolean
@@ -22,6 +23,8 @@ export interface PrSwitchProps {
    * control's own value wins when on. Not for a shared array name (`options[]`).
    */
   uncheckedValue?: string
+  /** `lg`: a 16 px label, the switch of a public site's form. */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrSwitchProps>(), {
@@ -37,6 +40,7 @@ const props = withDefaults(defineProps<PrSwitchProps>(), {
   name: undefined,
   value: undefined,
   uncheckedValue: undefined,
+  size: 'md',
 })
 
 // One message, or the first of Laravel's array of messages.
@@ -64,6 +68,9 @@ const describedBy = computed(() => [
 ].filter(Boolean).join(' ') || undefined)
 
 const switchClass = computed(() => [
+  // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
+  // field, so it has the place and the height of the switch. Elsewhere the page jumped to its top and the message was not seen.
+  'pr:relative pr:[&>[data-hidden]]:top-0! pr:[&>[data-hidden]]:h-[1.375rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:auto_1.125rem]!',
   'pr-switch pr:inline-flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text)]',
   props.disabled ? 'pr-switch--disabled pr:cursor-not-allowed pr:text-[color:var(--pr-color-text-muted)]' : '',
 ])
@@ -73,11 +80,11 @@ const switchClass = computed(() => [
   <label :class="switchClass">
     <span v-if="label || description || $slots.default" class="pr-switch__text pr:grid pr:min-w-0 pr:gap-[var(--pr-space-1)]">
       <!-- The label names the switch, the description describes it (both made up its name). -->
-      <span :id="labelTextId" class="pr-switch__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]">
+      <span :id="labelTextId" class="pr-switch__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]" :class="fieldLabelSizeClass[size]">
         <slot>{{ label }}</slot>
         <span v-if="required" class="pr-label__required pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
       </span>
-      <span v-if="description" :id="descriptionId" class="pr-switch__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ description }}</span>
+      <span v-if="description" :id="descriptionId" class="pr-switch__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ description }}</span>
     </span>
     <input v-if="name && uncheckedValue !== undefined" type="hidden" :name="name" :value="uncheckedValue" :disabled="disabled">
     <!-- touch target: an invisible ::after makes the track of 22 px high 24 px high to the touch (WCAG 2.5.8) without changing the look. -->
@@ -100,6 +107,6 @@ const switchClass = computed(() => [
       <SwitchThumb class="pr-switch__thumb pr:block pr:size-4 pr:translate-x-0 pr:rounded-[var(--pr-radius-full)] pr:bg-[var(--pr-color-text-muted)] pr:data-[state=checked]:bg-[var(--pr-color-surface)] pr:shadow-[var(--pr-shadow-xs)] pr:transition-transform pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:data-[state=checked]:translate-x-4" />
     </SwitchRoot>
   </label>
-  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
 </template>

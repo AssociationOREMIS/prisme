@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect } from 'storybook/test'
 import { PrBadge } from '../../../../components/atoms/Badge'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrListItem } from '../../../../components/molecules/ListItem'
@@ -31,4 +32,22 @@ export const Default: Story = {
       </PrListItem>
     `,
   }),
+}
+
+// The active item has a tinted background, not only another border.
+export const Active: Story = {
+  render: () => ({
+    components: { PrListItem },
+    template: `
+      <div class="story-stack">
+        <PrListItem title="Dossier Alpha" description="Ouvert à côté de la liste" active />
+        <PrListItem title="Dossier Bêta" description="Mis à jour hier" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [active, other] = Array.from(canvasElement.querySelectorAll('.pr-list-item')).map(item => getComputedStyle(item))
+    await expect(active.backgroundColor).not.toBe(other.backgroundColor)
+    await expect(active.borderColor).not.toBe(other.borderColor)
+  },
 }

@@ -110,8 +110,34 @@ function labelOf(item: T): string {
   return label === undefined ? keyOf(item) : String(label)
 }
 
-/** CSS attribute selector of an item, safe whatever its key holds. */
-const itemSelector = (key: string) => `[data-pr-sortable-key="${key.replace(/["\\]/g, '\\$&')}"]`
+// The grip and the buttons take 120px of each row. In a list narrower than 18rem (a phone, a list inside
+// another one), they sit on their own line above the content, which gets the whole width. More room between
+// the rows than inside them: each content stays with its buttons. A grip alone stays beside the content.
+// Measured, not a container query: that would give no width at all to a list sized by its content (an item
+// of a flex row, a `fit-content` parent).
+const hasMoveButtons = computed(() => props.moveButtons && !props.disabled)
+const narrow = ref(false)
+const stacked = computed(() => hasMoveButtons.value && narrow.value)
+let resizeObserver: ResizeObserver | undefined
+let measureFrame = 0
+
+function measure(): void {
+  const width = root.value?.clientWidth
+  // Hidden (a closed tab): measured once shown.
+  if (width) {
+    narrow.value = width < 18 * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+  }
+}
+
+// A row may hold a list of its own (modules and their lessons), whose items can share its key and come
+// before its buttons in the page: a row is a direct child of the list, a control a direct child of its row.
+function rowOf(key: string): HTMLElement | undefined {
+  return ([...(list.value?.children ?? [])] as HTMLElement[]).find((row) => row.dataset.prSortableKey === key)
+}
+
+function rowControl(key: string, selector: string): HTMLElement | undefined {
+  return ([...(rowOf(key)?.children ?? [])] as HTMLElement[]).find((control) => control.matches(selector))
+}
 
 const handle: SortableListHandle = {
   group: () => props.group,
@@ -136,15 +162,30 @@ const handle: SortableListHandle = {
     return index === -1 ? others.length : index
   },
   focusHandle: (key) => {
-    void nextTick(() => root.value?.querySelector<HTMLElement>(`${itemSelector(key)} .pr-sortable-list__handle`)?.focus())
+    void nextTick(() => rowControl(key, '.pr-sortable-list__handle')?.focus())
   },
+  rowControl,
   announce: (text) => {
     announcement.value = text
   },
 }
 
-onMounted(() => joinGroup(handle))
+onMounted(() => {
+  joinGroup(handle)
+  measure()
+  if (root.value && typeof ResizeObserver !== 'undefined') {
+    // On the next frame: a new layout inside the callback resizes the list again in the same frame
+    // ("ResizeObserver loop completed with undelivered notifications").
+    resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(measureFrame)
+      measureFrame = requestAnimationFrame(measure)
+    })
+    resizeObserver.observe(root.value)
+  }
+})
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  cancelAnimationFrame(measureFrame)
   stopPointerDrag()
   leaveGroup(handle)
 })
@@ -240,12 +281,10 @@ function moveByButton(item: T, index: number, direction: -1 | 1): void {
   const state = finishDrag()
   // Past a full list, the announcement still names it: the item did not land where expected.
   announceIn(state, (label, position, total) => [skipped, messages.sortableList.dropped(label, position, total)].filter(Boolean).join(' '))
-  const list = state?.current.element()
   const button = direction < 0 ? 'up' : 'down'
   void nextTick(() => {
-    const row = list?.querySelector<HTMLElement>(itemSelector(key))
-    ;(row?.querySelector<HTMLElement>(`.pr-sortable-list__move-${button}[aria-disabled="false"]`)
-      ?? row?.querySelector<HTMLElement>('.pr-sortable-list__move-up, .pr-sortable-list__move-down'))?.focus()
+    (state?.current.rowControl(key, `.pr-sortable-list__move-${button}[aria-disabled="false"]`)
+      ?? state?.current.rowControl(key, '.pr-sortable-list__move-up, .pr-sortable-list__move-down'))?.focus()
   })
 }
 
@@ -258,7 +297,7 @@ function onFocusOut(): void {
       return
     }
     const active = (state.current.element()?.getRootNode() as Document | ShadowRoot | undefined)?.activeElement
-    if (!(active instanceof HTMLElement && active.matches(`${itemSelector(state.key)} .pr-sortable-list__handle`))) {
+    if (!active || active !== state.current.rowControl(state.key, '.pr-sortable-list__handle')) {
       announceIn(finishDrag(), messages.sortableList.dropped)
     }
   }, 0)
@@ -286,7 +325,7 @@ function onPointerDown(event: PointerEvent, item: T): void {
 }
 
 function beginPointerDrag(event: PointerEvent, item: T): void {
-  const row = root.value?.querySelector<HTMLElement>(itemSelector(keyOf(item)))
+  const row = rowOf(keyOf(item))
   if (!row) {
     return
   }
@@ -460,13 +499,14 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
     :class="{ 'pr-sortable-list--refusing pr:outline-2 pr:outline-offset-4 pr:outline-dashed pr:outline-[var(--pr-color-danger)]': refusing }"
     :data-full="max !== undefined && items.length >= max ? 'true' : undefined"
   >
-    <ul ref="list" class="pr-sortable-list__items pr:m-0 pr:flex pr:list-none pr:flex-col pr:gap-[var(--pr-space-2)] pr:p-0" :aria-label="ariaLabel">
+    <ul ref="list" class="pr-sortable-list__items pr:m-0 pr:flex pr:list-none pr:flex-col pr:p-0" :class="stacked ? 'pr:gap-[var(--pr-space-4)]' : 'pr:gap-[var(--pr-space-2)]'" :aria-label="ariaLabel">
       <li
         v-for="(item, index) in items"
         :key="keyOf(item)"
         :data-pr-sortable-key="keyOf(item)"
-        class="pr-sortable-list__item pr:flex pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-lg)]"
+        class="pr-sortable-list__item pr:flex pr:items-center pr:gap-x-[var(--pr-space-2)] pr:gap-y-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-lg)]"
         :class="{
+          'pr:flex-wrap': stacked,
           'pr-sortable-list__item--dragging pr:opacity-40': draggedKey === keyOf(item) && dragMode === 'pointer',
           'pr-sortable-list__item--held pr:bg-[var(--pr-color-primary-soft)] pr:outline-2 pr:outline-offset-2 pr:outline-[var(--pr-color-primary)]': draggedKey === keyOf(item) && dragMode === 'keyboard',
         }"
@@ -483,16 +523,16 @@ function findScrollParent(element: HTMLElement | null): HTMLElement | null {
         >
           <GripVertical :size="16" aria-hidden="true" />
         </button>
-        <div class="pr-sortable-list__content pr:min-w-0 pr:flex-auto">
+        <div class="pr-sortable-list__content pr:min-w-0" :class="stacked ? 'pr:order-last pr:grow pr:basis-full' : 'pr:flex-auto'">
           <slot :item="item" :index="index" :dragging="draggedKey === keyOf(item)" />
         </div>
         <!-- aria-disabled, not disabled: the button stays focusable once its item reaches the end. -->
-        <template v-if="moveButtons && !disabled">
+        <template v-if="hasMoveButtons">
           <button
             v-for="direction in ([-1, 1] as const)"
             :key="direction"
             type="button"
-            :class="[direction < 0 ? 'pr-sortable-list__move-up' : 'pr-sortable-list__move-down', moveButtonClass]"
+            :class="[direction < 0 ? 'pr-sortable-list__move-up' : 'pr-sortable-list__move-down', { 'pr:ms-auto': stacked && direction < 0 }, moveButtonClass]"
             :aria-label="direction < 0 ? messages.sortableList.moveUp(labelOf(item)) : messages.sortableList.moveDown(labelOf(item))"
             :aria-disabled="canMove(index, direction) ? 'false' : 'true'"
             @click="moveByButton(item, index, direction)"

@@ -1,6 +1,6 @@
 import { ConfigProvider } from 'reka-ui'
 import { createApp, defineComponent, h, type App, type Component } from 'vue'
-import { providePrMessages, type PrMessagesOverride } from '../i18n/context'
+import { providePrMessages, type PrMessagesOverride } from '../i18n/provide'
 import type { PrResolvedTheme } from './usePrTheme'
 
 /**
@@ -47,6 +47,7 @@ export interface PrIsolatedMountResult {
    * reach them. In the document's `<body>` they would be unstyled.
    */
   portalTarget: HTMLElement
+  /** Unmounts the component and empties the shadow root: `target` can be mounted on again. */
   unmount: () => void
 }
 
@@ -61,6 +62,10 @@ export interface PrIsolatedMountResult {
  * unrelated elements elsewhere on the same page. Mounting inside a shadow
  * root confines Prisme's styles (passed via `options.styles`) to the
  * component itself, and also stops the host page's own CSS from leaking in.
+ * One thing still comes from the page: `rem` is always the text size of its
+ * `<html>`. On a page with `html { font-size: 62.5% }`, Prisme shrinks as much.
+ * With `tokens.css` alone in `styles`, the text settings of the page's `<body>`
+ * (size, uppercase, spacing...) come in too: set them on `:host` yourself.
  *
  * A component that accepts a `name` prop to render its own hidden `<input>`
  * for native form submission (`PrRichTextEditor`, `PrCombobox`, `PrTagInput`)
@@ -74,11 +79,14 @@ export function mountPrismeIsolated(
   target: Element,
   options: PrIsolatedMountOptions = {}
 ): PrIsolatedMountResult {
-  const shadowRoot = target.attachShadow({ mode: 'open' })
+  // A shadow root cannot be removed from its element: the one unmount() emptied is used again. One
+  // still in use makes attachShadow() throw.
+  const previousRoot = target.shadowRoot
+  const shadowRoot = previousRoot && !previousRoot.hasChildNodes() ? previousRoot : target.attachShadow({ mode: 'open' })
   const stopThemeSync = applyHostTheme(target, options.theme)
 
-  if (options.styles) {
-    const style = document.createElement('style')
+  const style = options.styles ? document.createElement('style') : undefined
+  if (style && options.styles) {
     style.textContent = options.styles
     shadowRoot.appendChild(style)
     registerPropertiesInDocument(options.styles, target.ownerDocument)
@@ -108,6 +116,8 @@ export function mountPrismeIsolated(
     unmount: () => {
       stopThemeSync()
       app.unmount()
+      // Only what this mount added: a second call must not empty a newer mount.
+      for (const node of [style, mountPoint, portalTarget]) node?.remove()
     },
   }
 }

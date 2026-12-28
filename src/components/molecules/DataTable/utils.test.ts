@@ -8,6 +8,15 @@ describe('compareDataTableValues', () => {
     expect(compareDataTableValues(null, null)).toBe(0)
   })
 
+  it('keeps empty values last in both directions', () => {
+    const sorted = (direction: 'asc' | 'desc') => [null, 'Alex', '', 'Camille', undefined, 'Béa']
+      .sort((a, b) => compareDataTableValues(a, b, direction)).filter((_, index) => index < 3)
+
+    expect(sorted('asc')).toEqual(['Alex', 'Béa', 'Camille'])
+    expect(sorted('desc')).toEqual(['Camille', 'Béa', 'Alex'])
+    expect(compareDataTableValues(0, '', 'desc')).toBeLessThan(0)
+  })
+
   it('compares numbers numerically', () => {
     expect(compareDataTableValues(2, 10)).toBeLessThan(0)
   })

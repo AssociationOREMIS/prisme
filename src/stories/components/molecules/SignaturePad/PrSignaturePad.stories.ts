@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { PrSignaturePad } from '../../../../components/molecules/SignaturePad'
 import '../../../stories.css'
+import { withMediaRules } from '../../../withMediaRules'
 
 const meta = {
   title: 'Forms/SignaturePad',
@@ -69,5 +70,22 @@ export const Uploading: Story = {
     await image.decode()
     await expect(image.naturalWidth).toBeLessThan(200)
     await expect(image.naturalHeight).toBeLessThan(30)
+  },
+}
+
+// Windows high contrast replaces backgrounds: dark ink on black, and three tabs that looked the same.
+export const ForcedColors: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const adjust = (element: Element) => getComputedStyle(element).getPropertyValue('forced-color-adjust')
+    await withMediaRules('(forced-colors: active)', async () => {
+      await expect(adjust(canvasElement.querySelector('canvas')!)).toBe('none')
+      await expect(adjust(canvas.getByRole('tab', { name: 'Dessiner' }))).toBe('none')
+      await expect(adjust(canvas.getByRole('tab', { name: 'Écrire' }))).toBe('auto')
+
+      await userEvent.click(canvas.getByRole('tab', { name: 'Écrire' }))
+      const preview = await canvas.findByRole('img', { name: 'Aperçu de votre signature' }, { timeout: 5000 })
+      await expect(adjust(preview.parentElement!)).toBe('none')
+    })
   },
 }

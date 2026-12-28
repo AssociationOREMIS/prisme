@@ -1,8 +1,10 @@
 import { defineAsyncComponent, type App, type Component } from 'vue'
 import { componentLoaders } from './components/loaders.generated'
 import { PrCrawlable } from './components/atoms/Crawlable'
-import { enableSwapNavigation, MARKER } from './bladeNavigation'
-import { providePrMessages, type PrMessagesOverride } from './i18n/context'
+import { LOAD_RETRY_DELAYS, loadErrorFor } from './bladeLoadError'
+import { enableSwapNavigation, FILE_ENDINGS, MARKER } from './bladeNavigation'
+import { resolvePrMessages } from './i18n/context'
+import { providePrMessages, type PrMessagesOverride } from './i18n/provide'
 
 export interface RegisterPrismeOptions {
   /**
@@ -12,23 +14,31 @@ export interface RegisterPrismeOptions {
   eager?: Record<string, Component>
   /** Placeholder shown while a lazy component loads (a skeleton), or undefined for none: `prSkeletonFor`. */
   loading?: (name: string) => Component | undefined
+  /**
+   * Told when a component's file did not load, after two new tries (a cut connection, a tab opened
+   * before a deployment). A message with a « Réessayer » button already takes the component's place.
+   */
+  onLoadError?: (name: string, error: unknown) => void
   /** Milliseconds before the placeholder shows, so a fast load never flickers. Default 150. */
   delay?: number
   /**
    * Loads the page behind a link while the pointer rests on it (Speculation Rules, Chromium only):
    * `'prerender'` (default) also runs its scripts, so Vue is already mounted on click; `'prefetch'`
    * only downloads the HTML; `false` turns it off. Links with `data-no-prefetch`, `download` or a
-   * `target`, to another site or to a logout URL are left alone.
+   * `target`, to another site, to a logout URL or to a file (`/export`, `.pdf`...) are left alone.
+   * Skipped with Save-Data.
    */
   prefetch?: 'prerender' | 'prefetch' | false
   /**
    * Downloads every lazy component once the page is idle (default `'idle'`), so the next pages find
-   * them in the browser cache and show no skeleton. `false` turns it off. Skipped with Save-Data.
+   * them in the browser cache and show no skeleton. A list of names (`['PrSelect', 'PrDialog']`)
+   * downloads only those, `false` turns it off. Skipped with Save-Data.
    */
-  preload?: 'idle' | false
+  preload?: 'idle' | string[] | false
   /**
    * Keeps the navbar and sidebar still and fades the content between two pages (cross-document View
-   * Transitions), once Vue has mounted: a page still hidden by `v-cloak` shows up as usual. Default true.
+   * Transitions), once Vue has mounted: a page still hidden by `v-cloak` shows up as usual.
+   * Off by default: most apps turned it off, a page that simply appears feels faster.
    */
   transitions?: boolean
   /**
@@ -75,7 +85,7 @@ type PrerenderingDocument = Document & { prerendering?: boolean }
  */
 export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): void {
   const eager = options.eager ?? {}
-  const lazyLoaders: Array<() => Promise<unknown>> = []
+  const lazyLoaders = new Map<string, () => Promise<unknown>>()
 
   providePrMessages(app, options.messages)
   if (options.delimiters) app.config.compilerOptions.delimiters = options.delimiters
@@ -89,38 +99,52 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
 
   for (const [name, loader] of Object.entries(componentLoaders)) {
     if (name in components) continue
-    lazyLoaders.push(loader)
+    lazyLoaders.set(name, loader)
     app.component(name, defineAsyncComponent({
       loader,
       loadingComponent: options.loading?.(name),
       delay: options.delay ?? 150,
+      errorComponent: loadErrorFor(name, loader, error => options.onLoadError?.(name, error)),
+      onError: (error, retry, fail, attempts) => {
+        const delay = LOAD_RETRY_DELAYS[attempts - 1]
+        if (delay !== undefined) {
+          setTimeout(retry, delay)
+          return
+        }
+        options.onLoadError?.(name, error)
+        fail()
+      },
     }))
   }
 
   if (typeof document === 'undefined') return
 
-  const prefetch = options.prefetch ?? 'prerender'
+  const prefetch = !prefersSavingData() && (options.prefetch ?? 'prerender')
+  const preload = options.preload ?? 'idle'
   const mount = app.mount
 
   app.mount = (...args: Parameters<App['mount']>) => {
     const swap = options.navigation === undefined ? navigationInThisBrowser() !== 'off' : options.navigation === 'swap'
     const container = typeof args[0] === 'string' ? document.querySelector(args[0]) : args[0]
-    if (swap && container instanceof Element) enableSwapNavigation(app, container, { prefetch: Boolean(prefetch) })
+    if (swap && container instanceof Element) enableSwapNavigation(app, container, { prefetch: Boolean(prefetch), messages: resolvePrMessages(options.messages) })
 
     const instance = mount(...args)
 
     if (options.measure ?? true) measureMount()
     // A swap fetches pages itself: prerendered documents would never be used.
     if (prefetch && !swap) addSpeculationRules(prefetch)
-    if (options.transitions ?? true) addViewTransitions({ betweenDocuments: !swap })
-    if ((options.preload ?? 'idle') && !prefersSavingData()) whenShown(() => preloadWhenIdle(lazyLoaders))
+    if (options.transitions) addViewTransitions({ betweenDocuments: !swap })
+    if (preload && !prefersSavingData()) {
+      const loaders = preload === 'idle' ? [...lazyLoaders.values()] : preload.flatMap(name => lazyLoaders.get(name) ?? [])
+      whenShown(() => preloadWhenIdle(loaders))
+    }
 
     return instance
   }
 }
 
 /**
- * Same-origin links worth loading ahead: not opened elsewhere, not downloads, not logouts
+ * Same-origin links worth loading ahead: not opened elsewhere, not files, not logouts
  * (a GET logout would end the session on hover), not opted out with `data-no-prefetch`.
  */
 function speculationRules(action: 'prerender' | 'prefetch'): object {
@@ -129,7 +153,7 @@ function speculationRules(action: 'prerender' | 'prefetch'): object {
       where: {
         and: [
           { href_matches: '/*' },
-          { not: { href_matches: '/*logout*' } },
+          { not: { href_matches: ['/*logout*', ...FILE_ENDINGS.flatMap(ending => ending.startsWith('/') ? [ending, `/*${ending}`] : `/*${ending}`)] } },
           { not: { selector_matches: '[data-no-prefetch], [download], [target]:not([target="_self"])' } },
         ],
       },
@@ -249,5 +273,7 @@ function preloadWhenIdle(loaders: Array<() => Promise<unknown>>): void {
 
 export { componentLoaders }
 
+export type { PrBeforeNavigateDetail, PrNavigatedDetail, PrSubmitFailedDetail } from './utils/navigationEvents'
+
 /** Placeholders for `registerPrisme(app, { loading: prSkeletonFor })`, styled by `getPrSkeletonStyles()`. */
-export { prSkeletonFor } from './skeleton'
+export { prSkeletonBlock, prSkeletonFor } from './skeleton'

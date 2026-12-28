@@ -88,6 +88,13 @@ const screenReaderText = computed(() => {
   if (!parts.length) return ''
   return isNarrow.value ? parts.join(', ') : `, ${parts.join(', ')}`
 })
+// In a narrow sidebar the sub-items are hidden: « folded » for an entry whose press shows them,
+// nothing for a link, whose press opens its page.
+const ariaExpanded = computed(() => {
+  if (!hasSubItems.value) return undefined
+  if (!isNarrow.value) return isExpanded.value
+  return props.href ? undefined : false
+})
 const itemClass = computed(() => [
   sidebarItemClass,
   {
@@ -121,6 +128,13 @@ function handleClick(event: MouseEvent) {
   }
 
   if (hasSubItems.value && !props.href) {
+    // A narrow sidebar hides the sub-items: it opens on them. Folding them there changed nothing on
+    // screen, and the menu then opened without them.
+    if (isNarrow.value) {
+      if (!isExpanded.value) isExpanded.value = true
+      sidebar?.expand()
+      return
+    }
     isExpanded.value = !isExpanded.value
     return
   }
@@ -142,7 +156,7 @@ function handleClick(event: MouseEvent) {
         :class="linkClass"
         v-bind="componentAttrs"
         :aria-current="resolvedActive ? 'page' : undefined"
-        :aria-expanded="hasSubItems && !isNarrow ? isExpanded : undefined"
+        :aria-expanded="ariaExpanded"
         @click="handleClick"
       >
         <PrSidebarIcon

@@ -19,6 +19,19 @@ html,
 
 :host {
   color: var(--pr-color-text);
+  /* Text properties inherit through a shadow root: without these, a page with `text-transform` or
+     `text-align` on its body changed every label inside. `medium` is the reader's own text size,
+     whatever the page sets on <html>. `visibility` and `cursor` stay inherited, so the page can
+     still hide the component. */
+  font-size: medium;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+  text-transform: none;
+  white-space: normal;
 }
 
 body {
@@ -27,16 +40,22 @@ body {
   color: var(--pr-color-text);
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
+/* In a layer: outside any, these element rules won over the Tailwind utilities of the apps
+   (`@layer utilities`), and a native button of an app lost the border, the background and the text
+   size written on it. Same layer name as Tailwind's own reset, so it keeps the place the app gives
+   it. Prisme's own utilities are outside any layer and stay stronger. */
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 
-/* No browser button face: a button without its own background showed the browser's grey
-   (ButtonFace, #6b6b6b in the dark theme), under text Prisme colors for its own surface. */
-button {
-  border: 0;
-  background-color: transparent;
+  /* No browser button face: a button without its own background showed the browser's grey
+     (ButtonFace, #6b6b6b in the dark theme), under text Prisme colors for its own surface. */
+  button {
+    border: 0;
+    background-color: transparent;
+  }
 }

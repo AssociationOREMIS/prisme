@@ -44,7 +44,7 @@ describe('registerPrisme after mount', () => {
     expect(rules.prerender[0].eagerness).toBe('moderate')
     expect(rules.prerender[0].where.and).toEqual([
       { href_matches: '/*' },
-      { not: { href_matches: '/*logout*' } },
+      { not: { href_matches: expect.arrayContaining(['/*logout*', '/export', '/*/export', '/*/download', '/*.pdf']) } },
       { not: { selector_matches: '[data-no-prefetch], [download], [target]:not([target="_self"])' } },
     ])
   })
@@ -66,7 +66,7 @@ describe('registerPrisme after mount', () => {
 
   it('opts into view transitions only once mounted, keeping the navbar and sidebar still', () => {
     const app = createApp({ template: '<p>page</p>' })
-    registerPrisme(app, { navigation: false })
+    registerPrisme(app, { navigation: false, transitions: true })
     expect(transitionsStyle()).toBeNull()
 
     app.mount(document.body.appendChild(document.createElement('div')))
@@ -80,7 +80,7 @@ describe('registerPrisme after mount', () => {
 
   it('keeps only the transition names with swap navigation, which never changes document', () => {
     const app = createApp({ template: '<p>page</p>' })
-    registerPrisme(app, { navigation: 'swap' })
+    registerPrisme(app, { navigation: 'swap', transitions: true })
     app.mount(document.body.appendChild(document.createElement('div')))
 
     const css = transitionsStyle()?.textContent ?? ''
@@ -90,7 +90,7 @@ describe('registerPrisme after mount', () => {
   })
 
   it('skips the transition between documents when a form is submitted', () => {
-    mountApp()
+    mountApp({ transitions: true })
     const skipTransition = vi.fn()
 
     const form = document.body.appendChild(document.createElement('form'))
@@ -101,7 +101,7 @@ describe('registerPrisme after mount', () => {
   })
 
   it('keeps the transition when a submission is cancelled by the page', () => {
-    mountApp()
+    mountApp({ transitions: true })
     const skipTransition = vi.fn()
 
     const form = document.body.appendChild(document.createElement('form'))
@@ -113,14 +113,14 @@ describe('registerPrisme after mount', () => {
   })
 
   it('adds each element once when two apps are mounted', () => {
-    mountApp()
-    mountApp()
+    mountApp({ transitions: true })
+    mountApp({ transitions: true })
     expect(document.head.querySelectorAll('script[type="speculationrules"]')).toHaveLength(1)
     expect(document.head.querySelectorAll('style[data-prisme="transitions"]')).toHaveLength(1)
   })
 
-  it('adds nothing when transitions and prefetch are off', () => {
-    mountApp({ prefetch: false, transitions: false })
+  it('adds no fade between pages unless the app asks for it, nor anything else without prefetch', () => {
+    mountApp({ prefetch: false })
     expect(document.head.children).toHaveLength(0)
   })
 
@@ -160,6 +160,29 @@ describe('registerPrisme after mount', () => {
 
     await vi.runAllTimersAsync()
     expect(loader).not.toHaveBeenCalled()
+  })
+
+  it('preloads only the components listed, the eager ones aside', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const loaded: string[] = []
+    for (const name of Object.keys(componentLoaders)) {
+      vi.spyOn(componentLoaders, name).mockImplementation(async () => {
+        loaded.push(name)
+        return { render: () => null }
+      })
+    }
+
+    mountApp({ eager: { PrButton: { render: () => null } }, preload: ['PrSelect', 'PrButton', 'PrDialog', 'AppOwnField'] })
+    await vi.runAllTimersAsync()
+
+    expect(loaded).toEqual(['PrSelect', 'PrDialog'])
+  })
+
+  it('loads no page ahead with Save-Data', () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } })
+    mountApp()
+
+    expect(speculationScript()).toBeNull()
   })
 
   it('waits until a prerendered page is opened before preloading', async () => {

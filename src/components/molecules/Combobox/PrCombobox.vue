@@ -4,12 +4,16 @@ import {
   ComboboxAnchor,
   ComboboxContent,
   ComboboxEmpty,
+  ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
   ComboboxItemIndicator,
+  ComboboxLabel,
   ComboboxPortal,
   ComboboxRoot,
+  ComboboxTrigger,
   ComboboxViewport,
+  useFilter,
 } from 'reka-ui'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { PrLabel } from '../../atoms/Label'
@@ -19,12 +23,16 @@ import { useFieldValue } from '../../fieldValue'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { useControlAttrs } from '../../controlAttrs'
 import { warnWithoutName } from '../../accessibleName'
-import { fieldRowClass } from '../../fieldSize'
+import { fieldControlHeightClass, fieldControlPaddingClass, fieldControlTextClass, fieldRowClass, type PrFieldSize } from '../../fieldSize'
+import { groupOptions, optionSection } from '../../optionGroups'
+import { rootOf } from '../../rootNode'
 
 export interface PrComboboxOption {
   label: string
   value: string
   disabled?: boolean
+  /** Name of the group the option is listed under; without it, the option is outside any group. */
+  group?: string
 }
 
 export interface PrComboboxProps {
@@ -58,6 +66,8 @@ export interface PrComboboxProps {
   minChars?: number
   /** Milliseconds without typing before searching. */
   debounce?: number
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrComboboxProps>(), {
@@ -79,6 +89,7 @@ const props = withDefaults(defineProps<PrComboboxProps>(), {
   searchParam: 'q',
   minChars: 2,
   debounce: 250,
+  size: 'md',
 })
 
 warnWithoutName('PrCombobox', props.label)
@@ -123,7 +134,28 @@ const isRemote = computed(() => Boolean(props.search || props.searchUrl))
 const remoteOptions = ref<PrComboboxOption[]>([])
 const searchState = ref<'idle' | 'short' | 'loading' | 'done' | 'failed'>('short')
 const knownLabels = new Map<string, string>()
-const visibleOptions = computed(() => (isRemote.value ? remoteOptions.value : props.options))
+
+// reka mounts a component per option: with over a thousand, the first letter froze a phone for seconds.
+// Such a list is filtered here, and shows its first options only. Before any typing, the choices come
+// first, as they were on opening: unticking one must not move the rows under the pointer.
+const MAX_SHOWN = 200
+const isLong = computed(() => !isRemote.value && props.options.length > MAX_SHOWN)
+const longListTerm = ref('')
+const choicesOnOpening = ref<string[]>([])
+const { contains } = useFilter({ sensitivity: 'base' })
+const matches = computed(() => (isLong.value ? props.options.filter(option => contains(option.label, longListTerm.value)) : []))
+const isCut = computed(() => matches.value.length > MAX_SHOWN)
+const visibleOptions = computed(() => {
+  if (isRemote.value) return remoteOptions.value
+  if (!isLong.value) return props.options
+  if (!isCut.value) return matches.value
+  const first = matches.value.slice(0, MAX_SHOWN)
+  if (longListTerm.value) return first
+  return [...matches.value.slice(MAX_SHOWN).filter(option => choicesOnOpening.value.includes(option.value)), ...first]
+})
+
+const sections = computed(() => groupOptions(visibleOptions.value))
+const ComboboxSection = optionSection(ComboboxGroup, ComboboxLabel, 'pr-combobox')
 
 function remember(options: PrComboboxOption[]) {
   for (const option of options) knownLabels.set(option.value, option.label)
@@ -144,10 +176,14 @@ async function fetchOptions(query: string, signal: AbortSignal): Promise<PrCombo
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchController: AbortController | undefined
 
-function onSearchTerm(term: string) {
-  if (!isRemote.value) return
+function cancelSearch() {
   clearTimeout(searchTimer)
   searchController?.abort()
+}
+
+function onSearchTerm(term: string) {
+  if (!isRemote.value) return
+  cancelSearch()
   const query = term.trim()
   if (query.length < props.minChars) {
     remoteOptions.value = []
@@ -172,10 +208,7 @@ function onSearchTerm(term: string) {
   }, props.debounce)
 }
 
-onBeforeUnmount(() => {
-  clearTimeout(searchTimer)
-  searchController?.abort()
-})
+onBeforeUnmount(cancelSearch)
 
 // For screen readers, the number of results once a search is done.
 const remoteStatus = computed(() => (searchState.value === 'done' ? messages.combobox.results(remoteOptions.value.length) : remoteMessage.value))
@@ -206,6 +239,7 @@ function setValue(value: string | string[]) {
 interface ComboboxRootExposed {
   highlightedElement?: HTMLElement | null
   filtered?: { count?: number }
+  highlightFirstItem?: () => void
 }
 const rootRef = ref<ComboboxRootExposed | null>(null)
 const anchorRef = ref<{ $el: HTMLElement } | null>(null)
@@ -229,18 +263,63 @@ watch(
 // Closed, the list is gone (once its animation ends): no active option to point at.
 function onOpenChange(open: boolean) {
   isOpen.value = open
-  if (open) void syncActiveDescendant()
-  else activeDescendant.value = undefined
+  if (open) {
+    // A new search each time. Not on closing: the list would change while it fades out.
+    onSearchTerm('')
+    longListTerm.value = ''
+    choicesOnOpening.value = [currentValue.value ?? []].flat()
+    if (isCut.value) announce(messages.combobox.more(MAX_SHOWN))
+    void syncActiveDescendant()
+  } else {
+    cancelSearch()
+    activeDescendant.value = undefined
+  }
 }
 
 // The number of options left as the person types, read once they pause.
 function onSearchInput(term: string) {
-  onSearchTerm(term)
-  if (isRemote.value) return
+  if (isRemote.value) {
+    // Closed, the text is the label of the choice put back by reka, not a search: a server that looks
+    // for names does not find « Paris (75001) », and the list then opened on « Aucun résultat ».
+    if (isOpen.value) onSearchTerm(term)
+    return
+  }
+  // What the person types is read in onNativeInput: this is the text put back or emptied by reka.
+  if (isOpen.value) longListTerm.value = term.trim()
+  if (isLong.value) return
   void nextTick(() => {
     const count = rootRef.value?.filtered?.count
     if (count !== undefined && term.trim() !== '') announce(messages.combobox.results(count), 600)
   })
+}
+
+// The click that opens the list also selects the label of the choice: typing then replaces it,
+// instead of searching « FranceCan ». On the click and not on the focus, which comes before the
+// caret is placed. Once open, a click places the caret as usual.
+function selectLabel() {
+  if (props.multiple || isOpen.value) return
+  const input = (anchorRef.value?.$el as HTMLElement | undefined)?.querySelector('input')
+  // A part of the text selected with the mouse stays as it is.
+  if (input && input.selectionStart === input.selectionEnd) input.select()
+}
+
+// Once reka has handled the letter: the first one opens the list, which starts a new search.
+// The term is kept for a short list too: its options may still be loading.
+async function searchLongList(term: string) {
+  await nextTick()
+  longListTerm.value = term
+  if (!term || !isLong.value) return
+  announce(messages.combobox.results(matches.value.length), 600)
+  await nextTick()
+  rootRef.value?.highlightFirstItem?.()
+}
+
+// Emptied by hand, the field has no choice anymore: it came back on leaving the field, and the form
+// sent it while the field looked empty. A required field keeps its choice until another is picked.
+function onNativeInput(event: Event) {
+  if (!isRemote.value) void searchLongList((event.target as HTMLInputElement).value.trim())
+  if (props.multiple || props.required || !hasValue.value) return
+  if ((event.target as HTMLInputElement).value === '') setValue('')
 }
 
 const displayValue = computed(() => (val: string | string[]) => {
@@ -263,10 +342,12 @@ const hasValue = computed(() => {
 // Tags of a multiple combobox: the box then wraps them on several lines.
 const hasTags = computed(() => props.multiple && Array.isArray(currentValue.value) && currentValue.value.length > 0)
 
+const fieldElement = () => rootOf(anchorRef.value?.$el as HTMLElement | undefined).getElementById(inputId.value)
+
 function clearValueAndFocus() {
   setValue(props.multiple ? [] : '')
   // The clear button disappears with the value: the focus goes back to the field.
-  void nextTick(() => document.getElementById(inputId.value)?.focus())
+  void nextTick(() => fieldElement()?.focus())
 }
 
 function removeValue(value: string) {
@@ -279,7 +360,7 @@ function removeValue(value: string) {
   void nextTick(() => {
     const anchor = anchorRef.value?.$el as HTMLElement | undefined
     const buttons = anchor ? Array.from(anchor.querySelectorAll<HTMLElement>('.pr-combobox__tag-remove')) : []
-    const target = buttons[index] ?? buttons[index - 1] ?? document.getElementById(inputId.value)
+    const target = buttons[index] ?? buttons[index - 1] ?? fieldElement()
     target?.focus()
   })
 }
@@ -291,7 +372,7 @@ function labelFor(value: string) {
 
 <template>
   <div v-bind="rootAttrs()" class="pr-combobox pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :id="labelId" :for="inputId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="inputId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
     <div :class="fieldRowClass(Boolean($slots.append))">
       <ComboboxRoot
         ref="rootRef"
@@ -299,66 +380,81 @@ function labelFor(value: string) {
         :model-value="currentValue"
         :multiple="multiple"
         :disabled="disabled"
-        :ignore-filter="isRemote"
+        :ignore-filter="isRemote || isLong"
+        open-on-click
         @update:open="onOpenChange"
         @update:model-value="setValue($event as string | string[])"
       >
         <ComboboxAnchor
           ref="anchorRef"
-          class="pr-combobox__anchor pr:inline-flex pr:min-h-[2.375rem] pr:w-full pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
+          class="pr-combobox__anchor pr:inline-flex pr:w-full pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
           :class="[
-            // Tags wrap on several lines with room around them; without tags the box is as high as a text field
-            // or a select beside it, its arrow kept on the input's line.
-            hasTags ? 'pr:flex-wrap pr:py-[var(--pr-space-1)]' : 'pr:flex-nowrap pr:py-0',
+            fieldControlHeightClass[size],
+            fieldControlPaddingClass[size],
+            // Disabled as a text field is: grey, and still readable.
+            disabled ? 'pr:cursor-not-allowed pr:bg-[var(--pr-color-surface-subtle)]' : 'pr:bg-[var(--pr-color-surface)]',
             { 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) },
           ]"
         >
-          <span
-            v-for="value in multiple && Array.isArray(currentValue) ? currentValue : []"
-            :key="value"
-            class="pr-combobox__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]"
-          >
-            {{ labelFor(value) }}
-            <button
-              v-if="!disabled"
-              type="button"
-              class="pr-combobox__tag-remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
-              :aria-label="messages.combobox.remove(labelFor(value))"
-              @click.stop="removeValue(value)"
+          <!-- The tags wrap in here, so the clear button and the arrow stay at the end of the box. With one
+             line of tags the box is as high as without. -->
+          <div class="pr-combobox__values pr:flex pr:min-w-0 pr:flex-1 pr:flex-wrap pr:items-center pr:gap-x-[var(--pr-space-2)] pr:gap-y-[var(--pr-space-1)]" :class="{ 'pr:py-[var(--pr-space-1)]': hasTags }">
+            <span
+              v-for="value in multiple && Array.isArray(currentValue) ? currentValue : []"
+              :key="value"
+              class="pr-combobox__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:wrap-anywhere"
+              :class="[disabled ? 'pr:bg-[var(--pr-color-surface)]' : 'pr:bg-[var(--pr-color-surface-subtle)]', size === 'lg' ? 'pr:text-[length:var(--pr-font-size-sm)]' : 'pr:text-[length:var(--pr-font-size-xs)]']"
             >
-              <X :size="10" aria-hidden="true" />
-            </button>
-          </span>
-          <ComboboxInput
-            v-bind="controlAttrs()"
-            :id="inputId"
-            class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
-            :class="hasTags ? undefined : 'pr:w-0'"
-            :display-value="multiple ? undefined : displayValue"
-            :placeholder="fieldPlaceholder"
-            :required="required && !hasValue"
-            :aria-required="required || undefined"
-            :aria-invalid="errorText ? 'true' : undefined"
-            :aria-describedby="describedBy"
-            :aria-activedescendant="activeDescendant"
-            @update:model-value="onSearchInput"
-            @focus="isFocused = true"
-            @blur="isFocused = false"
-          />
+              {{ labelFor(value) }}
+              <button
+                v-if="!disabled"
+                type="button"
+                class="pr-combobox__tag-remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+                :aria-label="messages.combobox.remove(labelFor(value))"
+                @click.stop="removeValue(value)"
+              >
+                <X :size="10" aria-hidden="true" />
+              </button>
+            </span>
+            <ComboboxInput
+              v-bind="controlAttrs()"
+              :id="inputId"
+              :data-pr-field="name"
+              class="pr-combobox__input pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)]"
+              :class="[fieldControlTextClass[size], hasTags ? 'pr:py-[var(--pr-space-1)]' : 'pr:py-[var(--pr-space-2)]', hasTags && !disabled ? 'pr:w-20' : 'pr:w-0']"
+              :display-value="multiple ? undefined : displayValue"
+              :placeholder="fieldPlaceholder"
+              :required="required && !hasValue"
+              :aria-required="required || undefined"
+              :aria-invalid="errorText ? 'true' : undefined"
+              :aria-describedby="describedBy"
+              :aria-activedescendant="activeDescendant"
+              @click.capture="selectLabel"
+              @input="onNativeInput"
+              @update:model-value="onSearchInput"
+              @focus="isFocused = true"
+              @blur="isFocused = false"
+            />
+          </div>
           <button
             v-if="hasValue && !disabled"
             type="button"
-            class="pr-combobox__clear pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+            class="pr-combobox__clear pr:inline-grid pr:size-6 pr:shrink-0 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
             :aria-label="messages.combobox.clear"
             @click.stop="clearValueAndFocus"
           >
             <X :size="14" aria-hidden="true" />
           </button>
-          <ChevronDown
-            class="pr-combobox__icon pr:shrink-0 pr:text-[color:var(--pr-color-text-muted)]"
-            :size="16"
+          <!-- For the mouse and the finger only: the field itself opens the list for the keyboard and the
+             screen readers. mousedown.prevent keeps the focus in the field; ::after reaches the edge of the box. -->
+          <ComboboxTrigger
+            class="pr-combobox__trigger pr:relative pr:-mx-1 pr:inline-grid pr:size-6 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:border-0 pr:bg-transparent pr:p-0 pr:text-[color:var(--pr-color-text-muted)] pr:after:absolute pr:after:-inset-y-1.5 pr:after:start-0 pr:after:-end-[var(--pr-space-2)] pr:disabled:cursor-not-allowed"
             aria-hidden="true"
-          />
+            @mousedown.prevent
+            @click.capture="selectLabel"
+          >
+            <ChevronDown class="pr-combobox__icon pr:shrink-0" :size="16" aria-hidden="true" />
+          </ComboboxTrigger>
         </ComboboxAnchor>
         <ComboboxPortal>
           <!-- collision-padding: keeps 8 px between the popup and the edges of a phone screen instead of touching them; the available-width/height variables of reka-ui cap it to the room left. -->
@@ -379,18 +475,24 @@ function labelFor(value: string) {
               <ComboboxEmpty v-if="!isRemote" class="pr-combobox__empty pr:py-[var(--pr-space-4)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">
                 {{ messages.common.noResults }}
               </ComboboxEmpty>
-              <ComboboxItem
-                v-for="option in visibleOptions"
-                :key="option.value"
-                class="pr-combobox__item pr:relative pr:flex pr:min-h-9 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-0 pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-50"
-                :value="option.value"
-                :disabled="option.disabled"
-              >
-                {{ option.label }}
-                <ComboboxItemIndicator class="pr-combobox__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
-                  <Check :size="14" aria-hidden="true" />
-                </ComboboxItemIndicator>
-              </ComboboxItem>
+              <ComboboxSection v-for="section in sections" :key="section.key" :group="section.group">
+                <ComboboxItem
+                  v-for="option in section.options"
+                  :key="option.value"
+                  class="pr-combobox__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-50"
+                  :value="option.value"
+                  :disabled="option.disabled"
+                >
+                  {{ option.label }}
+                  <ComboboxItemIndicator class="pr-combobox__item-indicator pr:absolute pr:right-[var(--pr-space-3)] pr:inline-flex pr:text-[color:var(--pr-color-primary)]">
+                    <Check :size="14" aria-hidden="true" />
+                  </ComboboxItemIndicator>
+                </ComboboxItem>
+              </ComboboxSection>
+              <!-- Announced on opening: a plain div here, as the status above. -->
+              <div v-if="isCut" class="pr-combobox__more pr:p-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">
+                {{ messages.combobox.more(MAX_SHOWN) }}
+              </div>
             </ComboboxViewport>
           </ComboboxContent>
         </ComboboxPortal>
@@ -405,7 +507,7 @@ function labelFor(value: string) {
       <input v-if="!multiple" type="hidden" :name="name" :value="typeof currentValue === 'string' ? currentValue : ''">
       <input v-for="value in Array.isArray(currentValue) ? currentValue : []" v-else :key="value" type="hidden" :name="name" :value="value">
     </template>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

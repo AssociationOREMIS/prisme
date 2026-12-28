@@ -1,0 +1,37 @@
+name: Stories in Firefox or Safari
+
+# CI only runs the stories in Chromium. To run by hand before a release, from the Actions tab: WebKit
+# is the engine of every iPhone. Not on pull requests, it blocks nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: Browser
+        type: choice
+        options: [firefox, webkit]
+        default: firefox
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}-${{ inputs.browser }}
+  cancel-in-progress: true
+
+jobs:
+  stories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BROWSER: ${{ inputs.browser }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps "$BROWSER"
+      - run: npm run "test:$BROWSER"

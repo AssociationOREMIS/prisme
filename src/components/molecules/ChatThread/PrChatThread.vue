@@ -2,6 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePrMessages } from '../../../i18n/context'
 
+/** @experimental No live app uses the chat components yet: they may change in a minor version. */
 export interface PrChatThreadProps {
   /** Name of the list for screen readers, `messages.chat.thread` (« Conversation ») by default. */
   label?: string

@@ -8,7 +8,7 @@ import { PrPagination } from '../components/molecules/Pagination'
 import { required, minLength } from '../composables/usePrForm'
 import { prMessagesEn } from './en'
 import { prMessagesFr } from './messages'
-import { resolvePrMessages } from './context'
+import { resolvePrMessages, usePrMessages } from './context'
 
 describe('resolvePrMessages', () => {
   it('is French without an override', () => {
@@ -25,6 +25,21 @@ describe('resolvePrMessages', () => {
 
   it('takes a whole pack', () => {
     expect(resolvePrMessages(prMessagesEn)).toEqual(prMessagesEn)
+  })
+})
+
+describe('usePrMessages', () => {
+  it('merges once per app: every component gets the same object', () => {
+    const seen: unknown[] = []
+    const Reader = defineComponent({ setup() { seen.push(usePrMessages()); return () => null } })
+
+    mount(() => [h(Reader), h(Reader)], {
+      global: { plugins: [[Prisme, { messages: { common: { close: 'Quitter' } } }]] },
+    })
+
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(seen[1])
+    expect(seen[0]).toMatchObject({ common: { close: 'Quitter' }, dataTable: { columns: 'Colonnes' } })
   })
 })
 

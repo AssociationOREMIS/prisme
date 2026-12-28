@@ -32,13 +32,14 @@ export interface PrCarouselProps {
    * (image, label, title, date, text), three on a wide screen, two on a tablet, one and a bit on a
    * phone, scrolled one card at a time by the buttons, by swiping or with the arrow keys: the news
    * of a public site. `testimonials`: a row of quote cards (quote, initial, name, role) that goes
-   * by slowly on its own, with a round arrow on each side; an arrow stops it for good, the pointer
-   * and the keyboard pause it, and it never moves on its own when less motion is asked.
+   * by slowly on its own, with a round arrow on each side and a button to pause it; an arrow or a
+   * finger on a card stops it too, the pointer and the keyboard pause it, and it never moves on its
+   * own when less motion is asked. A finger moves the cards.
    */
   variant?: 'default' | 'cards' | 'testimonials'
   /** `cards`: level of the card titles, `3` by default (under the section's `h2`). */
   headingLevel?: 2 | 3 | 4
-  /** `testimonials`: goes by on its own (`true` by default); `false` leaves only the arrows. */
+  /** `testimonials`: goes by on its own (`true` by default); `false` leaves only the arrows and the swipe. */
   autoplay?: boolean
   /** `testimonials`: seconds for one card to go by, slow enough to read it (`14` by default). */
   secondsPerCard?: number

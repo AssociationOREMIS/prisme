@@ -75,16 +75,17 @@ const textareaResizeClass: Record<NonNullable<PrTextareaProps['resize']>, string
   both: 'pr:resize',
 }
 
+// Read only: grey with dark text, as PrInput. The font comes from the reset, in a layer: an app's `font-mono` wins.
 const textareaControlClass = computed(() => [
-  'pr-textarea__control pr:min-h-24 pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:font-[inherit] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
+  'pr-textarea__control pr:min-h-24 pr:w-full pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:[&[readonly]]:bg-[var(--pr-color-surface-subtle)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
   props.size === 'lg'
     ? 'pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[1.0625rem] pr:leading-[1.6]'
-    : 'pr:p-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-normal)]',
+    : 'pr:p-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-field)] pr:leading-[var(--pr-line-height-normal)]',
   textareaResizeClass[props.resize],
 ])
 
-const fieldMessageClassBase = 'pr-textarea__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const fieldMessageClassBase = 'pr-textarea__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const hintMessageClass = `${fieldMessageClassBase} pr:text-[color:var(--pr-color-text-muted)]`
 const errorMessageClass = `${fieldMessageClassBase} pr-textarea__message--error pr-field-message--error pr:text-[color:var(--pr-color-danger)]`
 

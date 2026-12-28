@@ -24,7 +24,17 @@ describe('PrNavbar', () => {
     for (const variant of ['floating', 'default'] as const) {
       const header = mount(PrNavbar, { props: { variant, title: 'Formation' } }).find('header')
       expect(header.classes()).toContain('pr:sticky')
-      expect(header.classes()).toContain('pr:[@media(max-height:500px)]:relative')
+      expect(header.classes()).toContain('pr:[@media(max-height:31.25em)]:relative')
+      expect(header.classes()).toContain('pr:[@media(max-height:31.25em)]:top-auto!')
+    }
+  })
+
+  it('sizes its breakpoints in em, so that a larger text gets the menu sooner', () => {
+    const slots = { nav: '<a href="/a">A</a>', actions: '<a href="/b">B</a>', user: '<button>Theme</button>' }
+    for (const variant of ['floating', 'default'] as const) {
+      const html = mount(PrNavbar, { props: { variant, title: 'Formation' }, slots }).html()
+      expect(html).toContain('max-[48.75em]')
+      expect(html).not.toMatch(/(min|max)-\[\d+px\]/)
     }
   })
 

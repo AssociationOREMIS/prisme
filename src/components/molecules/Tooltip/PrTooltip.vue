@@ -14,6 +14,8 @@ export interface PrTooltipProps {
   align?: 'start' | 'center' | 'end'
   delayDuration?: number
   disabled?: boolean
+  /** The element the bubble points at, when it is not the one of the slot (PrButton mounts its tooltip beside itself). */
+  reference?: HTMLElement
 }
 
 withDefaults(defineProps<PrTooltipProps>(), {
@@ -22,13 +24,14 @@ withDefaults(defineProps<PrTooltipProps>(), {
   align: 'center',
   delayDuration: 250,
   disabled: false,
+  reference: undefined,
 })
 </script>
 
 <template>
   <TooltipProvider :delay-duration="delayDuration">
     <TooltipRoot :disabled="disabled">
-      <TooltipTrigger as-child>
+      <TooltipTrigger as-child :reference="reference">
         <slot />
       </TooltipTrigger>
       <TooltipPortal>

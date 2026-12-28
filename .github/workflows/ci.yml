@@ -27,6 +27,8 @@ jobs:
           cache: npm
 
       - run: npm ci
+      # Only what the apps install with Prisme: a fault in a development tool does not block a pull request.
+      - run: npm audit --omit=dev --audit-level=high
       # Chromium is cached per Playwright version. On a hit nothing is installed: the runner image
       # ships Google Chrome, so the system libraries are already there, and the apt step of
       # --with-deps (which sometimes hangs for minutes on the mirrors) only runs on a miss.
@@ -47,3 +49,5 @@ jobs:
       - name: Test (one rerun if the browser drops)
         run: timeout 10m npm run test || { echo "::warning::Tests failed or hung, rerunning once"; timeout 10m npm run test; }
       - run: npm run build
+      # The tests read src/, the apps get dist/: the built package, tried in a small Vite project.
+      - run: npm run check:package

@@ -253,4 +253,86 @@ describe('prAnnotatedText', () => {
     expect(wrapper.findAll('mark[data-annotation-id]').map(mark => mark.attributes('data-annotation-id'))).toEqual(['a1'])
     expect(wrapper.emitted('orphans')?.at(-1)).toEqual([[saved[1]]])
   })
+
+  describe('comment being written', () => {
+    // Heard by listeners: test-utils forgets the events of a component once it is unmounted.
+    function heard() {
+      const updates: PrAnnotation[][] = []
+      const drafts: (PrAnnotation[] | null)[] = []
+      const listeners = { 'onUpdate:modelValue': (value: PrAnnotation[]) => updates.push(value), 'onDraft': (value: PrAnnotation[] | null) => drafts.push(value) }
+      return { updates, drafts, listeners }
+    }
+    async function comment(wrapper: Wrapper, text: string) {
+      await select(wrapper, 'Hier')
+      await wrapper.find('[data-action="start-comment"]').trigger('click')
+      await wrapper.find('textarea').setValue(text)
+    }
+
+    it('is told as it is typed with the id it is saved under, then `null`', async () => {
+      const { drafts, listeners } = heard()
+      const wrapper = await setup({ modelValue: saved, ...listeners })
+      await comment(wrapper, 'Quand ?')
+      const pending = drafts.at(-1)!
+      expect(pending).toHaveLength(3)
+      expect(pending[2]).toMatchObject({ comment: 'Quand ?', quote: { exact: 'Hier' } })
+
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('update:modelValue')).toEqual([[pending]])
+      expect(drafts.at(-1)).toBeNull()
+    })
+
+    it('is not doubled when the app already put it in the v-model', async () => {
+      const { drafts, listeners } = heard()
+      const wrapper = await setup({ modelValue: [], ...listeners })
+      await comment(wrapper, 'Quand ?')
+      await wrapper.setProps({ modelValue: drafts.at(-1)! })
+      await wrapper.find('form').trigger('submit')
+      expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toHaveLength(1)
+    })
+
+    it('is discarded with « Annuler », and an unchanged one says nothing', async () => {
+      const { updates, drafts, listeners } = heard()
+      const wrapper = await setup({ modelValue: saved, list: true, keepDraft: true, ...listeners })
+      await comment(wrapper, 'Quand ?')
+      await wrapper.findAll('button').find(item => item.text() === 'Annuler')!.trigger('click')
+      expect(drafts).toHaveLength(2)
+      expect(drafts[1]).toBeNull()
+
+      await wrapper.findAll('.pr-annotated-text__list-item')[0].trigger('click')
+      await wrapper.find('[data-action="comment"]').trigger('click')
+      await wrapper.find('textarea').setValue('Isolement ')
+      wrapper.unmount()
+      expect(drafts).toHaveLength(2)
+      expect(updates).toEqual([])
+    })
+
+    it('goes away with the component, unless `keepDraft`', async () => {
+      const dropped = heard()
+      const first = await setup(dropped.listeners)
+      await comment(first, 'Perdu')
+      first.unmount()
+      expect(dropped.updates).toEqual([])
+      expect(dropped.drafts.at(-1)).toBeNull()
+
+      const kept = heard()
+      const onCreate = vi.fn()
+      const second = await setup({ keepDraft: true, onCreate, ...kept.listeners })
+      await comment(second, 'Gardé')
+      second.unmount()
+      expect(kept.updates).toEqual([[expect.objectContaining({ comment: 'Gardé' })]])
+      expect(onCreate).toHaveBeenCalledOnce()
+      expect(kept.drafts.at(-1)).toBeNull()
+    })
+
+    it('is saved when another highlight is opened', async () => {
+      const wrapper = await setup({ modelValue: saved, list: true })
+      await wrapper.findAll('.pr-annotated-text__list-item')[0].trigger('click')
+      await wrapper.find('[data-action="comment"]').trigger('click')
+      await wrapper.find('textarea').setValue('Isolement, à relier au groupe')
+      await wrapper.findAll('.pr-annotated-text__list-item')[1].trigger('click')
+
+      expect(wrapper.emitted('update')).toEqual([[{ ...saved[0], comment: 'Isolement, à relier au groupe' }, saved[0]]])
+      expect(wrapper.find('.pr-annotated-text__panel').text()).toContain('Passage 2')
+    })
+  })
 })

@@ -4,6 +4,21 @@ Prisme est la bibliotheque UI Vue 3 officielle des applications web OREMIS.
 
 Elle fournit des composants, des styles et des tokens de design pour construire des interfaces coherentes dans l'ecosysteme OREMIS.
 
+## Sommaire
+
+- **Commencer** : [Requirements](#requirements), [Typographie](#typographie), [Changer une couleur de Prisme](#changer-une-couleur-de-prisme), [Usage](#usage), [Composants controles](#composants-controles-v-model), [Textes et langue](#textes-et-langue)
+- **Formulaires** : [usePrForm](#formulaires-useprform), [Formulaire en onglets](#formulaire-en-onglets-prtabs-keep-mounted), [Un bouton a cote d'un champ](#un-bouton-a-cote-dun-champ-slot-append), [Plusieurs reponses a une question](#plusieurs-reponses-a-une-question-prcheckboxgroup), [Grille d'evaluation](#grille-devaluation-prrubric), [Recherche cote serveur](#recherche-cote-serveur-prcombobox), [Tableau a remplir](#tableau-a-remplir-preditabletable), [Fichiers](#fichiers--apercus-ordre-et-champs-par-fichier-prfileupload), [Enregistrement automatique](#enregistrement-automatique-useprautosave-prsavestatus), [Epreuves chronometrees](#epreuves-chronometrees-prcountdown), [Modifications non enregistrees](#modifications-non-enregistrees-useprunsavedguard)
+- **Texte riche** : [PrRichTextEditor](#prrichtexteditor), [Variante blocs](#variante-blocs-variantblocks), [Accessibilite de l'editeur](#accessibilite-de-lediteur-et-du-contenu-produit), [Lire et annoter un texte](#lire-et-annoter-un-texte-prannotatedtext)
+- **Images, videos et PDF** : [Images a agrandir](#images-a-agrandir-primageviewer), [Zones sur une image](#zones-sur-une-image-primageannotator), [Texte pas encore enregistre](#texte-pas-encore-enregistre-draft-keep-draft), [Video et audio](#video-et-audio-avec-reperes-prmediaplayer), [PDF](#lire-preparer-et-signer-un-pdf-oremisprismepdf), [Signer](#signer-prsignaturepad)
+- **Affichage** : [Boutons d'action](#boutons-daction-action), [En-tetes de page et de carte, fiches](#en-tetes-de-page-et-de-carte-fiches), [Listes a reordonner](#listes-a-reordonner-prsortablelist), [Tableaux sans cadre](#tableaux-sans-cadre-prtable-variantborderless), [Tableaux en cartes sur telephone](#tableaux-en-cartes-sur-telephone-prtable-stacked), [Tableau pagine par le serveur](#tableau-pagine-par-le-serveur-prdatatable-server-side), [Journal d'evenements](#journal-devenements-prtimeline), [Toasts depuis le code](#toasts-depuis-le-code-useprtoast)
+- **Mise en page** : [Sidebar sur telephone](#sidebar-sur-telephone-mobile), [Groupes d'entrees dans la sidebar](#groupes-dentrees-dans-la-sidebar-prsidebarsection), [Largeur des fenetres et des volets](#largeur-des-fenetres-et-des-volets-size), [Fermer une fenetre en cliquant a cote](#fermer-une-fenetre-en-cliquant-a-cote), [Superposition des couches](#superposition-des-couches---pr-z-), [Un dossier a cote du travail](#un-dossier-a-cote-du-travail-prworkspace), [Empiler plusieurs composants Prisme verticalement](#empiler-plusieurs-composants-prisme-verticalement)
+- **Accessibilite** : [Ce que Prisme fait, ce que l'app doit fournir](#accessibilite-rgaa-412-wcag-22-aa)
+- **Sites publics** : [Vue d'ensemble](#sites-publics), [Charte](#charte-oremis-data-pr-brandcharte), [En-tete et pied de page](#en-tete-et-pied-de-page), [Mise en page](#mise-en-page), [Liens et Vue Router](#liens-et-vue-router), [Services tiers](#services-tiers), [Securite des personnes aidees](#securite-des-personnes-aidees), [Chat](#chat)
+- **Laravel Blade** : [Installation](#laravel-blade), [app.use(Prisme)](#enregistrement-global-avec-appuseprisme), [registerPrisme](#chargement-a-la-demande-avec-registerprisme-recommande-pour-blade), [Squelettes de chargement](#squelettes-de-chargement), [Quand un fichier ne se charge pas](#quand-un-fichier-ne-se-charge-pas), [HTML lisible sans JavaScript](#html-lisible-sans-javascript-pr-crawlable), [Navigation sans rechargement](#navigation-sans-rechargement-navigation-swap-par-defaut), [Pagination d'une liste Laravel](#pagination-dune-liste-laravel), [Eviter le flash de theme](#eviter-le-flash-de-theme-fouc-en-blade), [Isoler Prisme dans une autre page](#isoler-prisme-dans-une-page-qui-utilise-un-autre-framework-css-bootstrap-etc)
+- **Versions** : [Versions et compatibilite](#versions-et-compatibilite), [Classes stables](#classes-stables), [Passer de 0.x a 1.0](#passer-de-0x-a-10), [Publier une version](#publier-une-version)
+
+La documentation de chaque composant, avec des exemples : [Storybook](https://associationoremis.github.io/prisme/).
+
 ## Requirements
 
 1. Node 24 ou plus recent.
@@ -28,17 +43,46 @@ import '@oremis/prisme/styles.css'
 
 Avec `mountPrismeIsolated()`, chargez la police dans le document hote (import ci-dessus dans l'entree JS de la page), pas dans l'option `styles` : les navigateurs Chromium ignorent les `@font-face` declares a l'interieur d'un shadow root. Une fois declaree dans la page, la police est utilisable dans le shadow DOM.
 
-## Usage
+## Changer une couleur de Prisme
 
-1. Installez le package.
+Les couleurs, les espacements et les coins sont des variables CSS (`--pr-*`). Pour en changer une dans une app, visez `html[data-pr-theme]` dans votre CSS :
 
-```bash
-npm install @oremis/prisme
+```css
+/* resources/css/app.css */
+/* La meme valeur dans les deux themes. */
+html[data-pr-theme] {
+  --pr-radius-lg: 1rem;
+}
+
+/* Une couleur differente dans chaque theme. */
+html[data-pr-theme="light"] { --pr-color-navbar: #0b3b6f; }
+html[data-pr-theme="dark"] { --pr-color-navbar: #071f3b; }
 ```
 
-2. Importez les styles.
+- **Un simple `:root` ne suffit pas** : il ne marche que si le CSS de l'app est charge apres celui de Prisme. Dans nos apps c'est l'inverse, `styles.css` est importe par `app.ts`, apres `app.css`.
+- **Avec la charte** (`data-pr-brand="charte"`), les couleurs qu'elle redefinit demandent `html[data-pr-brand="charte"][data-pr-theme]`.
+- **Un bloc qui a son propre theme** (`PrSection` avec `background`, toujours sombre) reprend les couleurs de Prisme. Pour le changer aussi, ajoutez `html [data-pr-theme]` (avec l'espace) a la regle.
+- L'attribut `data-pr-theme` est pose sur `<html>` par `getPrThemeInitScript()` ou `usePrTheme()`.
+- **Les coins** : dans Chrome et Edge, ils sont dessines en squircle (une courbe plus douce qu'un arc de cercle). Un rond ecrit dans le CSS d'une app (`border-radius: 50%` ou `999px`) y devient un carre arrondi : ajoutez `corner-shape: round` a cet element. La classe `rounded-full` et `var(--pr-radius-full)` ecrit dans une classe Tailwind restent ronds sans rien faire.
+- Verifiez le contraste de la nouvelle couleur, en clair et en sombre : les tests de Prisme ne portent que sur ses propres couleurs.
+- Dans un shadow root, voir [Theme](#theme).
+
+### Les variables seules (`tokens.css`)
+
+Pour une page ou un petit module qui n'utilise aucun composant (une bulle posee sur un autre site), `@oremis/prisme/tokens.css` contient seulement les variables `--pr-*` et les themes clair et sombre, environ 4 ko compresses au lieu de 29 pour `styles.css`. Il fonctionne aussi dans un shadow root (`import tokens from '@oremis/prisme/tokens.css?inline'`). Il ne contient ni la charte (`data-pr-brand`), ni les polices, ni le `font-family` de la page. Dans un shadow root, il laisse aussi entrer les reglages de texte de la page hote (taille, majuscules, espacement, alignement...) : fixez vous-meme `font-size`, `text-transform`, `letter-spacing`, `text-align`... sur `:host`. Inutile avec `styles.css`, qui a deja tout.
+
+## Usage
+
+1. Installez le package. Tant que la 1.0.0 n'est pas sortie, gardez `@next` : sans lui, npm installe la 0.23, une ancienne version ou il manque une grande partie de ce qui suit.
+
+```bash
+npm install @oremis/prisme@next
+```
+
+2. Importez les polices et les styles.
 
 ```ts
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 ```
 
@@ -115,7 +159,22 @@ const save = () => handleSubmit(() => axios.post('/benevoles', { name: fields.na
 
 Quand `handleSubmit` refuse l'envoi (regles ou 422), le focus va au premier champ en erreur : au clavier ou avec un lecteur d'ecran, on arrive directement sur ce qu'il faut corriger. Le champ est cherche dans le formulaire qui a le focus ; avec plusieurs formulaires ou un envoi declenche ailleurs, passez-le : `usePrForm(schema, { form: formRef })`. `focusOnError: false` desactive ce comportement.
 
+Un champ en erreur est verifie de nouveau a chaque changement de sa valeur : son message part des que la valeur est bonne. Un champ sans erreur n'est jamais verifie pendant la saisie. Un second `handleSubmit` pendant un envoi est ignore (il rend `false`). Toutes les regles sauf `required()` acceptent un champ vide, `min` et `max` compris.
+
 `PrErrorSummary` liste les erreurs au-dessus du formulaire, annoncees des leur apparition (`role="alert"`) : « Email : Adresse email invalide » grace au `label` de chaque champ. En Blade, il prend des messages simples (`<pr-error-summary :errors='@json($errors->all())'></pr-error-summary>`) ou, mieux, le sac d'erreurs de Laravel : `:errors='@json($errors->toArray())'`. Chaque message qui connait son champ devient alors un lien qui place le focus dans le champ (trouve par son `id`, puis par son `name`, `documents.0` comme `documents[]`), sur le modele de GOV.UK. `focus-on-show` place le focus sur le resume a son apparition, pour qu'un lecteur d'ecran le lise et que le clavier enchaine sur ses liens ; sans lui, `usePrForm` place le focus dans le premier champ en erreur.
+
+### Formulaire en onglets (`PrTabs keep-mounted`)
+
+Par defaut, `PrTabs` retire de la page les panneaux caches : ce qui y etait saisi est perdu et n'est pas envoye. Pour un formulaire (Blade surtout) reparti dans des onglets, ajoutez `keep-mounted` : les champs de tous les onglets gardent leur valeur et partent avec le formulaire.
+
+```blade
+<pr-tabs :tabs='@json($tabs)' default-value="identity" keep-mounted aria-label="Fiche du bénévole">
+    <template #identity><pr-input name="first_name" label="Prénom"></pr-input></template>
+    <template #contact><pr-input name="phone" label="Téléphone"></pr-input></template>
+</pr-tabs>
+```
+
+Attention aux champs `required` : vide dans un onglet cache, un tel champ bloque l'envoi sans aucun message, car le navigateur ne peut pas y placer le focus. Mettez `novalidate` sur le formulaire et laissez le serveur verifier.
 
 ### Toasts depuis le code (`usePrToast`)
 
@@ -130,6 +189,10 @@ toast({ title: 'Connexion perdue', variant: 'danger', actionLabel: 'Reessayer', 
 ```
 
 Un toast `danger` reste affiche jusqu'a ce qu'on le ferme, les autres disparaissent apres 5 s (`duration`). Au-dela de quatre toasts, les plus anciens se ferment. Avec plusieurs `PrToastProvider` sur la page, seul le premier affiche ces toasts.
+
+Les messages de la page (`<pr-toast>`) et les toasts de `usePrToast` s'empilent dans le meme coin, et ils evitent tout seuls `PrFab` et `PrQuickExit`. Si le coin en bas a droite est deja pris (le bouton d'envoi d'un chat), `position="top-right"` sur le `PrToastProvider` les place en haut, sous la navbar. Deux variables CSS reglent la distance au bord : `--pr-toast-offset-top` et `--pr-toast-offset-bottom`, par exemple pour une barre fixe de votre app.
+
+Un toast montre pendant qu'une fenetre est ouverte est lu par les lecteurs d'ecran, et la touche F8 y mene. Une fois le toast ferme, on reprend la ou on en etait dans la fenetre. Pour une erreur a corriger dans la fenetre, preferez quand meme un `PrAlert` dans la fenetre.
 
 ### Epreuves chronometrees (`PrCountdown`)
 
@@ -192,6 +255,9 @@ async function handIn() {
 | `debounce` | 1000 | Pause de saisie (ms) avant l'envoi. |
 | `serverSavedAt` | | Date du dernier enregistrement cote serveur (ms, `Date` ou ISO). La copie du navigateur, si elle n'a jamais atteint le serveur, la remplace au demarrage quand elle est plus recente ; sans elle, des que la copie n'a jamais atteint le serveur. Une copie deja envoyee n'est jamais restauree. |
 | `retryDelay` / `maxRetryDelay` | 2000 / 60000 | Premier delai avant un nouvel essai, double a chaque echec, et son plafond. |
+| `flushOnStop` | `false` | Envoie la derniere modification quand le composant est retire avant la fin de la pause (changement d'ecran). |
+
+Sans `flushOnStop`, une frappe faite juste avant de changer d'ecran n'est pas envoyee : elle reste dans la copie du navigateur, ou elle est perdue sans `storageKey`. Avec l'option, un dernier envoi part tout de suite (apres celui en cours s'il y en a un), sans nouvel essai en cas d'echec et jamais hors ligne : gardez `storageKey` pour ces cas et pour un onglet ferme. Si l'envoi en cours echoue, seule une modification faite depuis part encore. Apres un appel volontaire a `stop()`, meme une fois le composant retire (reponse 409 de l'envoi en cours, par exemple), plus rien n'est envoye.
 
 Il renvoie `status` (`idle`, `saving`, `saved`, `offline`, `error`), `lastSavedAt`, `pending` (des changements que le serveur n'a pas encore, pour prevenir avant de quitter la page), `restored` (la copie du navigateur a remplace la valeur du serveur), `error`, `flush()` (resout `true` quand le serveur a la valeur), `clear()` et `stop()` (appele tout seul avec le composant). Sans reseau (`navigator.onLine`), rien n'est tente : la valeur attend dans le navigateur et part des l'evenement `online`. Un `localStorage` indisponible (navigation privee, donnees du site bloquees) n'empeche pas l'envoi. La valeur doit etre du JSON (texte, nombres, tableaux, objets simples) ; une valeur modifiee pendant un envoi repart a la pause suivante.
 
@@ -258,6 +324,8 @@ Comme `PrCombobox`/`PrTagInput`, le contenu de l'editeur n'est pas un `<textarea
 <PrRichTextEditor v-model="content" name="body" />
 ```
 
+Sur telephone (moins de 640 px de large, ou un ecran tactile peu haut), la barre d'outils tient sur une seule ligne qui defile de cote : le texte garde l'ecran, clavier ouvert. Sur ordinateur elle passe a la ligne, tous les boutons visibles.
+
 #### Variante blocs (`variant="blocks"`)
 
 `variant="blocks"` donne un editeur facon Notion, pour les articles et les pages : des blocs, inseres par le menu « / », deplaces par leur poignee. `variant="toolbar"` (par defaut) ne change pas. La variante, comme `extensions`, est lue une seule fois, a la creation de l'editeur.
@@ -309,11 +377,12 @@ const slashItems: PrRichTextEditorSlashItem[] = [{
 
 - **Barre d'outils** : un seul arret de tabulation (motif "toolbar" de l'APG), fleches gauche/droite, Debut et Fin entre les boutons, Tab revient au dernier bouton utilise. Les boutons bascule (gras, italique, listes, encadres...) portent `aria-pressed`. Les boutons emoji et couleur ouvrent un menu (fleches, Debut/Fin, Entree choisit, Echap rend le focus au bouton), avec des noms d'emoji en francais (`messages.richTextEditor.emojiName`).
 - **Images** : apres l'envoi, un panneau sous la barre d'outils demande le texte alternatif, ou la case "Image decorative" (`alt=""`). Aucune image n'est inseree sans `alt`. Le bouton "Texte alternatif et taille de l'image" (actif quand une image est selectionnee) modifie l'`alt`, la legende facultative (`<figure>` et `<figcaption>`, affichee sous l'image) et la largeur (petite 240 px, moyenne 480 px, pleine largeur) : c'est l'alternative au clavier des poignees de redimensionnement, qui restent a la souris. Sous l'editeur, des avertissements signalent a l'auteur ce qu'il doit corriger : une image sans `alt` (contenu plus ancien), un titre qui saute un niveau (un « Sous-titre » sans « Titre » au-dessus, le texte commencant au niveau 2 sous le `h1` de la page) et un tableau sans ligne d'en-tete. `contentIssues(doc)` les compte pour une app qui monte son propre editeur. `insertImageFromFile(file)` ouvre ce panneau ; `insertImageFromFile(file, alt)` insere directement avec cet `alt`.
-- **Videos YouTube** : le titre de l'iframe est demande a l'insertion ("Video YouTube" par defaut).
+- **Images collees** : une capture d'ecran collee (Ctrl+V) suit le meme chemin que le bouton (`uploadImage`, puis le texte alternatif). Du texte copie de Word ou d'Excel reste du texte, meme si le presse-papiers contient aussi une image. Les images d'un HTML colle que personne d'autre ne pourrait ouvrir (`data:`, `file:`, `blob:`, `cid:`...) sont ecartees, avec un message ; une seule image est envoyee a la fois, un message le dit aussi ; celles deja enregistrees s'ouvrent toujours.
+- **Videos YouTube** : le titre de l'iframe est demande a l'insertion ("Video YouTube" par defaut). Une adresse d'un autre site est refusee, avec un message.
 - **Tableaux** : les cellules d'en-tete ont `scope="col"` (ligne d'en-tete) ou `scope="row"` (colonne d'en-tete). Le bouton "Legende et colonnes du tableau" (actif dans un tableau) ouvre un panneau : la legende (`<caption>`, RGAA 5.4), affichee au-dessus du tableau et lue en premier, et la largeur de la colonne courante (etroite 100 px, moyenne 200 px, large 320 px, automatique), l'alternative au clavier du glisser des bordures.
 - **Listes a cocher** : chaque case a un `aria-label` (le texte de la tache), dans l'editeur et dans le HTML enregistre, et une cible de 24 px.
 - **Encadres** : le HTML contient le sens de l'encadre en texte ("Attention :"), masque visuellement par la classe `pr-editor-sr-only` d'`editor-content.css`. Une page qui affiche ce HTML sans `editor-content.css` montre ce prefixe en clair.
-- **Liens** : soulignes dans `.pr-editor-content`.
+- **Liens** : soulignes dans `.pr-editor-content`. Le bouton complete l'adresse tapee (`https://` devant `www.oremis.fr`, `mailto:` devant un e-mail) et laisse `/page`, `#ancre` et `tel:` tels quels. Sans texte selectionne, l'adresse devient le texte du lien.
 - **Couleur du texte** : une palette fermee de six couleurs (rouge, orange, vert, bleu, violet, gris) dans un menu (`menuitemradio`, la couleur en cours est cochee), au lieu d'un selecteur libre. Chacune est lisible (4,5:1) sur les fonds clairs, et `editor-content.css` l'affiche dans une teinte plus claire en theme sombre. tiptap l'enregistre en `rgb(...)` (`style="color: rgb(185, 28, 28)"`) : le nettoyeur HTML doit garder la propriete `color`. `PR_TEXT_COLORS` (`@oremis/prisme/editor`) donne la palette. La couleur ne doit pas porter seule une information (RGAA 3.1).
 
 Les noeuds tiptap accessibles (`AccessibleImage`, `AccessibleYoutube`, `AccessibleTaskItem`, `AccessibleTable`, `ScopedTableHeader`) sont exportes par `@oremis/prisme/editor` (et `@oremis/prisme/tiptap/<nom>`), pour une app qui monte son propre editeur. Un nettoyeur HTML cote serveur (HTMLPurifier...) doit garder `alt`, `title` (iframe), `scope`, les elements `caption`, `figure` et `figcaption`, `aria-label` (cases), `class` et `data-callout-prefix`/`data-callout-content`, sinon ces informations sont perdues a l'affichage.
@@ -345,6 +414,7 @@ const annotations = ref<PrAnnotation[]>([]) // enregistrees avec la copie
 - **Surligner** : a la souris, au doigt (appui long) ou au clavier (Maj + fleches), un menu s'ouvre sous le passage : les etiquettes (`tags` : `value`, `label`, `color`, `underline`), sinon « Surligner », et « Commenter ». Tab y va depuis le texte, Echap revient au texte. Un choix emet `create` et `update:modelValue` ; le menu du nouveau surlignage s'ouvre (« Ajouter un commentaire », « Changer l'etiquette », « Supprimer », qui emettent `update` et `remove`).
 - **Un surlignage** : un clic, ou Entree avec le curseur dessus, ouvre son menu et emet `select` (`null` a la fermeture). Plusieurs passages se chevauchent ? Le plus court s'ouvre, les autres sont proposes dans son menu. Avec `list`, la liste sous le texte (numero, etiquette, citation, commentaire) mene a chaque passage ; le slot `list` (`{ items, orphans, open }`) la remplace, `openAnnotation(id)` (expose) fait de meme depuis l'app. Le slot `annotation` ajoute du contenu au menu d'un surlignage.
 - **Par phrase** (`select-by="sentence"`), pour le toucher et le clavier : un appui sur une phrase la prend en entier, les fleches passent de phrase en phrase (Maj pour en prendre plusieurs, Debut et Fin), Entree ou Espace ouvrent le menu. Les phrases sont decoupees par `Intl.Segmenter` (dans la langue de `locale`, celle des messages par defaut), par la ponctuation sans lui. Une selection a la souris s'etend aux phrases entieres.
+- **Commentaire en cours d'ecriture** : ouvrir un autre passage l'enregistre, « Annuler » l'abandonne. L'evenement `draft` et `keep-draft` : voir [Texte pas encore enregistre](#texte-pas-encore-enregistre-draft-keep-draft).
 - **`readonly`** : le resultat montre au candidat, sans ajout ni modification ; chaque surlignage s'ouvre toujours pour lire son etiquette et son commentaire.
 - **Le texte** (`content`) : le HTML de `PrRichTextEditor` ou du JSON tiptap. `extensions` ajoute les blocs d'une app. Un nouveau `content` retrouve les annotations dans le nouveau texte.
 
@@ -367,6 +437,17 @@ Pour les actions courantes, `action` regle l'icone, le libelle et le ton en une 
 ```
 
 Actions disponibles (`prButtonActions`) : `view`, `edit`, `delete`, `remove`, `reject`, `approve`, `add`, `duplicate`, `copy`, `download`, `upload`, `search`, `history`, `back`, `more`. `delete`, `remove` et `reject` sont rouges (`tone="danger"`). `label`, `icon`, `tone` et `variant` remplacent ceux de l'action ; un texte dans le bouton s'affiche apres l'icone. Sans `action`, `icon` ajoute une icone Lucide et `label` nomme un bouton qui n'a qu'une icone.
+
+Pendant `loading`, l'indicateur d'attente recouvre le texte du bouton. `loading-label="Connexion…"` montre a la place ce texte a cote de l'indicateur. Un lien en `loading` perd son adresse : au clic, naviguez vous-meme, sauf si la personne ouvre un nouvel onglet ou une nouvelle fenetre (Ctrl, Cmd ou Maj + clic). Remettez `loading` a `false` sur l'evenement `pageshow` pour le retour arriere.
+
+```js
+function onClick(event) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return
+  event.preventDefault()
+  loading.value = true
+  window.location.assign(href)
+}
+```
 
 ### En-tetes de page et de carte, fiches
 
@@ -402,6 +483,22 @@ Actions disponibles (`prButtonActions`) : `view`, `edit`, `delete`, `remove`, `r
 ```
 
 Sans le slot, le champ est dispose comme avant. Un `PrCombobox` a valeur unique a la meme hauteur qu'un `PrInput` ou un `PrSelect` voisin.
+
+`size="lg"` agrandit un champ pour les formulaires d'un site public (50 px de haut, texte de 17 px, libelle de 16 px). Tous les champs l'acceptent : `PrInput`, `PrTextarea`, `PrSelect`, `PrCombobox`, `PrDatePicker`, `PrNumberInput`, `PrTagInput`, `PrFileUpload`, `PrCheckbox`, `PrCheckboxGroup`, `PrRadioGroup` et `PrSwitch`.
+
+### Des options classees par groupe (`PrSelect`, `PrCombobox`)
+
+Une option peut porter un `group` : les options du meme groupe sont listees ensemble, sous son nom, qu'un lecteur d'ecran lit avec elles. Celles qui n'en ont pas restent a leur place, hors de tout groupe. Le formulaire envoie la meme chose.
+
+```js
+const formations = [
+  { label: 'Aucune', value: '' },
+  { label: 'Accueillir la parole', value: '12', group: 'Ecoute' },
+  { label: 'Reconnaitre le harcelement', value: '15', group: 'Reperage' },
+]
+```
+
+`PrSelect` accepte une option vide, `{ label: 'Aucune', value: '' }` : inutile de passer par une valeur comme `none`. `PrCombobox` ne l'accepte pas : son bouton « Effacer » vide le champ.
 
 ### Plusieurs reponses a une question (`PrCheckboxGroup`)
 
@@ -597,14 +694,27 @@ Le benevole trace des rectangles sur une image du dossier (une capture fictive, 
 
 - **Valeur** : un tableau de zones `{ id, x, y, width, height, tag?, comment? }`, en **pourcentage de l'image** (0 a 100) : les zones restent au bon endroit a toutes les tailles d'ecran, et se comparent telles quelles aux zones attendues du formateur. Deux decimales. Les zones recues sont verifiees et ramenees dans l'image. `v-model` ou `default-value` ; `name` envoie le tableau en JSON dans un champ cache (`json_decode($request->input('zones'), true)` cote Laravel). Une nouvelle zone a un `id` `zone-...` que l'app peut remplacer par le sien.
 - **Tracer** : le bouton « Tracer une zone » (`aria-pressed`) active le mode trace ; glisser sur l'image dessine un rectangle. Le mode reste actif pour en tracer plusieurs, comme l'outil de Paint. `touch-action: none` n'est pose sur l'image que dans ce mode : hors mode, le doigt fait defiler la page. Un trace plus petit que `min-size` (2 % par defaut) ne cree rien.
-- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover ; Suppr ou le bouton « Supprimer » la retirent.
+- **Modifier** : appuyer sur une zone la choisit ; la zone choisie se deplace en la glissant et se redimensionne par ses quatre coins (24 px a la souris, 44 px sur ecran tactile ; autour d'une petite zone, pour que son milieu serve toujours a la deplacer, sauf en mode trace ou elles restent sur les coins pour laisser tracer juste a cote). Au doigt, le premier appui ne fait que choisir la zone, pour ne pas bloquer le defilement. Echap pendant un glisser remet la zone en place. Double clic, Entree ou le bouton « Modifier » de la liste ouvrent l'etiquette (boutons radio, `tags`) et le commentaire dans un popover (toucher a cote ou Echap enregistre ce qui a change, « Annuler » l'abandonne) ; Suppr ou le bouton « Supprimer » la retirent.
 - **Clavier** : « Ajouter une zone » cree un carre de 20 % au centre (decale pour les suivants) et lui donne le focus. Chaque zone est un bouton et un arret de Tab, dans l'ordre des numeros : un « roving tabindex » aurait pris les fleches, qui servent ici a deplacer. Sur une zone : fleches = deplacer de 1 %, Maj + fleches = redimensionner (bords droit et bas), Ctrl (ou Cmd) en plus = pas de 10 %, Entree ou Espace = etiquette et commentaire, Suppr ou Retour arriere = supprimer (le focus va a la zone suivante, sinon a la precedente, sinon a « Ajouter une zone »). L'aide est ecrite sous l'image (une autre aide sur ecran tactile) et liee a chaque zone (`aria-describedby`). Les zones ne sortent jamais de l'image.
 - **Lisible sans voir l'image** : chaque zone porte un numero (badge) et une bordure, et s'appelle « Zone 2, Moquerie » ; la couleur de l'etiquette n'est jamais seule. La liste sous l'image reprend numero, etiquette et commentaire, avec les boutons Modifier et Supprimer. Annonces polies : zone ajoutee, deplacee ou redimensionnee (une fois les touches relachees, avec la position en %), enregistree, supprimee.
 - **Lecture seule** : ni outils ni boutons de liste ; une zone ouvre un popover qui lit son etiquette et son commentaire.
 - **En grand** : « Agrandir » (`expandable`, actif par defaut) ouvre l'image et ses zones dans un `PrDialog` `size="full"`, ou tout se modifie de la meme facon. `image-max-height` limite la hauteur de l'image (`32rem`), sa largeur suit ; `width` et `height` gardent sa place avant le chargement.
 - `max-zones` : au-dela, « Ajouter » et « Tracer » sont `aria-disabled` et un message dit pourquoi ; le compteur affiche « 3 zones sur 5 ».
 - Choix technique : des boutons HTML positionnes en pourcentage sur l'image, plutot qu'un calque SVG. Ils suivent l'image a toutes les tailles sans recalcul ni `viewBox`, prennent le focus, un nom et un contour de focus comme tout bouton, et le numero est du texte de la page (pas de bordure deformee par un `preserveAspectRatio="none"`).
+- `draft` et `keep-draft` : voir ci-dessous.
 - Pas encore dans le zoom de `PrImageViewer` : l'agrandissement passe par la fenetre plein ecran du composant. Tracer sur une image zoomee et deplacee (calque dans la transformation de la visionneuse) reste a faire.
+
+### Texte pas encore enregistre (`draft`, `keep-draft`)
+
+`PrImageAnnotator`, `PrMediaPlayer` et `PrAnnotatedText` ont un petit formulaire (commentaire, repere) avec « Enregistrer » et « Annuler ». Deux ajouts facultatifs evitent de perdre un texte commence quand l'etape change ou que le temps finit :
+
+- **`@draft`** : au fil de la frappe, la valeur complete telle qu'elle serait une fois le texte enregistre, ou `null` quand il n'y a plus rien en attente (enregistre, annule, composant retire). L'app peut prevenir, ou la mettre dans son champ cache. L'ecouter a l'envoi du formulaire serait trop tard : le champ ne suit qu'au rendu suivant.
+- **`keep-draft`** : quand le composant disparait (`v-if`, changement d'etape), le texte commence est ajoute au `v-model` au lieu d'etre perdu. Avec `name` (`PrImageAnnotator`, `PrMediaPlayer`), il est aussi dans le champ cache. A activer en le disant a la personne : son texte est garde sans qu'elle ait appuye sur « Enregistrer ».
+
+```vue
+<PrMediaPlayer v-model="markers" title="Mise en situation" src="/scene.webm" allow-markers keep-draft @draft="pending = $event" />
+<input type="hidden" name="markers" :value="JSON.stringify(pending ?? markers)">
+```
 
 ### Video et audio avec reperes (`PrMediaPlayer`)
 
@@ -623,11 +733,12 @@ Un lecteur video ou audio pour les documents d'une etude de cas (mise en situati
 ```
 
 - **Media** : `src` ou `sources` (`[{ src, type }]`, le navigateur prend le premier format qu'il sait lire), `kind` `video` (par defaut) ou `audio`, `poster`, `duration` (en secondes, pour placer les reperes avant le chargement). `title` est obligatoire : il nomme le lecteur et le media. Jamais de lecture automatique ; `preload="metadata"`.
+- **Panne et attente** : l'evenement `error` part quand le media ne se charge pas (fichier absent, format non lu, connexion coupee). `show-error` affiche alors « Le media ne se charge pas » avec un bouton « Reessayer », qui reprend au meme endroit ; desactive par defaut, pour une app qui montre deja son propre message. Un indicateur d'attente apparait quand la lecture attend la connexion plus d'une demi-seconde.
 - **Sous-titres** (RGAA 4.3) : `tracks`, des fichiers WebVTT (`src`, `srclang`, `label`, `kind` `subtitles` ou `captions`, `default` pour les afficher des le depart). Un bouton « Sous-titres » (`aria-pressed`) les active, une liste choisit la langue s'il y a plusieurs pistes. Une video les affiche elle-meme (avec les reglages de sous-titres de la personne) ; un audio, sans image, ecrit le sous-titre en cours sous les controles. Une video sans `tracks` ou un media sans `transcript` le signale dans la console.
 - **Transcription** (RGAA 4.1) : `transcript`, un texte (des paragraphes separes par une ligne vide) ou des passages `[{ start, end?, text, speaker? }]`. Chaque passage commence par un bouton de son temps qui y place la lecture ; le passage en cours est mis en evidence (`aria-current`, sans annonce a chaque changement) et la boite de la transcription, qui defile seule, le garde en vue pendant la lecture (jamais la page, ni pendant qu'on y lit). Une recherche filtre les passages, accents et majuscules ignores (`transcript-search`, actif). A cote de la video a partir de 48rem de large **du composant** ; dessous et repliee derriere « Afficher la transcription » sous 42rem.
 - **Controles** : lecture/pause, reculer et avancer de 10 s, barre de position (curseur natif dont la valeur est dite en toutes lettres : « 1 minute 24 secondes sur 3 minutes »), temps ecoule et total (`1:24 / 3:05`, `h:mm:ss` au-dela d'une heure), son coupe et volume (le curseur est masque sous 28rem, les telephones ont leurs touches), vitesse 0,75, 1, 1,25 et 1,5 (`PR_MEDIA_PLAYER_RATES`), plein ecran pour la video (le lecteur entier, controles et reperes compris ; la video seule sur iPhone). Boutons de 44 px.
 - **Clavier**, quand le focus est dans le lecteur (et jamais dans un champ de saisie) : Espace ou K lecture/pause, fleches gauche et droite 5 s, haut et bas le volume, M le son, C les sous-titres, F le plein ecran. Espace sur un bouton reste le clic du bouton, les fleches sur un curseur le deplacent. La liste est rappelee sous le lecteur (« Raccourcis clavier ») et dans `aria-keyshortcuts`. Un clic sur l'image lance ou met en pause.
-- **Reperes** : `v-model` (ou `default-value`) est la liste `[{ id, time, label?, comment? }]`, renvoyee triee par temps (`sortMediaMarkers`). Avec `allow-markers`, « Poser un repere ici » met en pause (`pause-on-marker`, actif) et ouvre un titre et un commentaire au temps courant ; Entree enregistre, Echap annule. Chaque repere de la liste a un bouton « 1:24 » (lu « Aller a 1 minute 24 secondes »), « Modifier » et « Supprimer » ; il est aussi pose sur la barre de position, en bouton nomme (« Repere a 1 minute 24 secondes : Signal d'alerte »). Ajout, modification et suppression sont annonces poliment, et le focus va toujours quelque part d'utile. `readonly` montre les reperes et leurs commentaires sans les changer (la vue de l'examinateur).
+- **Reperes** : `v-model` (ou `default-value`) est la liste `[{ id, time, label?, comment? }]`, renvoyee triee par temps (`sortMediaMarkers`). Avec `allow-markers`, « Poser un repere ici » met en pause (`pause-on-marker`, actif) et ouvre un titre et un commentaire au temps courant ; Entree enregistre, Echap annule, ouvrir un autre repere enregistre celui en cours (`draft` et `keep-draft` : voir ci-dessus). Chaque repere de la liste a un bouton « 1:24 » (lu « Aller a 1 minute 24 secondes »), « Modifier » et « Supprimer » ; il est aussi pose sur la barre de position, en bouton nomme (« Repere a 1 minute 24 secondes : Signal d'alerte »). Ajout, modification et suppression sont annonces poliment, et le focus va toujours quelque part d'utile. `readonly` montre les reperes et leurs commentaires sans les changer (la vue de l'examinateur).
 - **Formulaire Blade** : `name` envoie les reperes en JSON dans un champ cache (`[]` sans repere, pour qu'une liste videe soit bien envoyee). Cote serveur : `'markers' => 'required|json'`, puis `json_decode($request->input('markers'), true)`.
 - **Telechargement** : desactive par defaut (`downloadable` ajoute un lien « Telecharger le media ») ; le menu contextuel de la video est retire. Le fichier reste accessible a qui cherche son adresse : la protection d'un document se fait cote serveur.
 - `play()`, `pause()`, `seek(secondes)` et `media` (l'element) sont exposes par une `ref`. `formatMediaTime` et `spokenMediaTime` donnent les temps ecrits et dits.
@@ -669,7 +780,7 @@ const fields = ref<PrPdfField[]>([])
 
 - **Un champ** : `{ id, type, page, x, y, width, height, recipient?, label?, required? }`. Types : `signature`, `initials`, `date`, `name`, `email`, `text`, `checkbox`. `date`, `name` et `email` sont remplis par l'app a la signature, jamais saisis.
 - **Les positions** sont en pourcentage (0 a 100) de la page **telle qu'elle est affichee**, depuis son coin haut gauche : recadree (CropBox) et tournee (`/Rotate`) comme le PDF le demande. `page` commence a 1. Le serveur qui ecrit sur le PDF doit partir de la meme page affichee, sinon les champs d'une page tournee seront mal places.
-- **Placer** : glisser un type sur la page, ou cliquer dessus pour le poser au milieu de la page vue. Un champ se glisse aussi d'une page a l'autre (les pages defilent pres des bords), et se redimensionne par ses coins. Au clavier : fleches, Maj + fleches (taille), Ctrl (plus vite), Page suivante et precedente, Entree (reglages), Suppr. Les reglages donnent aussi la page et la position en chiffres.
+- **Placer** : glisser un type sur la page (souris ou stylet), ou cliquer ou toucher pour le poser au milieu de la page vue. Au doigt, glisser depuis ces boutons fait defiler la page. Un champ se glisse aussi d'une page a l'autre (les pages defilent pres des bords), et se redimensionne par ses coins. Au clavier : fleches, Maj + fleches (taille), Ctrl (plus vite), Page suivante et precedente, Entree (reglages), Suppr. Les reglages donnent aussi la page et la position en chiffres.
 - Un avertissement nomme les signataires sans champ signature (`recipientsWithoutSignature(fields, recipients)` pour bloquer l'envoi). `readonly` montre les champs sans les changer. En Blade, `name` envoie les champs en JSON.
 
 ```vue
@@ -692,7 +803,7 @@ const fields = ref<PrPdfField[]>([])
 - « Champ suivant » mene au prochain champ obligatoire. La signature, faite une fois, est posee sur chaque autre champ d'un clic, jamais d'elle-meme. La changer la change partout.
 - **Le serveur ne croit pas ces valeurs** : il verifie que chaque id est bien un champ du signataire, que les champs obligatoires sont la, que l'image est un vrai PNG, et ecrit lui-meme la date, le nom et l'e-mail.
 
-`PrPdfViewer` seul : `src` (adresse, `File` ou octets), `v-model:page`, `height`, `thumbnails`, evenements `load` (les pages et leurs tailles) et `error` (`password` ou `invalid`), slot `page` pose sur chaque page. Seules les pages proches de l'ecran sont dessinees. Le texte de la page est selectionnable et lu par les lecteurs d'ecran ; une page scannee, sans texte, le dit.
+`PrPdfViewer` seul : `src` (adresse, `File` ou octets), `v-model:page`, `height`, `thumbnails`, evenements `load` (les pages et leurs tailles) et `error` (`password` ou `invalid`), slot `page` pose sur chaque page. Quand l'adresse ne repond pas (reseau coupe, erreur du serveur), un bouton « Reessayer » relance le chargement ; l'evenement reste `error` avec `invalid`, la cause en second. Seules les pages proches de l'ecran sont dessinees. Le texte de la page est selectionnable et lu par les lecteurs d'ecran ; une page scannee, sans texte, le dit.
 
 ### Signer (`PrSignaturePad`)
 
@@ -711,6 +822,57 @@ Pour les listes d'un tableau de bord, posees directement sur une carte ou sur la
 ```
 
 En Blade : `<table is="vue:pr-table" variant="borderless">`.
+
+### Sidebar sur telephone (`mobile`)
+
+Sous 780 px (48.75em : le seuil suit la taille de texte reglee dans le navigateur), `PrSidebar` devient une colonne d'icones de 70 px, avec en haut un bouton « Menu » qui l'ouvre avec les noms. Toucher une entree qui a des sous-items ouvre le menu sur ces sous-items.
+
+`mobile="drawer"` cache la colonne : la page prend toute la largeur, et `PrNavbar` affiche tout seul un bouton « Menu » devant le logo, meme quand `<pr-navbar>` et `<pr-sidebar>` n'ont aucun parent Prisme commun (page Blade). Il faut donc une `PrNavbar` sur la page. Rien ne change sur ordinateur.
+
+```blade
+<pr-sidebar mobile="drawer">...</pr-sidebar>
+
+{{-- Squelette de chargement : pas de colonne sur telephone non plus --}}
+<div class="pr-sk-page__sidebar pr-sk-page__sidebar--drawer" aria-hidden="true">...</div>
+```
+
+Sans `drawer`, le squelette garde sur telephone la place du bouton « Menu », pour que les icones ne descendent pas quand la page est prete. Un menu avec `:collapsible="false"` n'a pas ce bouton : ajoutez `pr-sk-page__sidebar--no-menu-button` au squelette.
+
+### Tableaux en cartes sur telephone (`PrTable stacked`)
+
+Un tableau plus large que son cadre s'estompe du cote ou des colonnes sont cachees. Avec `stacked`, il devient une carte par ligne quand il a moins de 48rem de large : les boutons d'une ligne restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte. Pas de lien ni de bouton dans l'en-tete, qui n'est alors lu que par les lecteurs d'ecran.
+
+```html
+<table is="vue:pr-table" caption="Certificats" stacked>
+  ...
+  <td data-label="Statut">...</td>
+```
+
+`min-width="36rem"` garde des colonnes lisibles autrement : sous cette largeur, le tableau defile de cote dans son cadre au lieu d'ecraser ses colonnes. Utile surtout pour un tableau a colonnes fixes (`table-layout: fixed`). Sans effet sur les cartes de `stacked`.
+
+### Tableau pagine par le serveur (`PrDataTable server-side`)
+
+Filtrer ou trier ramene aussi a la page 1 : une seule action peut changer deux valeurs. Un seul `watch` sur les quatre valeurs suffit, et ne fait qu'une requete par action (un appel dans chaque evenement en ferait deux). Quand c'est l'app qui change le tri, le filtre ou la taille de page (vue enregistree, bouton Retour), le tableau garde la page donnee par l'app : remettre `page` a 1 si besoin.
+
+```vue
+<script setup lang="ts">
+const page = ref(1)
+const pageSize = ref(15)
+const sort = ref<PrDataTableSort | null>(null)
+const filter = ref('')
+
+watch([page, pageSize, sort, filter], load, { immediate: true })
+</script>
+
+<template>
+  <PrDataTable
+    v-model:page="page" v-model:page-size="pageSize" v-model:sort="sort" v-model:filter="filter"
+    server-side :rows="rows" :total-rows="totalRows" :loading="loading" :columns="columns" caption="Bénévoles"
+  />
+</template>
+```
+
+Quand la page change et que le haut du tableau est hors de l'ecran, le tableau remonte a sa premiere ligne (sauf au clavier : le bouton qui a le focus reste visible). `keep-scroll-position` l'empeche.
 
 ### Groupes d'entrees dans la sidebar (`PrSidebarSection`)
 
@@ -768,7 +930,7 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 - `PrDataTable` : `caption` (et `caption-hidden` pour ne la garder que pour les lecteurs d'ecran), `aria-label`, `row-header-key` (la colonne qui nomme chaque ligne devient un en-tete de ligne), `actions-label` (nom du bouton d'actions de chaque ligne, « Actions pour » et la premiere colonne par defaut). `filter-label` affiche un libelle visible au-dessus du champ de recherche (RGAA 11.2) ; sans lui, le champ n'est nomme que par son placeholder, qui disparait des qu'on tape. Le tableau annonce le chargement, le nombre de resultats d'un filtre et la page atteinte.
 - `PrTable` : `caption-hidden`, `aria-label`.
 - `PrTabs`, `PrStepper`, `PrScrollArea` : `aria-label`. `PrAccordion`, `PrPopover` : `heading-level`. `PrTypography` : `as` (le style d'un `h2` sur un `h3`, par exemple).
-- `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7).
+- `PrSortableList` : `move-buttons` (actif par defaut), des boutons « Monter » / « Descendre » pour deplacer un element d'un seul clic, sans glisser (WCAG 2.5.7). Dans une liste de moins de 18rem de large (telephone, liste dans une liste), la poignee et ces boutons passent au-dessus du contenu, qui prend toute la largeur.
 - `PrFileUpload` : `hide-rejected`, pour masquer la liste des fichiers refuses quand l'app les affiche elle-meme. `sortable` pour changer l'ordre des fichiers sans glisser, et le slot `file` pour un texte alternatif par image (voir plus haut).
 
 **Mode contraste eleve (Windows)** : les etats portes par un fond (interrupteur, choix d'un groupe de boutons, onglet actif, page courante, jour choisi, barre de progression, entree active de la sidebar) prennent les couleurs systeme (`src/styles/forced-colors.css`).
@@ -778,6 +940,14 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 ### Largeur des fenetres et des volets (`size`)
 
 `PrDialog` et `PrSheet` prennent `size="sm" | "md" | "lg" | "xl"` (`md` par defaut, leur largeur d'avant). Une fenetre : 24, 34, 48 ou 64rem, par exemple `lg` pour un formulaire avec un exemple ou un tableau, `xl` pour agrandir une image. `PrDialog` prend aussi `size="full"` : tout l'ecran d'un telephone (100dvh, sans marge ni coins arrondis), presque tout celui d'un ordinateur (une marge de `--pr-space-4`), pour regarder un document de pres ; le corps defile toujours. Un volet lateral : 20, 26, 36 ou 48rem, par exemple `lg` pour un formulaire avec un editeur de texte riche ; en haut ou en bas, `size` regle sa hauteur. Les deux restent dans l'ecran sur mobile.
+
+### Fermer une fenetre en cliquant a cote
+
+Un clic ou un appui a cote d'un `PrDialog` le ferme tant que rien n'y a ete modifie. Des que la personne a change un champ (texte, case, liste, signature..., aussi dans un `PrPopover` ouvert depuis la fenetre), il reste ouvert : la croix, Echap et vos boutons le ferment toujours. Une app qui ecoute `@interact-outside` sur le `PrDialog` decide elle-meme : `event.preventDefault()` garde la fenetre ouverte, un ecouteur vide (`@interact-outside="() => {}"`) la laisse se fermer comme avant, par exemple pour demander une confirmation dans `@update:open`. Une fois le `<form>` envoye et remplace par un message sans champ (« Copie envoyee »), le clic a cote ferme de nouveau ; sans `<form>`, ajoutez l'ecouteur vide. Ne comptent pas comme une modification : l'ordre d'un `PrSortableList`, une mise en forme seule dans `PrRichTextEditor` sans `name`, les zones de `PrImageAnnotator` et les champs poses dans `PrPdfFieldEditor`. `PrSheet` se ferme toujours au clic a cote.
+
+### Focus a l'ouverture d'une fenetre
+
+Un `PrDialog` place le focus sur le champ marque `autofocus`, sinon sur son premier champ, jamais sur un bouton comme « Supprimer ». Dans un `PrRadioGroup` ou un `PrToggleGroup`, il va sur le choix coche, sinon sur le premier. Sur un ecran tactile, c'est la fenetre elle-meme qui le recoit, pour que le clavier ne s'ouvre pas tout seul. Sans champ, ou si le premier est plus bas que la partie visible, il va sur la croix (un champ marque `autofocus`, lui, est amene a l'ecran). Pour choisir vous-meme, ecoutez `@open-auto-focus` et appelez `event.preventDefault()`. `PrSheet` et `PrAlertDialog` transmettent aussi `class` et les evenements (`@interact-outside`, `@escape-key-down`, `@close-auto-focus`...).
 
 ### Superposition des couches (`--pr-z-*`)
 
@@ -810,7 +980,7 @@ Deux volets cote a cote, chacun avec son propre defilement : le dossier a consul
 - **Proportions** : `ratio` `5/7` (par defaut, le travail plus large), `1/1` ou `7/5`, la part du dossier d'abord. `min-pane-width` (`18rem`) est la largeur minimale de chaque volet. `framed` (actif) pose chaque volet sur une surface blanche bordee.
 - **Cote du dossier** : `reference-side="start"` (a gauche, par defaut) ou `end`. L'ordre du DOM suit le cote : la tabulation va toujours de gauche a droite, comme la lecture (RGAA 12.8). Avec le dossier a gauche, le clavier atteint le dossier avant les questions.
 - **Redimensionner** : `resizable` (desactive par defaut) ajoute un separateur (`role="separator"`, `aria-valuenow` en % de la largeur du dossier, de 20 a 80) : glisser au pointeur, fleches gauche et droite par pas de 5 %, Debut et Fin pour les limites. `storage-key` garde la largeur choisie dans le navigateur (`localStorage`). Un geste de glisser a toujours son equivalent au clavier (WCAG 2.5.7) ; la zone du separateur fait 24 px de large (2.5.8).
-- **Petit ecran** : sous `breakpoint` (720 px par defaut) **de largeur du composant**, pas de l'ecran (dans `PrAppShell`, la sidebar ouverte prend 280 px), seul le travail s'affiche. Un bouton « Voir le dossier » (`open-label`, avec `count` : une pastille et « 3 documents » pour les lecteurs d'ecran) reste colle en bas de l'ecran tant que le composant est visible, et prend sa propre place apres le travail : il ne cache jamais la fin du formulaire, et la page s'arrete au-dessus de lui quand un champ prend le focus (`scroll-padding-bottom`). Il ouvre le dossier dans un `PrSheet` (`sheet-side`, `bottom` par defaut ; `sheet-size`, `xl` par defaut, jamais plus haut que l'ecran) ; a la fermeture, le focus revient au bouton. `v-model:open` pilote le panneau ; `layout="columns"` ou `"single"` force une disposition.
+- **Petit ecran** : sous `breakpoint` (720 px par defaut) **de largeur du composant**, pas de l'ecran (dans `PrAppShell`, la sidebar ouverte prend 280 px), seul le travail s'affiche. Ce seuil vaut pour un texte de taille normale et grandit avec la taille de texte choisie dans le navigateur (1080 px a 150 %). Un bouton « Voir le dossier » (`open-label`, avec `count` : une pastille et « 3 documents » pour les lecteurs d'ecran) reste colle en bas de l'ecran tant que le composant est visible, et prend sa propre place apres le travail : il ne cache jamais la fin du formulaire, et la page s'arrete au-dessus de lui quand un champ prend le focus (`scroll-padding-bottom`). Il ouvre le dossier dans un `PrSheet` (`sheet-side`, `bottom` par defaut ; `sheet-size`, `xl` par defaut, jamais plus haut que l'ecran) ; a la fermeture, le focus revient au bouton sans faire defiler la page, et le panneau rouvre la ou la lecture s'etait arretee. `v-model:open` pilote le panneau ; `layout="columns"` ou `"single"` force une disposition.
 - **Un seul rendu du dossier** : le contenu du slot `reference` est monte une fois, puis deplace (`Teleport`) entre son volet et le panneau ouvert. L'onglet choisi, le defilement d'un texte ou une image agrandie sont gardes d'un affichage a l'autre, et quand la fenetre change de largeur. Un `iframe` (lecteur PDF) est recharge a chaque deplacement : le navigateur ne sait pas deplacer un `iframe` sans le recharger.
 - **Accessibilite** : chaque volet est une region nommee (`<section aria-label>`, `reference-label` « Dossier » et `main-label` « Travail » par defaut), pas un `<aside>` ni un second `<main>` : le composant se place dans le `<main>` de `PrAppShell`. Cote a cote, chaque volet prend le focus (`tabindex="0"`, anneau visible) pour defiler aux fleches meme sans lien ni champ. Quand la disposition change sous le focus, il n'est jamais perdu (du volet cache vers le bouton, du panneau ferme vers le volet). Aucun defilement horizontal a 320 px ; avec moins d'animations, le panneau s'ouvre sans glisser.
 
@@ -864,7 +1034,7 @@ Nouveaux tokens, dans tous les themes : `--pr-radius-xl` (1rem, grands blocs), `
 
 - `PrNavbar variant="floating"` : barre claire et arrondie, avec une ombre, qui flotte au-dessus de la page. Le logo couleur s'affiche en clair, le blanc en sombre (`logo-src`, `logo-src-dark`). Le slot `nav` place la navigation juste apres la marque.
   - `width="wide"` ou `narrow` : la barre se centre sur la largeur d'un `PrContainer` du meme nom, le logo aligne sur le texte des sections.
-  - **Mobile** : sous 780 px, la barre reste sur une ligne. Le slot `nav` et les actions (slot par defaut ou `actions`) passent dans un menu (`PrNavbarMenu`, bouton « Menu ») ; le slot `user` (theme, « Quitter vite ») reste dans la barre. Sous 400 px, le titre n'est plus lu que par les lecteurs d'ecran. `:mobile-menu="false"` garde l'ancien comportement (navigation sur sa propre ligne).
+  - **Mobile** : sous 780 px, la barre reste sur une ligne. Le slot `nav` et les actions (slot par defaut ou `actions`) passent dans un menu (`PrNavbarMenu`, bouton « Menu ») ; le slot `user` (theme, « Quitter vite ») reste dans la barre. Sous 400 px, le titre n'est plus lu que par les lecteurs d'ecran. Ces seuils suivent la taille du texte reglee dans le navigateur (780 px avec un texte normal, plus avec un texte agrandi). `menu-until="tablet"` garde le menu jusqu'a 1024 px, pour une barre dont les liens passeraient sur deux lignes sur une tablette. Une barre plus haute que 30 % de la fenetre ne suit plus le defilement. `:mobile-menu="false"` garde l'ancien comportement (navigation sur sa propre ligne).
   - Fond a 90 % avec un flou, opaque si l'utilisateur demande moins de transparence (`prefers-reduced-transparency`). L'ombre se renforce une fois la page defilee.
 - **Placer les zones (`layout`, les deux variantes)** : la liste, dans l'ordre, des zones de la barre. Par defaut `['brand', 'nav', 'spacer', 'actions', 'user']`. `spacer` prend la place libre et pousse ce qui suit au bout ; deux `spacer` centrent ce qui est entre eux. Tout autre nom est un slot de l'app (`<template #signaler>`), place comme les actions (et range dans le menu mobile de la barre flottante, dans l'ordre de `layout`). Une zone absente de la liste n'est pas affichee. L'ordre est aussi celui de la page : clavier et lecteurs d'ecran le suivent.
 
@@ -907,28 +1077,43 @@ Storybook, **Modeles / Site public** : des pages completes construites uniquemen
 
 ### Securite des personnes aidees
 
-- `PrQuickExit` : bouton « Quitter vite ». Il remplace la page par une page neutre (`href`, une recherche meteo par defaut) sans possibilite de revenir avec Precedent ; deux appuis sur Echap en moins d'une seconde font la meme chose (`:shortcut="false"` pour le desactiver). A mettre sur toute page lue par une victime.
+- `PrQuickExit` : bouton « Quitter vite ». Il remplace la page par une page neutre (`href`, une recherche meteo par defaut) sans possibilite de revenir avec Precedent ; deux appuis sur Echap en moins d'une seconde font la meme chose, un troisieme si le deuxieme vient de fermer une fenetre ou une liste (`:shortcut="false"` pour le desactiver). A mettre sur toute page lue par une victime.
 - `PrEmergencyContacts` : numeros d'urgence cliquables (15, 112, 3114, 119, 3018, 114 par SMS). La liste vient des messages (`emergencyContacts.contacts`) : une seule a tenir a jour.
 
 ### Chat
 
-Les briques du widget OREMIS Chat : `PrChatThread` (fil des messages, annonce poliment les nouveaux et descend tout seul sauf si on est remonte lire), `PrChatMessage` (`author="self"`, `other` ou `system`), `PrTypingIndicator`, `PrChatComposer` (`@send`, `multiline` : Entree envoie, Maj+Entree va a la ligne), `PrChatWindow` (le cadre : avatar, nom, disponibilite, actions, puis le fil et la saisie) et `PrFab` (bouton rond flottant qui ouvre la fenetre). `PrStatusDot` affiche une disponibilite (« Des benevoles vous repondent ») et `PrVisuallyHidden` un texte reserve aux lecteurs d'ecran.
+**Experimental** : `PrChatThread`, `PrChatMessage`, `PrChatComposer`, `PrChatWindow` et `PrTypingIndicator` ne servent encore dans aucune app en ligne (OREMIS Chat a ses propres composants). Ils peuvent changer dans une version mineure.
+
+De quoi assembler une discussion : `PrChatThread` (fil des messages, annonce poliment les nouveaux et descend tout seul sauf si on est remonte lire), `PrChatMessage` (`author="self"`, `other` ou `system`), `PrTypingIndicator`, `PrChatComposer` (`@send`, `multiline` : Entree envoie, Maj+Entree va a la ligne), `PrChatWindow` (le cadre : avatar, nom, disponibilite, actions, puis le fil et la saisie) et `PrFab` (bouton rond flottant qui ouvre la fenetre). `PrStatusDot` affiche une disponibilite (« Des benevoles vous repondent ») et `PrVisuallyHidden` un texte reserve aux lecteurs d'ecran.
 
 ## Laravel Blade
 
 Dans une application Laravel avec Vite, Prisme peut etre monte dans une vue Blade via une petite application Vue.
 
-1. Installez le package dans l'application Laravel.
+1. Installez le package dans l'application Laravel (`@next` : voir [Usage](#usage)).
 
 ```bash
-npm install @oremis/prisme
+npm install @oremis/prisme@next
 ```
 
-2. Importez les styles et montez Vue dans `resources/js/app.ts`.
+2. Dans la configuration Vite que l'app a deja (`vite.config.js` ou `vite.config.ts`), ajoutez cet alias et gardez le reste. Ne creez pas un second fichier : Vite lit `vite.config.js` en premier et ignore l'autre.
+
+```ts
+resolve: {
+  alias: { vue: 'vue/dist/vue.esm-bundler.js' },
+},
+```
+
+Sans cet alias, la page reste vide : par defaut, Vite prend une version de Vue qui ne sait pas lire les balises `<pr-button>` d'une page Blade, ni un `template` ecrit en texte. La console ne le dit qu'en developpement (`npm run dev`) : « runtime compilation is not supported ». Une SPA faite seulement de fichiers `.vue` n'en a pas besoin.
+
+Pour ecrire vos propres fichiers `.vue`, lancez `npm install -D @vitejs/plugin-vue`, puis ajoutez `vue()` aux `plugins` deja presents.
+
+3. Importez les polices et les styles, puis montez Vue dans `resources/js/app.ts`.
 
 ```ts
 import { createApp } from 'vue'
 import { PrButton } from '@oremis/prisme'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const element = document.getElementById('prisme-app')
@@ -944,7 +1129,7 @@ if (element) {
 }
 ```
 
-3. Ajoutez le point de montage dans une vue Blade.
+4. Ajoutez le point de montage dans une vue Blade.
 
 ```blade
 @vite('resources/js/app.ts')
@@ -961,6 +1146,7 @@ Vous pouvez aussi ecrire les composants Prisme directement dans le Blade, tant q
 ```ts
 import { createApp } from 'vue'
 import Prisme from '@oremis/prisme'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const app = createApp({})
@@ -998,6 +1184,7 @@ app.use(Prisme).use(PrismeEditor)
 import { createApp } from 'vue'
 import { PrButton, PrNavbar, PrSidebar } from '@oremis/prisme'
 import { prSkeletonFor, registerPrisme } from '@oremis/prisme/blade'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const app = createApp({})
@@ -1047,7 +1234,41 @@ writeFileSync('resources/views/partials/prisme-skeleton-styles.blade.php', `<sty
 </body>
 ```
 
-Formes disponibles : `pr-sk--text`, `title`, `label`, `field`, `textarea`, `button`, `switch`, `icon`, `block`, `circle`, alignees par `pr-sk-stack` (en colonne) et `pr-sk-row` (en ligne). `.pr-sk-page` ne s'affiche que juste apres un `#app[v-cloak]`, et disparait au montage de Vue. Sans sidebar, `pr-sk-page__content--centered` centre le contenu. L'animation s'arrete pour les personnes qui reduisent les animations. `prSkeletonFor` reprend les memes classes pour les composants charges a la demande.
+Formes disponibles : `pr-sk--text`, `title`, `label`, `field`, `textarea`, `button`, `switch`, `icon`, `block`, `circle`, alignees par `pr-sk-stack` (en colonne) et `pr-sk-row` (en ligne). `.pr-sk-page` ne s'affiche que juste apres un `#app[v-cloak]`, et disparait au montage de Vue. Sans sidebar, `pr-sk-page__content--centered` centre le contenu. L'animation s'arrete pour les personnes qui reduisent les animations. `prSkeletonFor` reprend les memes classes pour les composants charges a la demande : champs, groupes de choix, depot de fichier, carte et declencheurs de dialogue. Les composants dont la hauteur depend de leur contenu (tableau, onglets) n'en ont pas, une hauteur fausse ferait sauter la page autrement.
+
+`prSkeletonFor` ne connait que les composants de Prisme : pour un composant de l'app, il renvoie `undefined`, donc rien ne s'affiche. `prSkeletonBlock(hauteur)` dessine un bloc gris de la hauteur donnee ; choisissez celle du composant quand il a peu de contenu :
+
+```ts
+import { prSkeletonBlock } from '@oremis/prisme/blade'
+
+app.component('SigningForm', defineAsyncComponent({
+  loader: () => import('./components/SigningForm.vue'),
+  loadingComponent: prSkeletonBlock('16rem'),
+  delay: 150,
+}))
+```
+
+#### Quand un fichier ne se charge pas
+
+**Un composant** charge a la demande dont le fichier n'arrive pas (connexion coupee, onglet ouvert avant un deploiement) est redemande deux fois (apres 0,5 s puis 2 s). Ensuite, « Pole » ne s'est pas chargé. s'affiche a sa place, avec un bouton « Réessayer » ; il revient aussi tout seul avec le reseau, avec ses props et ses slots, sans recharger la page. Si le nouvel essai echoue, un bouton « Recharger la page » previent que la saisie non enregistree sera effacee. Une boite de dialogue fermee ou un toast, invisibles, n'affichent rien. `registerPrisme(app, { onLoadError: (name, error) => ... })` previent l'app (journal d'erreurs, detection d'une nouvelle version).
+
+**Le script de l'app** lui-meme : sans lui, `v-cloak` n'est jamais retire et la page reste cachee, ou sur son squelette. `getPrLoadFailedScript()` fournit un petit script, facultatif, qui affiche alors un message et un bouton pour recharger : des que le script de l'app echoue, sinon apres 15 s. Si Vue demarre plus tard, le message disparait. Comme les styles du squelette, ecrivez-le dans une vue Blade a l'installation, avec le nonce si l'app a une CSP :
+
+```js
+// scripts/generate-prisme.mjs
+import { getPrLoadFailedScript } from '@oremis/prisme'
+
+writeFileSync('resources/views/partials/prisme-load-failed.blade.php', `<script nonce="{{ Vite::cspNonce() }}">${getPrLoadFailedScript()}</script>\n`)
+```
+
+```blade
+<head>
+    @include('partials.prisme-load-failed') {{-- avant @vite --}}
+    @vite(...)
+</head>
+```
+
+Options : `appId` (`app`), `timeout` (15000), `message`, `reloadLabel`, `ignore` (selecteur des scripts dont l'echec ne compte pas, par defaut la bulle de chat OREMIS).
 
 #### HTML lisible sans JavaScript (`pr-crawlable`)
 
@@ -1195,38 +1416,102 @@ Ce que Blade ecrit lui-meme en HTML (un titre de section `<h2 v-pre>`, un paragr
 
 En Blade, chaque clic recharge toute la page et Vue la recompile avant de l'afficher. Une fois monte, `registerPrisme` prepare donc la page suivante, sans rien a ajouter dans l'application :
 
-- **`prefetch`** (`'prerender'` par defaut) : quand le pointeur reste sur un lien, le navigateur charge deja la page, et avec `'prerender'` monte meme Vue en arriere-plan : au clic, elle s'affiche tout de suite. `'prefetch'` telecharge seulement le HTML, `false` desactive. Chrome et Edge uniquement (Speculation Rules), les autres navigateurs l'ignorent. Avec la navigation sans rechargement (par defaut, voir plus bas), le survol precharge la page dans tous les navigateurs, sans Speculation Rules.
-- **`preload`** (`'idle'` par defaut) : quand la page n'a plus rien a faire, les composants charges a la demande sont telecharges un par un, pour que les pages suivantes les trouvent en cache, sans squelette. Desactive avec Save-Data.
-- **`transitions`** (`true` par defaut) : la navbar et la sidebar restent immobiles, seul le contenu fait un fondu (View Transitions entre documents). Uniquement quand la nouvelle page est deja montee, et jamais avec « reduire les animations ».
+- **`prefetch`** (`'prerender'` par defaut) : quand le pointeur reste sur un lien, le navigateur charge deja la page, et avec `'prerender'` monte meme Vue en arriere-plan : au clic, elle s'affiche tout de suite. `'prefetch'` telecharge seulement le HTML, `false` desactive. Chrome et Edge uniquement (Speculation Rules), les autres navigateurs l'ignorent. Avec la navigation sans rechargement (par defaut, voir plus bas), le survol precharge la page dans tous les navigateurs, sans Speculation Rules. Desactive avec Save-Data.
+- **`preload`** (`'idle'` par defaut) : quand la page n'a plus rien a faire, les composants charges a la demande sont telecharges un par un, pour que les pages suivantes les trouvent en cache, sans squelette. Une liste (`preload: ['PrSelect', 'PrDialog']`) ne telecharge que ces composants-la, `false` aucun. Desactive avec Save-Data.
+- **`transitions`** (`false` par defaut) : avec `true`, la navbar et la sidebar restent immobiles, seul le contenu fait un fondu (View Transitions entre documents). Uniquement quand la nouvelle page est deja montee, et jamais avec « reduire les animations ».
 - **`measure`** (`true` par defaut) : la mesure `prisme:mount` (du debut de la navigation au montage de Vue) apparait dans l'onglet Performance des devtools et en `console.debug` (niveau « Verbose »).
 
-Ne sont jamais precharges : les liens vers un autre site, ceux qui ont `download` ou une `target`, ceux dont l'adresse contient `logout`, et ceux qui portent `data-no-prefetch`. Le prechargement envoie une vraie requete GET : un lien qui modifie quelque chose en GET (a eviter) doit porter `data-no-prefetch`.
+Ne sont jamais precharges : les liens vers un autre site, ceux qui ont `download` ou une `target`, ceux dont l'adresse contient `logout`, ceux qui donnent un fichier (adresse terminee par `/download`, `/telecharger`, `/export`, `/pdf` ou une extension comme `.pdf`, `.zip`, `.csv`), et ceux qui portent `data-no-prefetch`. Le prechargement envoie une vraie requete GET, avec l'en-tete `Purpose: prefetch` pendant la navigation sans rechargement (`$request->prefetch()` dans Laravel) : un lien qui modifie quelque chose en GET (a eviter) doit porter `data-no-prefetch`.
 
 #### Navigation sans rechargement (`navigation: 'swap'`, par defaut)
 
-Par defaut, un clic sur un lien ou l'envoi d'un formulaire ne recharge plus la page, dans tous les navigateurs. Prisme recupere la page suivante (le serveur renvoie toujours sa page Blade complete) et remplace seulement le contenu de `#app` : la navbar et la sidebar restent en place avec leur etat (sidebar repliee, defilement), leurs props sont mises a jour (element actif, badges), et le contenu (`.pr-shell-grid__content`, sinon tout `#app`) est reconstruit. Le titre, l'adresse, le token CSRF, les boutons Precedent/Suivant et le defilement suivent ; le focus passe au contenu et les lecteurs d'ecran entendent le titre de la nouvelle page. Le survol d'un lien precharge la page (sans Speculation Rules, inutiles ici), et sur un ecran tactile, le simple contact du doigt sur le lien, juste avant le clic.
+Par defaut, un clic sur un lien ou l'envoi d'un formulaire ne recharge plus la page, dans tous les navigateurs. Prisme recupere la page suivante (le serveur renvoie toujours sa page Blade complete) et remplace seulement le contenu de `#app` : la navbar et la sidebar restent en place avec leur etat (sidebar repliee, defilement), leurs props sont mises a jour (element actif, badges), et le contenu (`.pr-shell-grid__content`, sinon tout `#app`) est reconstruit. Le titre, l'adresse, le token CSRF, les boutons Precedent/Suivant et le defilement suivent (chaque page se rouvre la ou elle etait lue, aussi apres un rechargement ou au retour d'une page chargee en entier) ; le focus passe au contenu et les lecteurs d'ecran entendent le titre de la nouvelle page. Le survol d'un lien precharge la page (sans Speculation Rules, inutiles ici), et sur un ecran tactile, le contact du doigt immobile sur le lien (100 ms), juste avant le clic ; un doigt qui bouge pour faire defiler la page ne charge rien.
 
 Sur un site public, le `<head>` suit aussi : la description, l'adresse canonique, la regle `robots`, les cartes de partage (`og:*`, `twitter:*`, `article:*`) et les donnees structurees (`<script type="application/ld+json">`) de la nouvelle page remplacent celles de l'ancienne. Ces blocs de donnees, differents sur chaque page, et le contenu des `<noscript>` n'empechent pas la navigation sans rechargement.
 
 Rien a changer dans les controleurs ni dans les vues. La page se recharge normalement :
 
 - si la page suivante apporte un script ou une feuille de style que la page actuelle n'a pas (`@push('scripts')`, carte, editeur...) ;
-- si la reponse n'est pas du HTML (un export), vient d'un autre site (session expiree renvoyee au SSO) ou n'arrive pas ;
-- pour les liens `download`, `target`, `logout`, ou marques `data-prisme-reload` (sur le lien ou un parent).
+- si la reponse n'est pas du HTML (un export), vient d'un autre site (session expiree renvoyee au SSO) ou n'arrive pas (hors ligne, la page reste en place avec un message) ;
+- pour les liens `download`, `target`, `logout`, ou marques `data-prisme-reload` (sur le lien ou un parent) ;
+- pour les liens et les formulaires GET dont l'adresse finit comme celle d'un fichier (`/download`, `/telecharger`, `/export`, `/pdf`, `.pdf`, `.zip`, `.csv`...).
 
-Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
+Un lien vers un fichier dont l'adresse ne le dit pas doit porter `download` ou `data-prisme-reload` : sinon le serveur prepare le fichier deux fois, une pour Prisme et une pour le navigateur.
+
+Un lien dans un texte en cours d'edition (`contenteditable`) n'est jamais suivi : le clic place le curseur.
+
+Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`, ou le premier controle d'un groupe en erreur). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois, meme quand le navigateur met du temps a charger la page suivante. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
+
+**Message de succes hors de l'ecran** : quand le serveur revient sur la meme page, le defilement est garde, donc un message affiche en haut ne se voit pas depuis le bas d'un long formulaire. Marquez-le `data-prisme-focus` : apres un envoi, Prisme l'amene a l'ecran et lui donne le focus (sauf si un champ est en erreur, qui passe avant). Mettez l'attribut sur un element HTML autour du composant, qui peut etre encore en chargement. Inutile avec un toast. L'ancre d'une redirection (`->withFragment('...')`) n'est pas suivie apres un envoi : le navigateur ne la donne pas a Prisme.
+
+```blade
+@if (session('status'))
+    <div data-prisme-focus><pr-alert variant="success"><x-text :value="session('status')" /></pr-alert></div>
+@endif
+```
 
 Un formulaire n'est jamais envoye deux fois. Quand sa reponse ne peut pas remplacer le contenu :
 
 - un fichier (un export) est telecharge, la page reste en place ;
-- une redirection vers un autre site (SSO) ou vers une page d'une autre mise en page est suivie normalement ;
-- une page d'erreur renvoyee par le formulaire lui-meme (session expiree 419, erreur 500) est affichee telle quelle.
+- une redirection vers une page d'une autre mise en page est suivie normalement (vers un autre site : voir plus bas) ;
+- une page d'une autre mise en page, renvoyee par le formulaire lui-meme, est affichee telle quelle.
 
-Seule exception : si la reponse n'arrive pas (connexion coupee, ou redirection vers un autre site que le navigateur refuse de lire), le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
+**Apres une erreur, la page et le formulaire rempli restent en place**, avec un message au-dessus (`role="alert"`) au lieu de la page d'erreur :
+
+- 403, 409, 413, 429 et les autres refus : le texte de la page d'erreur du serveur (`abort(403, 'Cet arrêté est signé.')`), sans son menu ni ses boutons. Un texte par defaut de Laravel ou du serveur web (« Forbidden », « Interdit », « 413 Request Entity Too Large ») est remplace par une phrase plus claire ;
+- 500 et suivantes : « Vérifiez si l'envoi a été pris en compte avant de recommencer », car le serveur a pu enregistrer avant d'echouer. Un lien ouvre la page d'erreur dans un nouvel onglet (celle de Laravel en developpement) ;
+- 419 : Prisme redemande la page et donne un nouveau token CSRF au formulaire, la personne n'a plus qu'a renvoyer. Si sa session est finie, un lien ouvre la connexion dans un nouvel onglet, et le token est renouvele a son retour ;
+- le formulaire est accepte mais la page vers laquelle le serveur redirige repond par une erreur (404 apres une suppression suivie de `back()`) : le message dit que l'envoi est parti, invite a verifier avant de recommencer, et un lien ouvre cette page dans un nouvel onglet ;
+- hors ligne (`navigator.onLine`) : rien n'est envoye, le message le dit.
+
+**Session finie sans 419** : Laravel 13 accepte un envoi du meme site sans verifier le token (`Sec-Fetch-Site`). Une session finie ne donne donc pas de 419, mais une redirection vers la connexion, que rien ne distingue d'un envoi reussi.
+
+- Page de connexion **dans l'app** (`/login`, « Vous etes deconnecte ») : marquez-la `data-prisme-signed-out`, sur un element HTML de son contenu. Un formulaire qui y mene est alors traite comme une session finie : il reste rempli, avec le lien de connexion. Sans la marque, la page de connexion s'affiche et la saisie est perdue. Le formulaire de connexion lui-meme n'est pas concerne, ni ceux dont l'adresse contient `logout`. Un autre formulaire qui deconnecte volontairement (supprimer son compte) doit porter `data-prisme-reload`.
+- Redirection **directe vers un SSO d'un autre site** : rien a faire. Prisme redemande la page du formulaire ; si elle redirige elle aussi, la session est finie et le formulaire reste rempli.
+
+```blade
+@section('content')
+    <div data-prisme-signed-out>
+        ...
+    </div>
+@endsection
+```
+
+`prisme:submit-failed` donne alors `status: 419`, comme pour une page expiree.
+
+Une 422 qui rend le formulaire avec ses erreurs s'affiche comme une validation ratee. `data-prisme-reload` garde la page d'erreur du navigateur. Les textes sont dans `messages.navigation`.
+
+**A verifier dans chaque app en passant a cette version** : la page n'etant plus remplacee apres une erreur, un composant qui bloque lui-meme son bouton a l'envoi (`@submit="sending = true"` avec `:loading="sending"`) doit le liberer, sinon il reste bloque pour de bon. Le plus simple est de retirer cet etat, Prisme montre deja le bouton occupe. Sinon :
+
+```ts
+const release = () => { sending.value = false }
+onMounted(() => document.addEventListener('prisme:submit-failed', release))
+onBeforeUnmount(() => document.removeEventListener('prisme:submit-failed', release))
+```
+
+Seule exception a l'envoi unique : si la reponse n'arrive pas alors que le reseau est la (le plus souvent une redirection vers un autre site, que le navigateur refuse de lire) et que la page du formulaire s'ouvre toujours, le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
 
 Le navigateur garde l'envoi des formulaires deja geres par l'app (`@submit.prevent`, un `onsubmit="return confirm(...)"` refuse), de ceux qui ont une `target`, qui vont vers un autre site ou vers une adresse contenant `logout`, et de ceux marques `data-prisme-reload` (sur le formulaire, un parent ou le bouton).
 
 Un script de l'app qui agit sur la page a son chargement (`DOMContentLoaded`, `querySelector` apres le montage) ne se relance pas quand la page change : chargez-le avec `@push('scripts')` (la page se recharge alors normalement) ou marquez ses liens `data-prisme-reload`.
+
+##### Modifications non enregistrees (`usePrUnsavedGuard`)
+
+`beforeunload` seul ne suffit pas : sans rechargement, le navigateur ne quitte pas la page et ne demande rien. Dans un composant qui a quelque chose a perdre :
+
+```ts
+import { usePrUnsavedGuard } from '@oremis/prisme/composables/usePrUnsavedGuard'
+
+const { allowLeaving } = usePrUnsavedGuard(isDirty) // ref ou fonction
+```
+
+Tant que `isDirty` est vrai, la question est posee avant de suivre un lien, un formulaire GET, Precedent ou Suivant, et par le navigateur si l'onglet se ferme. Un refus garde la page et son adresse. Quand le formulaire protege est lui-meme envoye, appelez `allowLeaving()` (`@submit="allowLeaving"`) ; la personne peut toucher ou faire defiler la page pendant l'envoi sans qu'aucune question soit posee, et la protection revient des qu'elle reprend sa saisie, ou si l'envoi echoue. L'envoi d'un **autre** formulaire POST de la page n'est pas intercepte. Une app qui a deja sa propre protection garde l'une ou l'autre, pas les deux sur la meme page : la question serait posee deux fois.
+
+Le composable repose sur des evenements de `document`, utilisables directement :
+
+- `prisme:before-navigate` (`detail: { url, type }`, `type` valant `link`, `form` ou `history`) : avant tout changement de page, `preventDefault()` l'annule ;
+- `prisme:navigated` (`detail: { url }`) : la nouvelle page est affichee (statistiques, scripts a relancer) ;
+- `prisme:submit-failed` (`detail: { form, status, redirected }`) : un formulaire n'a pas abouti, la page reste. `redirected` vaut `true` quand le formulaire a ete accepte et que l'erreur vient de la page suivante : il est sans doute enregistre.
 
 `navigation: false` coupe la navigation sans rechargement pour une app. Pour comparer ou ecarter une cause dans son propre navigateur, dans la console : `localStorage.setItem('prisme:navigation', 'off')` puis recharger (`localStorage.removeItem('prisme:navigation')` pour revenir).
 
@@ -1265,7 +1550,7 @@ Les deux approches sont interchangeables et peuvent cohabiter dans la meme appli
 
 ### Eviter le flash de theme (FOUC) en Blade
 
-Dans une SPA, `usePrTheme()` applique le theme des le montage de Vue. En Blade, le HTML est deja affiche par le navigateur avant que le bundle Vue ne s'execute : sans intervention, la page s'affiche brievement dans le theme par defaut avant de basculer vers le theme reellement choisi (sombre par ex.).
+`usePrTheme()` n'applique le theme qu'au montage de Vue, en Blade comme dans une SPA. Le HTML est deja affiche par le navigateur avant que le bundle Vue ne s'execute : sans intervention, la page s'affiche brievement dans le theme par defaut avant de basculer vers le theme reellement choisi (sombre par ex.).
 
 Pour l'eviter, il faut qu'un `<script>` **synchrone, non-module**, s'execute dans le `<head>` du layout Blade avant le premier paint — donc avant meme `@vite(...)`, dont les scripts sont charges en `type="module"` (differe par le navigateur). `getPrThemeInitScript()` fournit justement ce script : une chaine de JS vanilla, sans dependance, qui lit la preference stockee et pose `data-pr-theme`/`color-scheme` sur `<html>` immediatement.
 
@@ -1288,9 +1573,29 @@ writeFileSync('public/prisme-theme-init.js', getPrThemeInitScript())
 
 Sans cette etape, `getPrThemeInitScript()` — bien que fournie a cet effet — n'a aucun effet : le flash de theme qu'elle est censee eviter se produira quand meme, puisque `usePrTheme()`/`setPrTheme()` ne s'executent qu'apres l'hydratation du bundle Vue, donc apres le premier paint.
 
+**Dans une SPA** (Vite, sans Blade), le flash existe aussi : la page garde le theme du systeme jusqu'au demarrage de Vue. Un petit plugin ecrit le meme script dans le `<head>` de `index.html`, au build comme en developpement :
+
+```ts
+// vite.config.ts (ou vite.config.js)
+import { getPrThemeInitScript } from '@oremis/prisme/composables/usePrTheme'
+
+const prismeThemeInit = {
+  name: 'prisme-theme-init',
+  transformIndexHtml: () => [{ tag: 'script', children: getPrThemeInitScript() }],
+}
+
+export default defineConfig({
+  plugins: [vue(), prismeThemeInit],
+})
+```
+
+Avec une CSP qui interdit les scripts en ligne, le nonce va sur la balise : `<script nonce="{{ Vite::cspNonce() }}">` en Blade, l'option `html.cspNonce` de Vite dans une SPA (Vite l'ajoute a ce script aussi). Sinon, servez-le en fichier, comme ci-dessus.
+
+Un theme choisi dans un onglet s'applique tout seul aux autres onglets ouverts de la meme app.
+
 ### Isoler Prisme dans une page qui utilise un autre framework CSS (Bootstrap, etc.)
 
-`@oremis/prisme/styles.css` inclut un reset Tailwind non prefixe (`.flex`, `.p-4`, `.hidden`, `.grid`, etc. sans espace de nom). Importe normalement (import global ou `@vite(...)`) dans une page Blade qui charge deja un autre framework CSS non-Tailwind (Bootstrap par exemple), ce reset s'applique a toute la page, pas seulement au composant monte : il peut silencieusement casser l'apparence ou le comportement d'elements totalement sans rapport ailleurs sur la meme page. Incident reel : la sidebar d'une app consommatrice s'est retrouvee bloquee en position repliee des qu'un composant Prisme etait monte sur la meme page.
+`@oremis/prisme/styles.css` est prevue pour une page entierement en Prisme. Ses classes ne genent personne (utilitaires prefixes `pr:` depuis la 0.18, classes `pr-*`), mais quelques regles touchent toute la page : le fond, la couleur, la police et la marge du `body`, `box-sizing`, la forme des coins et, quand rien d'autre ne les regle, la police des champs, la bordure et le fond des boutons. Dans une page Blade qui a deja un autre framework CSS (Bootstrap par exemple), elles changent des elements sans rapport avec Prisme.
 
 Deux solutions, selon le besoin.
 
@@ -1316,7 +1621,11 @@ if (host) {
 }
 ```
 
-`mountPrismeIsolated()` renvoie `{ app, shadowRoot, portalTarget, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.). Les parties flottantes des composants (menus de `PrSelect` et `PrDropdownMenu`, `PrDialog`, `PrPopover`, `PrTooltip`...) sont teleportees dans `portalTarget`, a l'interieur du shadow root, et gardent donc les styles de Prisme. Elles le sont par le `teleportTo` du `ConfigProvider` de reka-ui, qui enveloppe le composant.
+`mountPrismeIsolated()` renvoie `{ app, shadowRoot, portalTarget, unmount }` si vous avez besoin d'aller plus loin (demonter le composant, inspecter le shadow root, etc.). Les parties flottantes des composants (menus de `PrSelect` et `PrDropdownMenu`, `PrDialog`, `PrPopover`, `PrTooltip`...) sont teleportees dans `portalTarget`, a l'interieur du shadow root, et gardent donc les styles de Prisme. Elles le sont par le `teleportTo` du `ConfigProvider` de reka-ui, qui enveloppe le composant. Apres `unmount()`, le shadow root est vide et le meme element peut servir a un nouveau montage.
+
+#### Taille du texte
+
+Les reglages de texte de la page (majuscules, espacement, alignement, taille du `body`...) n'entrent pas dans le composant quand `styles` contient `styles.css` (avec `tokens.css` seul, ils entrent : voir [Les variables seules](#les-variables-seules-tokenscss)). Une exception : l'unite `rem` suit toujours la taille de texte de la balise `<html>` de la page, meme dans un shadow root. Les tailles et espacements de Prisme sont en `rem` : sur une page qui ecrit `html { font-size: 62.5% }`, ils retrecissent d'autant (un texte de 14 px passe a 8,75 px). Verifiez ce reglage avant d'installer le composant sur un site. Si vous ne pouvez pas le changer, redonnez aux tokens concernes une taille fixe dans `styles`, apres le CSS de Prisme (`:host { --pr-font-size-sm: 14px; }`), en sachant que des `px` ne suivent plus la taille de texte choisie par le lecteur dans son navigateur.
 
 #### Theme
 
@@ -1366,9 +1675,42 @@ Une montee de version mineure ne demande donc rien aux apps ; il suffit de lire 
 L'API publique, couverte par cette promesse :
 - ce qu'exportent `@oremis/prisme`, `@oremis/prisme/blade`, `@oremis/prisme/editor`, `@oremis/prisme/pdf` et `@oremis/prisme/registry` ;
 - les chemins `@oremis/prisme/components/<categorie>/<Nom>` (`atoms/Button`, `molecules/Toast`...), stables meme si un composant change de categorie ;
-- les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les classes `pr-xxx` des composants.
+- les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les [classes stables](#classes-stables).
 
-Ne sont pas publics : les fichiers sous `dist/internal/`, les classes utilitaires `pr:*` et la structure HTML interne d'un composant.
+Les composants annonces « experimentaux » ([Chat](#chat)) ne sont pas couverts : ils peuvent changer dans une version mineure.
+
+Ne sont pas publics : les fichiers sous `dist/internal/`, les classes utilitaires `pr:*`, les autres classes `pr-xxx` et la structure HTML interne d'un composant.
+
+### Classes stables
+
+Les classes que nos apps utilisent deja. Elles ne changent pas dans une version 1.x : si l'une doit changer de nom, l'ancien reste a cote du nouveau jusqu'a la majeure suivante. `src/stableClasses.test.ts` echoue si l'une disparait.
+
+#### Classes a ecrire dans votre HTML
+
+| Classe | Role |
+| --- | --- |
+| `pr-shell-grid`, `pr-shell-grid__content` | La mise en page d'une app ecrite en Blade : la grille, puis le `<main>` |
+| `pr-skip-link` | Le lien « Aller au contenu » |
+| `pr-editor-content`, `pr-editor-content--reading` | Un texte de `PrRichTextEditor` affiche en lecture |
+| `pr-editor-sr-only` | Le prefixe cache des encadres (« Attention : »). Il est dans le HTML enregistre : votre nettoyeur doit le garder |
+| `pr-sk`, `pr-sk--text`, `pr-sk--title`, `pr-sk--label`, `pr-sk--field`, `pr-sk--textarea`, `pr-sk--button`, `pr-sk--switch`, `pr-sk--icon`, `pr-sk--block`, `pr-sk--circle`, `pr-sk-stack`, `pr-sk-row`, `pr-sk-sr-only` | Les formes des squelettes de chargement |
+| `pr-sk-page`, `pr-sk-page__navbar`, `pr-sk-page__sidebar`, `pr-sk-page__sidebar--drawer`, `pr-sk-page__sidebar--no-menu-button`, `pr-sk-page__content`, `pr-sk-page__content--centered`, `pr-sk-page__card` | Le squelette d'une page entiere |
+
+#### Classes a cibler
+
+Dans votre CSS ou vos tests :
+
+| Classe | Role |
+| --- | --- |
+| `pr-navbar`, `pr-navbar--floating`, `pr-navbar-user-menu__trigger` | La barre du haut, sa variante flottante, le bouton du compte |
+| `pr-sidebar`, `pr-sidebar__footer` | Le menu lateral (`data-collapsed="true"` quand il est reduit) et son pied |
+| `pr-container`, `pr-footer`, `pr-footer__grid`, `pr-footer__bottom` | La largeur des pages publiques, le pied de page et ses deux parties |
+| `pr-input`, `pr-textarea`, `pr-select`, `pr-select__trigger`, `pr-combobox`, `pr-combobox__anchor` | Les champs, et la boite des deux listes |
+| `pr-table-wrap` | Le cadre d'un `PrTable` (sans `stacked`) |
+| `pr-workspace--columns`, `pr-workspace__pane`, `pr-workspace__reference`, `pr-workspace__separator`, `pr-workspace__sheet-content` | `PrWorkspace` : ses deux volets, le dossier, le separateur, et le dossier ouvert sur telephone |
+| `pr-toast`, `pr-toast__action` | Un toast et son bouton |
+
+Une autre classe peut changer dans une version mineure. Pour un nouveau besoin, demandez plutot une prop ou une variable CSS. Et ne commencez pas vos propres classes par `pr-` : gardez ce prefixe a Prisme.
 
 ## Passer de 0.x a 1.0
 
@@ -1412,6 +1754,13 @@ Build du Storybook statique :
 npm run build-storybook
 ```
 
+### Verifier un changement
+
+- `npm run test` montre aussi chaque story sur un ecran de 320 et de 390 px : la page ne doit pas defiler de cote (`src/stories/phoneWidth.browser.ts`, avec ses exceptions).
+- `npm run compare:stories -- main` compare l'apparence d'une vingtaine de stories entre `main` et le dossier de travail (clair et sombre, 390 et 1280 px), puis ecrit les images differentes et une page `index.html` dans `.cache/compare-stories`. A lancer apres un changement de token ou de style partage.
+- `npm run check:package`, apres `npm run build`, essaie le paquet construit comme le ferait une app.
+- `npm run test:firefox` et `npm run test:webkit` jouent les stories dans un autre navigateur, a installer avant (`npx playwright install firefox`). Le workflow « Stories in Firefox or Safari » fait de meme, a la main.
+
 ### Classes Tailwind des composants : prefixe `pr:`
 
 Depuis la 0.18, les classes Tailwind des composants portent le prefixe `pr:` (`pr:flex`, `pr:sm:top-auto`, `pr:data-[state=open]:bg-[...]`), configure par `prefix(pr)` dans `src/styles/prisme.css`. Prisme ne genere donc aucune classe du meme nom que celles d'une app (`.hidden`, `.top-0`...) : aucune ne peut ecraser l'autre. Les classes BEM (`pr-button`, `pr-data-table__filter`) restent sans prefixe. Une classe sans `pr:` dans un composant n'est pas generee : `node scripts/prefix-classes.mjs` liste celles qui auraient ete oubliees (`--write` les corrige).
@@ -1424,7 +1773,7 @@ On travaille sur `develop`. Pour publier :
 2. PR de `develop` vers `main`, puis merge.
 3. Le workflow `npm-publish.yml` teste, construit et publie `X.Y.Z` sur npm, puis cree le tag `vX.Y.Z` et une release GitHub avec la section du changelog.
 
-Un merge qui ne change pas la version ne publie rien. Ne creez pas le tag a la main : le workflow s'en charge. Une version de test (`1.0.0-beta.1`) est publiee sous le tag npm `next`, pas `latest`. Le workflow `ci.yml` lance les memes verifications sur chaque PR et sur `develop`.
+Un merge qui ne change pas la version ne publie rien. Ne creez pas le tag a la main : le workflow s'en charge. Une version de test (`1.0.0-beta.1`) est publiee sous le tag npm `next`, pas `latest`. Le workflow `ci.yml` verifie chaque PR (lint, types, tests, build), mais pas les commits pousses directement sur `develop`. `npm-publish.yml` refait les types, les tests et le build, pas le lint.
 
 ## License
 

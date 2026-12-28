@@ -54,9 +54,18 @@ export const Variants: Story = {
         <PrButton variant="secondary">Secondary</PrButton>
         <PrButton variant="ghost">Ghost</PrButton>
         <PrButton variant="danger">Danger</PrButton>
+        <PrButton variant="secondary" tone="danger">Secondary danger</PrButton>
+        <PrButton variant="ghost" tone="danger">Ghost danger</PrButton>
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const border = (name: string) => getComputedStyle(canvas.getByRole('button', { name })).borderTopColor
+    // Only the secondary button has an outline, whatever its tone.
+    for (const name of ['Secondary', 'Secondary danger']) await expect(border(name)).not.toBe('rgba(0, 0, 0, 0)')
+    for (const name of ['Primary', 'Ghost', 'Danger', 'Ghost danger']) await expect(border(name)).toBe('rgba(0, 0, 0, 0)')
+  },
 }
 
 export const Sizes: Story = {
@@ -84,6 +93,37 @@ export const States: Story = {
       </div>
     `,
   }),
+}
+
+// `loading-label`: a text stays visible next to the spinner, « Connexion… » while the page leaves for the SSO.
+export const LoadingLabel: Story = {
+  render: () => ({
+    components: { PrButton },
+    setup: () => ({ Save, loading: ref(false) }),
+    template: `
+      <div class="story-stack">
+        <PrButton :icon="Save" :loading="loading" loading-label="Enregistrement…" @click="loading = true">Enregistrer</PrButton>
+        <PrButton loading>Supprimer</PrButton>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+    const button = await canvas.findByRole('button', { name: 'Enregistrement…' })
+    await expect(button).toHaveAttribute('aria-busy', 'true')
+    await expect(button).toHaveFocus()
+    const content = button.querySelector('.pr-button__content')!
+    await expect(getComputedStyle(content).opacity).toBe('1')
+    // The spinner is beside the text, not over it.
+    const text = document.createRange()
+    text.selectNodeContents(content.lastChild!.previousSibling!)
+    await expect(content.querySelector('.pr-spinner')!.getBoundingClientRect().right).toBeLessThanOrEqual(text.getBoundingClientRect().left)
+
+    // Without it, the spinner still covers the hidden label.
+    const plain = canvas.getByRole('button', { name: 'Supprimer' })
+    await expect(getComputedStyle(plain.querySelector('.pr-button__content')!).opacity).toBe('0')
+  },
 }
 
 export const Playground: Story = {
@@ -192,6 +232,75 @@ export const RowActions: Story = {
     const ghost = canvas.getByRole('button', { name: 'Modifier' })
     await expect(getComputedStyle(remove).color).not.toBe(getComputedStyle(ghost).color)
     await expect(getComputedStyle(canvas.getByRole('button', { name: 'Retirer' })).color).toBe(getComputedStyle(remove).color)
+  },
+}
+
+// The tooltip of an icon-only button is mounted at the first hover or focus: it opens at once from the
+// keyboard, the button stays the same element and keeps the focus, Escape closes the bubble.
+// noinspection JSUnusedGlobalSymbols
+export const IconOnlyTooltip: Story = {
+  render: () => ({
+    components: { PrButton },
+    setup: () => ({ Pencil, Trash2, loading: ref(false) }),
+    template: `
+      <div class="story-stack" style="padding-top: 3rem;">
+        <button type="button">Avant</button>
+        <PrButton variant="ghost" :icon="Pencil" label="Modifier" href="#modifier" :loading="loading" />
+        <PrButton variant="ghost" :icon="Trash2" label="Supprimer" />
+        <button type="button" @click="loading = !loading">Occuper</button>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const bubble = () => document.querySelector('.pr-tooltip')
+    const edit = canvas.getByRole('link', { name: 'Modifier' })
+    canvas.getByRole('button', { name: 'Avant' }).focus()
+
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toHaveTextContent('Modifier'))
+    await expect(edit).toHaveFocus()
+    await expect(document.getElementById(edit.getAttribute('aria-describedby')!)).toHaveTextContent('Modifier')
+    // Above the button, centred on it, once placed.
+    await waitFor(() => {
+      const box = bubble()!.getBoundingClientRect()
+      const target = edit.getBoundingClientRect()
+      void expect(box.bottom).toBeLessThanOrEqual(target.top)
+      void expect(Math.abs(box.left + box.width / 2 - target.left - target.width / 2)).toBeLessThan(2)
+    })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(bubble()).toBeNull())
+    await expect(edit).toHaveFocus()
+
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    await userEvent.tab()
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // A click does not open it, moving over the button does.
+    const remove = canvas.getByRole('button', { name: 'Supprimer' })
+    await userEvent.hover(remove)
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    await userEvent.click(remove)
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // The bubble goes when the pointer leaves.
+    await userEvent.unhover(remove)
+    await userEvent.hover(remove)
+    await waitFor(() => expect(bubble()).toHaveTextContent('Supprimer'))
+    const { left, top } = remove.getBoundingClientRect()
+    await userEvent.pointer([{ target: remove, coords: { clientX: left + 5, clientY: top + 5 } }, { target: document.body, coords: { clientX: left + 400, clientY: top + 400 } }, { target: document.body, coords: { clientX: left + 410, clientY: top + 410 } }])
+    await waitFor(() => expect(bubble()).toBeNull())
+
+    // A link that was busy is another element: its tooltip follows it.
+    const toggle = canvas.getByRole('button', { name: 'Occuper' })
+    await userEvent.click(toggle)
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Modifier' })).not.toHaveAttribute('href'))
+    await userEvent.click(toggle)
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Modifier' })).toHaveAttribute('href'))
+    await userEvent.hover(canvas.getByRole('link', { name: 'Modifier' }))
+    await waitFor(() => expect(bubble()).toHaveTextContent('Modifier'))
   },
 }
 
@@ -334,5 +443,35 @@ export const Round: Story = {
     const next = within(canvasElement).getByRole('button', { name: 'Témoignage suivant' })
     await expect(getComputedStyle(next).position).toBe('absolute')
     await expect(getComputedStyle(next).width).toBe(getComputedStyle(next).height)
+  },
+}
+
+// A label on several lines keeps some room above and below; on one line, the height is the one of the size.
+export const TwoLines: Story = {
+  render: () => ({
+    components: { PrButton },
+    template: `
+      <div v-for="size in ['sm', 'md', 'lg']" :key="size" style="display: grid; justify-items: start; gap: 0.5rem; width: 14rem; margin-bottom: 1rem;">
+        <PrButton :size="size" :data-testid="size">Voir</PrButton>
+        <PrButton :size="size" :data-testid="size + '-long'">Enregistrer l'inscription du bénévole</PrButton>
+        <PrButton variant="cta" :size="size" :data-testid="size + '-cta'">Adhérer</PrButton>
+        <PrButton variant="cta" :size="size" :data-testid="size + '-cta-long'">Devenir bénévole à nos côtés</PrButton>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    for (const [size, height, room] of [['sm', 32, 4], ['md', 38, 4], ['lg', 44, 6]] as const) {
+      await expect(canvas.getByTestId(size).getBoundingClientRect().height).toBe(height)
+      const long = canvas.getByTestId(`${size}-long`)
+      const content = long.querySelector('.pr-button__content')!
+      await expect(content.getBoundingClientRect().height).toBeGreaterThan(height - 2 * room)
+      await expect(content.getBoundingClientRect().top - long.getBoundingClientRect().top).toBeGreaterThanOrEqual(room)
+    }
+    for (const [size, height, room] of [['sm', 32, 4], ['md', 48, 4], ['lg', 56, 6]] as const) {
+      await expect(canvas.getByTestId(`${size}-cta`).getBoundingClientRect().height).toBe(height)
+      const { paddingTop, paddingBottom } = getComputedStyle(canvas.getByTestId(`${size}-cta-long`))
+      await expect([paddingTop, paddingBottom]).toEqual([`${room}px`, `${room}px`])
+    }
   },
 }

@@ -31,4 +31,17 @@ describe('PrNumberInput', () => {
 
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('')
   })
+
+  it('leaves the field on a wheel turn, so the page scrolls and the number stays', async () => {
+    const wrapper = mount(PrNumberInput, { props: { defaultValue: 12 }, attachTo: document.body })
+    const input = wrapper.find('input')
+    input.element.focus()
+
+    await input.trigger('wheel', { deltaY: 100 })
+
+    expect(document.activeElement).not.toBe(input.element)
+    expect(input.element.value).toBe('12')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    wrapper.unmount()
+  })
 })

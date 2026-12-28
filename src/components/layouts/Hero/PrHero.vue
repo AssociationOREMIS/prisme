@@ -83,9 +83,12 @@ function squareStyle(square: { x: number, y: number, size: number }) {
   return { left: `${square.x}%`, top: `${square.y}%`, width: `${square.size}rem`, height: `${square.size}rem` }
 }
 
-// Next to the pattern, the text keeps to the left half so the squares never sit under a word.
+// Next to the pattern, the text keeps to the left half so the squares never sit under a word. Only in a
+// hero of 48rem or more (container query): in a narrow column of a wide window, half was less than a word.
 const contentClass = computed(() => [
-  showPattern.value ? 'pr:max-w-[48rem] pr:min-[1024px]:max-w-[min(48rem,55%)]' : 'pr:max-w-[48rem]',
+  showPattern.value ? 'pr:max-w-[48rem] pr:min-[1024px]:@min-[48rem]:max-w-[min(48rem,55%)]' : 'pr:max-w-[48rem]',
+  // minmax(0,1fr): the column does not grow to its longest word, which the hero would cut off.
+  'pr:grid-cols-[minmax(0,1fr)]',
   props.align === 'center' && 'pr:mx-auto pr:text-center pr:justify-items-center',
 ])
 </script>
@@ -94,15 +97,17 @@ const contentClass = computed(() => [
   <component
     :is="background ? PrSection : 'div'"
     v-bind="sectionProps"
-    class="pr-hero pr:relative pr:isolate pr:overflow-hidden"
-    :class="background ? 'pr-hero--image' : 'pr:py-[var(--pr-space-12)] pr:max-[780px]:py-[var(--pr-space-8)]'"
+    class="pr-hero pr:@container pr:relative pr:isolate pr:overflow-hidden"
+    :class="background ? 'pr-hero--image' : 'pr:w-[stretch] pr:py-[var(--pr-space-12)] pr:max-[780px]:py-[var(--pr-space-8)]'"
   >
     <!-- With an image the root is a PrSection: full width, veil, dark theme, parallax, the content in
          a column (`width`). Without, a block of the page, in the page's container. -->
+    <!-- `stretch`: a size container has no width of its own and would collapse in a centered flex or grid
+         parent. Not 100 %, which a margin set by the page would push out of it. -->
     <!-- A div, not a <header>: outside <main> that would be a second banner landmark. -->
     <div
       v-if="showPattern"
-      class="pr-hero__pattern pr:pointer-events-none pr:absolute pr:inset-y-0 pr:right-0 pr:z-[-1] pr:w-[42%] pr:opacity-60 pr:max-[1024px]:hidden pr:forced-colors:hidden"
+      class="pr-hero__pattern pr:pointer-events-none pr:absolute pr:inset-y-0 pr:right-0 pr:z-[-1] pr:w-[42%] pr:opacity-60 pr:max-[1024px]:hidden pr:@max-[48rem]:hidden pr:forced-colors:hidden"
       aria-hidden="true"
     >
       <span
@@ -117,18 +122,19 @@ const contentClass = computed(() => [
     </div>
     <div
       class="pr-hero__layout"
-      :class="hasMedia && 'pr:grid pr:items-center pr:gap-[var(--pr-space-8)] pr:min-[1024px]:grid-cols-[minmax(0,11fr)_minmax(0,6fr)]'"
+      :class="hasMedia && 'pr:grid pr:grid-cols-[minmax(0,1fr)] pr:items-center pr:gap-[var(--pr-space-8)] pr:min-[1024px]:@min-[48rem]:grid-cols-[minmax(0,11fr)_minmax(0,6fr)]'"
     >
+      <!-- On a phone, a title word of 14 letters or more is cut with a hyphen (as in PrPageHeader). -->
       <div class="pr-hero__content pr:grid pr:gap-[var(--pr-space-4)]" :class="contentClass">
         <component
           :is="`h${headingLevel}`"
-          class="pr-hero__title pr:m-0 pr:font-[family-name:var(--pr-font-heading)] pr:text-[clamp(2rem,1.5rem+2vw,3rem)] pr:font-bold pr:leading-[1.15] pr:text-[color:var(--pr-color-heading)] pr:[overflow-wrap:break-word]"
+          class="pr-hero__title pr:max-[30rem]:supports-[hyphenate-limit-chars:14]:hyphens-auto pr:[hyphenate-limit-chars:14_4_4] pr:m-0 pr:max-w-full pr:font-[family-name:var(--pr-font-heading)] pr:text-[clamp(2rem,1.5rem+2vw,3rem)] pr:font-bold pr:leading-[1.15] pr:text-[color:var(--pr-color-heading)] pr:[overflow-wrap:break-word]"
         >
           <slot name="title">{{ title }}</slot>
         </component>
         <div
           v-if="description || $slots.description"
-          class="pr-hero__description pr:text-[length:var(--pr-font-size-xl)] pr:font-semibold pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]"
+          class="pr-hero__description pr:max-w-full pr:[overflow-wrap:break-word] pr:text-[length:var(--pr-font-size-xl)] pr:font-semibold pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)] pr:max-[780px]:text-[length:var(--pr-font-size-lg)]"
         >
           <slot name="description">{{ description }}</slot>
         </div>

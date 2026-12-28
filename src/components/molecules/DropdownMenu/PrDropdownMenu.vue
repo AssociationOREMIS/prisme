@@ -75,6 +75,11 @@ function onPointerEnter(event: PointerEvent) {
     setOpen(true)
   }, OPEN_DELAY)
 }
+function onTriggerPointerEnter(event: PointerEvent) {
+  // Known from here for a menu the mouse opens, with neither a click nor a key on its trigger.
+  trigger = event.currentTarget as HTMLElement
+  onPointerEnter(event)
+}
 function onPointerLeave(event: PointerEvent) {
   if (!props.openOnHover || event.pointerType !== 'mouse') return
   clearTimer()
@@ -124,14 +129,31 @@ function onOpenAutoFocus(event: Event) {
   focusTaken = !openedByHover.value
   if (!focusTaken) event.preventDefault()
 }
+function focusIsLost() {
+  return !document.activeElement || document.activeElement === document.body
+}
+// A dialog opened by an entry (« Supprimer ») gives the focus back to what had it, that entry, gone with
+// the menu since: the focus fell to the top of the page. It goes to the trigger instead.
+function returnFocusAfterDialog(target: HTMLElement) {
+  const dialog = document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')
+  if (!dialog || dialog.contains(target)) return
+  // reka-ui's event, sent as the dialog goes. Afterwards, so that the dialog and the app choose first.
+  dialog.addEventListener('focusScope.autoFocusOnUnmount', () => {
+    setTimeout(() => {
+      if (focusIsLost()) target.focus()
+    }, 0)
+  }, { once: true })
+}
 function onCloseAutoFocus(event: Event) {
   event.preventDefault()
   const returnFocus = focusTaken
   focusTaken = false
-  if (!returnFocus || !trigger) return
+  if (!trigger) return
   const target = trigger
   setTimeout(() => {
-    if (!document.activeElement || document.activeElement === document.body) target.focus()
+    // Opened by the mouse too, as the entry clicked had the focus when its dialog opened.
+    if (!focusIsLost()) returnFocusAfterDialog(target)
+    else if (returnFocus) target.focus()
   }, 0)
 }
 
@@ -154,14 +176,14 @@ const separatorClass = 'pr-dropdown-menu__separator pr:my-[var(--pr-space-1)] pr
     :modal="!openOnHover"
     @update:open="onUpdateOpen"
   >
-    <DropdownMenuTrigger as-child @pointerenter="onPointerEnter" @pointerleave="onPointerLeave" @click.capture="onTriggerClick" @keydown.capture="onTriggerKeydown">
+    <DropdownMenuTrigger as-child @pointerenter="onTriggerPointerEnter" @pointerleave="onPointerLeave" @click.capture="onTriggerClick" @keydown.capture="onTriggerKeydown">
       <slot name="trigger" />
     </DropdownMenuTrigger>
     <DropdownMenuPortal>
-      <!-- collision-padding: keeps 8 px between the popup and the edges of a phone screen instead of touching them; the available-width/height variables of reka-ui cap it to the room left. -->
+      <!-- collision-padding: keeps 8 px between the popup and the edges of a phone screen instead of touching them; the available-width/height variables of reka-ui cap it to the room left, a longer menu scrolls. -->
       <DropdownMenuContent
         ref="content"
-        class="pr-dropdown-menu pr:z-[var(--pr-z-floating)] pr:min-w-[min(12rem,var(--reka-dropdown-menu-content-available-width))] pr:max-w-[var(--reka-dropdown-menu-content-available-width)] pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-floating-in_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-floating-out_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[side=top]:origin-bottom pr:data-[side=right]:origin-left pr:data-[side=bottom]:origin-top pr:data-[side=left]:origin-right"
+        class="pr-dropdown-menu pr:z-[var(--pr-z-floating)] pr:min-w-[min(12rem,var(--reka-dropdown-menu-content-available-width))] pr:max-w-[var(--reka-dropdown-menu-content-available-width)] pr:max-h-[var(--reka-dropdown-menu-content-available-height)] pr:overflow-y-auto pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:data-[state=open]:animate-[pr-floating-in_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[state=closed]:animate-[pr-floating-out_var(--pr-duration-fast)_var(--pr-ease-standard)] pr:data-[side=top]:origin-bottom pr:data-[side=right]:origin-left pr:data-[side=bottom]:origin-top pr:data-[side=left]:origin-right"
         :side="side"
         :align="align"
         :side-offset="8"

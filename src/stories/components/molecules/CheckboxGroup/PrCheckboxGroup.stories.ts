@@ -63,6 +63,9 @@ export const States: Story = {
     `,
     setup: () => ({ options }),
   }),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('group', { name: 'Avec erreur (obligatoire)' })).toBeInTheDocument()
+  },
 }
 
 /** In a Blade form, without v-model: `name="missions[]"` posts the ticked values. */

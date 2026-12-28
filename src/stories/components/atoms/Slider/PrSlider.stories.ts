@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrSlider } from '../../../../components/atoms/Slider'
 import '../../../stories.css'
@@ -20,6 +20,18 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+/**
+ * The slider captures the pointer that presses it. A simulated press has no real pointer behind it:
+ * Firefox refuses to capture it ("Invalid pointer id"), Chromium accepts the mouse's. The capture is
+ * noted on the element instead, as the browser would, so the slider reads it back.
+ */
+function withoutRealPointer(root: HTMLElement) {
+  const captured = new Set<number>()
+  root.setPointerCapture = id => void captured.add(id)
+  root.releasePointerCapture = id => void captured.delete(id)
+  root.hasPointerCapture = id => captured.has(id)
+}
 
 export const Default: Story = {
   render: (args) => ({
@@ -77,11 +89,10 @@ export const Default: Story = {
 
     // A press on the track moves the thumb there: at 30 % of a 0 to 10 track, the value is 3.
     const track = canvasElement.querySelector('.pr-slider__track')!.getBoundingClientRect()
-    await userEvent.pointer({
-      keys: '[MouseLeft]',
-      target: canvasElement.querySelector('.pr-slider__root')!,
-      coords: { clientX: track.left + track.width * 0.3, clientY: track.top + track.height / 2 },
-    })
+    const press = { clientX: track.left + track.width * 0.3, clientY: track.top + track.height / 2 }
+    const root = canvasElement.querySelector<HTMLElement>('.pr-slider__root')!
+    withoutRealPointer(root)
+    await userEvent.pointer({ keys: '[MouseLeft]', target: root, coords: press })
     await expectValue(3)
 
     // The thumb is a span, not a labelable element: the label's click must still focus it.
@@ -114,5 +125,34 @@ export const States: Story = {
     // Screen readers announce it as disabled too, not only greyed out.
     await expect(disabled).toHaveAttribute('aria-disabled', 'true')
     await expect(disabled).toHaveAttribute('aria-valuenow', '60')
+  },
+}
+
+// A finger that starts on the slider to scroll the page: the browser takes the gesture over (vertical
+// scroll allowed) and cancels it, the value goes back to what it was. A finished gesture keeps its value.
+export const ScrolledOver: Story = {
+  render: () => ({
+    components: { PrSlider },
+    setup() {
+      return { value: ref(40) }
+    },
+    template: '<div class="story-column"><PrSlider v-model="value" label="Urgence" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const root = canvasElement.querySelector<HTMLElement>('.pr-slider__root')!
+    const thumb = within(canvasElement).getByRole('slider', { name: 'Urgence' })
+    const box = root.getBoundingClientRect()
+    withoutRealPointer(root)
+    const press = { pointerId: 1, isPrimary: true, clientX: box.left + box.width * 0.9, clientY: box.top + box.height / 2 }
+    await expect(getComputedStyle(root).touchAction).toBe('pan-y')
+
+    await fireEvent.pointerDown(root, press)
+    await waitFor(() => expect(Number(thumb.getAttribute('aria-valuenow'))).toBeGreaterThan(80))
+    await fireEvent.pointerCancel(root, press)
+    await waitFor(() => expect(thumb).toHaveAttribute('aria-valuenow', '40'))
+
+    await fireEvent.pointerDown(root, press)
+    await fireEvent.pointerUp(root, press)
+    await waitFor(() => expect(Number(thumb.getAttribute('aria-valuenow'))).toBeGreaterThan(80))
   },
 }

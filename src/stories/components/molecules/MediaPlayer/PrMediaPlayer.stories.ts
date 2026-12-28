@@ -9,6 +9,7 @@ import sceneEn from '../../../assets/media-player/mise-en-situation.en.vtt?url'
 import voiceAudio from '../../../assets/media-player/message-vocal.ogg'
 import voiceFr from '../../../assets/media-player/message-vocal.fr.vtt?url'
 import '../../../stories.css'
+import { withMediaRules } from '../../../withMediaRules'
 
 // The media of these stories are made locally (src/stories/assets/media-player, generated with
 // ffmpeg: a test pattern and tones), with fictitious WebVTT files. Nothing loads from outside, and
@@ -140,6 +141,27 @@ export const Narrow: Story = {
   },
 }
 
+// `show-error`: a media that does not load says it, and can be tried again. Here at 320 px.
+export const NotLoading: Story = {
+  args: { src: 'data:video/webm;base64,AAAA', showError: true, allowMarkers: false },
+  render: args => ({
+    components: { PrMediaPlayer },
+    setup: () => ({ args }),
+    template: '<div data-testid="column" style="width: 320px; max-width: 100%;"><PrMediaPlayer v-bind="args" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Le média ne se charge pas')
+    const alert = canvas.getByRole('alert').getBoundingClientRect()
+    await expect(alert.right).toBeLessThanOrEqual(canvas.getByTestId('column').getBoundingClientRect().right)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Réessayer' }))
+    await expect(canvas.getByRole('button', { name: 'Lecture' })).toHaveFocus()
+    // Still unreadable: the message comes back.
+    await expect(await canvas.findByRole('alert')).toBeVisible()
+  },
+}
+
 /** The visible time of the player, « 0:05 / 0:12 ». */
 const timeOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.pr-media-player__time')?.textContent ?? ''
 
@@ -197,5 +219,16 @@ export const Interaction: Story = {
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Rechercher dans la transcription' }), 'eleves')
     await waitFor(() => expect(within(transcript).getAllByRole('listitem')).toHaveLength(1))
     await expect(transcript.querySelector('mark')).toHaveTextContent('élèves')
+  },
+}
+
+// iOS zooms into the page when a field under 16 px takes the focus.
+export const TouchFontSize: Story = {
+  play: async ({ canvasElement }) => {
+    const sizes = () => Array.from(canvasElement.querySelectorAll('select')).map(element => Number.parseFloat(getComputedStyle(element).fontSize))
+    await expect(sizes()).toHaveLength(2)
+    await withMediaRules('(pointer: coarse)', async () => {
+      await expect(Math.min(...sizes())).toBeGreaterThanOrEqual(16)
+    })
   },
 }

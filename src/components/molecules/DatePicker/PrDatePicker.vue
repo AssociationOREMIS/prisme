@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { PrInput } from '../../atoms/Input'
 import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useControlAttrs } from '../../controlAttrs'
+import type { PrFieldSize } from '../../fieldSize'
 
 export interface PrDatePickerProps {
   modelValue?: string
@@ -17,6 +18,8 @@ export interface PrDatePickerProps {
   max?: string
   name?: string
   id?: string
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrDatePickerProps>(), {
@@ -31,6 +34,7 @@ const props = withDefaults(defineProps<PrDatePickerProps>(), {
   max: undefined,
   name: undefined,
   id: undefined,
+  size: 'md',
 })
 
 // One message, or the first of Laravel's array of messages.
@@ -103,6 +107,7 @@ function onFocusOut() {
       :min="min"
       :max="max"
       :name="name"
+      :size="size"
       @update:model-value="onUpdate"
     />
   </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PrErrorSummary } from '../components/atoms/ErrorSummary'
 import { PrInput } from '../components/atoms/Input'
@@ -82,6 +82,26 @@ describe('usePrForm focus on error', () => {
 
     expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true')
     expect((document.activeElement as HTMLInputElement).value).toBe('Camille')
+    wrapper.unmount()
+  })
+
+  it('focuses the rejected field when the fields are disabled during the submit', async () => {
+    let form!: ReturnType<typeof usePrForm<{ name: { initialValue: string } }>>
+    const wrapper = mount(defineComponent({
+      components: { PrInput },
+      setup() {
+        form = usePrForm({ name: { initialValue: 'Camille' } })
+        return { ...form }
+      },
+      template: '<form><PrInput v-model="fields.name.value" :error="errors.name.value ?? undefined" :disabled="isSubmitting" label="Nom" /></form>',
+    }), { attachTo: document.body })
+
+    await form.handleSubmit(async () => {
+      await nextTick()
+      throw { response: { status: 422, data: { errors: { name: ['Ce nom est déjà pris.'] } } } }
+    })
+
+    expect(document.activeElement).toBe(wrapper.find('input').element)
     wrapper.unmount()
   })
 

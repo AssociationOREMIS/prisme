@@ -6,6 +6,7 @@ import { usePrMessages } from '../../../i18n/context'
 import { useFieldValue } from '../../fieldValue'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldControlHeightClass, fieldControlTextClass, fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrTagInputProps {
   modelValue?: string[]
@@ -19,6 +20,8 @@ export interface PrTagInputProps {
   maxTags?: number
   id?: string
   name?: string
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrTagInputProps>(), {
@@ -33,6 +36,7 @@ const props = withDefaults(defineProps<PrTagInputProps>(), {
   maxTags: undefined,
   id: undefined,
   name: undefined,
+  size: 'md',
 })
 
 warnWithoutName('PrTagInput', props.label)
@@ -80,14 +84,7 @@ function focusInput() {
   if (!props.disabled) inputRef.value?.focus()
 }
 
-function addTag(raw: string) {
-  const tag = raw.trim()
-  if (!tag || !canAddMore.value) return
-  if (tags.value.some(t => t.toLowerCase() === tag.toLowerCase())) return
-  setTags([...tags.value, tag])
-  announce(messages.tagInput.added(tag))
-}
-
+/** Adds the new ones, up to `maxTags`. */
 function addTags(rawList: string[]) {
   let next = [...tags.value]
   for (const raw of rawList) {
@@ -98,8 +95,9 @@ function addTags(rawList: string[]) {
     next = [...next, tag]
   }
   const added = next.slice(tags.value.length)
+  if (!added.length) return
   setTags(next)
-  if (added.length) announce(added.map(tag => messages.tagInput.added(tag)).join(', '))
+  announce(added.map(tag => messages.tagInput.added(tag)).join(', '))
 }
 
 function removeTag(index: number) {
@@ -120,20 +118,35 @@ function removeTagAndFocus(index: number) {
   })
 }
 
+// A comma always separates two tags, even in a draft that kept one (see onInput).
+function commitDraft() {
+  addTags(inputValue.value.split(','))
+  inputValue.value = ''
+}
+
+// Android keyboards do not name the comma key in `keydown`: the comma lands in the text, where it
+// ends the tag. Not during a composition, the keyboard would write its word again.
+function onInput(event: Event) {
+  if ((event as InputEvent).isComposing) return
+  const pieces = (event.target as HTMLInputElement).value.split(',')
+  if (pieces.length === 1) return
+  const rest = pieces.pop() ?? ''
+  addTags(pieces)
+  inputValue.value = rest.trimStart()
+  // At the limit the field turns read only: no draft may stay in it.
+  void nextTick(() => {
+    if (!canAddMore.value) inputValue.value = ''
+  })
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' || event.key === ',') {
     event.preventDefault()
-    addTag(inputValue.value)
-    inputValue.value = ''
+    commitDraft()
   }
   else if (event.key === 'Backspace' && inputValue.value === '') {
     if (tags.value.length > 0) removeTag(tags.value.length - 1)
   }
-}
-
-function onBlur() {
-  if (inputValue.value.trim()) addTag(inputValue.value)
-  inputValue.value = ''
 }
 
 const PASTE_SPLIT_PATTERN = /[,;\n\t]+/
@@ -156,7 +169,8 @@ defineOptions({ inheritAttrs: false })
   <div ref="rootRef" class="pr-tag-input pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <label
       v-if="label"
-      class="pr-tag-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      class="pr-tag-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      :class="fieldLabelSizeClass[size]"
       :for="inputId"
     >
       <span>{{ label }}</span>
@@ -164,25 +178,26 @@ defineOptions({ inheritAttrs: false })
     </label>
     <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -- a mouse shortcut to the inner input, which keyboard users reach directly -->
     <div
-      class="pr-tag-input__field pr:flex pr:min-h-[2.375rem] pr:w-full pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-2)] pr:py-[var(--pr-space-1)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
-      :class="{
+      class="pr-tag-input__field pr:flex pr:w-full pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:py-[var(--pr-space-1)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
+      :class="[fieldControlHeightClass[size], size === 'lg' ? 'pr:px-[var(--pr-space-3)]' : 'pr:px-[var(--pr-space-2)]', {
         'pr:border-[var(--pr-color-danger)]': Boolean(errorText),
         'pr:cursor-text': !disabled,
         'pr:cursor-not-allowed pr:opacity-60': disabled,
-      }"
+      }]"
       :aria-disabled="disabled || undefined"
       @click="focusInput"
     >
       <span
         v-for="(tag, index) in tags"
         :key="index"
-        class="pr-tag-input__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]"
+        class="pr-tag-input__tag pr:inline-flex pr:items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-sm)] pr:bg-[var(--pr-color-surface-subtle)] pr:px-[var(--pr-space-2)] pr:py-0.5 pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)]"
+        :class="size === 'lg' ? 'pr:text-[length:var(--pr-font-size-sm)]' : 'pr:text-[length:var(--pr-font-size-xs)]'"
       >
         {{ tag }}
         <button
           v-if="!disabled"
           type="button"
-          class="pr-tag-input__remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+          class="pr-tag-input__remove pr:-my-1 pr:-mr-1.5 pr:inline-grid pr:size-6 pr:place-items-center pr:p-0 pr:rounded-[0.25rem] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
           :aria-label="messages.tagInput.remove(tag)"
           @click.stop="removeTagAndFocus(index)"
         >
@@ -192,9 +207,12 @@ defineOptions({ inheritAttrs: false })
       <input
         :id="inputId"
         ref="inputRef"
-        v-bind="$attrs"
         v-model="inputValue"
-        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        enterkeyhint="enter"
+        v-bind="$attrs"
+        :data-pr-field="name"
+        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        :class="size === 'lg' ? fieldControlTextClass.lg : 'pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)]'"
         type="text"
         :placeholder="tags.length === 0 ? (placeholder ?? messages.tagInput.placeholder) : undefined"
         :disabled="disabled"
@@ -203,7 +221,8 @@ defineOptions({ inheritAttrs: false })
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
         @keydown="onKeydown"
-        @blur="onBlur"
+        @input="onInput"
+        @blur="commitDraft"
         @paste="onPaste"
       >
     </div>
@@ -213,9 +232,9 @@ defineOptions({ inheritAttrs: false })
       <input v-for="(tag, index) in tags" :key="`${inputId}-${index}`" type="hidden" :name="name" :value="tag">
     </template>
     <!-- Once the limit is reached the field stays focusable (read only), and says why it no longer takes tags. -->
-    <p v-if="!canAddMore" :id="limitId" class="pr-tag-input__message pr-tag-input__limit pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ messages.tagInput.limit(maxTags ?? 0) }}</p>
+    <p v-if="!canAddMore" :id="limitId" class="pr-tag-input__message pr-tag-input__limit pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ messages.tagInput.limit(maxTags ?? 0) }}</p>
     <p class="pr:sr-only" role="status">{{ liveMessage }}</p>
-    <p v-if="hint" :id="hintId" class="pr-tag-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-tag-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-tag-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-tag-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

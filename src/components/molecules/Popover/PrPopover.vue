@@ -10,6 +10,7 @@ import {
 } from 'reka-ui'
 import { useId } from 'vue'
 import { usePrMessages } from '../../../i18n/context'
+import { useDialogFieldListeners } from '../Dialog/editedFields'
 
 export interface PrPopoverProps {
   open?: boolean
@@ -33,6 +34,8 @@ withDefaults(defineProps<PrPopoverProps>(), {
 })
 
 const messages = usePrMessages()
+// Opened from a PrDialog: a field changed here keeps the dialog open on a click outside too.
+const dialogFieldListeners = useDialogFieldListeners()
 const titleId = `pr-popover-${useId()}-title`
 
 const emit = defineEmits<{
@@ -60,12 +63,13 @@ const emit = defineEmits<{
         :side-offset="8"
         :collision-padding="8"
         :aria-labelledby="title ? titleId : undefined"
+        v-bind="dialogFieldListeners"
       >
         <div v-if="title || $slots.header" class="pr-popover__header pr:mb-[var(--pr-space-3)] pr:flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-3)]">
           <slot name="header">
             <component :is="`h${headingLevel}`" :id="titleId" class="pr-popover__title pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:font-[750] pr:leading-[var(--pr-line-height-tight)]">{{ title }}</component>
           </slot>
-          <PopoverClose class="pr-popover__close pr:-m-1 pr:inline-grid pr:size-8 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]" :aria-label="closeLabel ?? messages.common.close">
+          <PopoverClose class="pr-popover__close pr:relative pr:pointer-coarse:after:absolute pr:pointer-coarse:after:-inset-1.5 pr:pointer-coarse:after:content-[''] pr:-m-1 pr:inline-grid pr:size-8 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]" :aria-label="closeLabel ?? messages.common.close">
             <X :size="16" aria-hidden="true" />
           </PopoverClose>
         </div>

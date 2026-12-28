@@ -33,8 +33,8 @@ describe('text color palette', () => {
     for (const written of [light, hexToRgb(light)]) {
       expect(editorContentCss.split(`[style*="color: ${written}" i]`).length - 1).toBe(4)
     }
-    expect(editorContentCss).toContain(`[style*="color: ${light}" i] {\n  color: ${dark} !important;`)
-    expect(editorContentCss).toContain(`[style*="color: ${light}" i] {\n    color: ${dark} !important;`)
+    // The theme chosen in the app, then the system's.
+    expect(editorContentCss.split(`[style*="color: ${light}" i] {\n    color: ${dark} !important;`).length - 1).toBe(2)
   })
 
   it('recognizes a palette color whatever its case, and nothing else', () => {

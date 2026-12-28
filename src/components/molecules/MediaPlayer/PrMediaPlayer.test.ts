@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { prMessagesEn } from '../../../i18n/en'
 import { prMessagesFr } from '../../../i18n/messages'
 import { PrMediaPlayer, type PrMediaMarker, type PrMediaPlayerProps } from '.'
@@ -271,6 +271,98 @@ describe('PrMediaPlayer', () => {
       expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     })
 
+    describe('being written', () => {
+      const saved: PrMediaMarker[] = [{ id: 'm1', time: 10, label: 'Avant' }]
+      // Heard by listeners: test-utils forgets the events of a component once it is unmounted.
+      function heard() {
+        const updates: PrMediaMarker[][] = []
+        const drafts: (PrMediaMarker[] | null)[] = []
+        const listeners = { 'onUpdate:modelValue': (value: PrMediaMarker[]) => updates.push(value), 'onDraft': (value: PrMediaMarker[] | null) => drafts.push(value) }
+        return { updates, drafts, listeners }
+      }
+      async function write(wrapper: VueWrapper, comment: string) {
+        await button(wrapper, 'Poser un repère ici').trigger('click')
+        await wrapper.find('.pr-media-player__marker-form textarea').setValue(comment)
+      }
+
+      it('is told as it is typed, then `null` once cancelled', async () => {
+        const { updates, drafts, listeners } = heard()
+        const wrapper = mountPlayer({ allowMarkers: true, keepDraft: true, modelValue: saved }, listeners)
+        await write(wrapper, 'Il hésite')
+        expect(drafts.at(-1)).toEqual([expect.objectContaining({ comment: 'Il hésite' }), saved[0]])
+        await button(wrapper, 'Annuler').trigger('click')
+        expect(drafts.at(-1)).toBeNull()
+        wrapper.unmount()
+        expect(updates).toEqual([])
+      })
+
+      it('says nothing for a form left as it was', async () => {
+        const { updates, drafts, listeners } = heard()
+        const wrapper = mountPlayer({ allowMarkers: true, keepDraft: true, modelValue: saved }, listeners)
+        await button(wrapper, 'Modifier le repère à 10 secondes').trigger('click')
+        await button(wrapper, 'Poser un repère ici').trigger('click')
+        wrapper.unmount()
+        expect(drafts).toEqual([])
+        expect(updates).toEqual([])
+      })
+
+      it('goes away with the player, unless `keepDraft`', async () => {
+        const dropped = heard()
+        const first = mountPlayer({ allowMarkers: true, modelValue: [] }, dropped.listeners)
+        await write(first, 'Perdu')
+        first.unmount()
+        expect(dropped.updates).toEqual([])
+        expect(dropped.drafts.at(-1)).toBeNull()
+
+        const kept = heard()
+        const second = mountPlayer({ allowMarkers: true, keepDraft: true, name: 'markers', modelValue: [] }, kept.listeners)
+        await write(second, 'Gardé')
+        expect(JSON.parse(second.find('input[name="markers"]').attributes('value') ?? '')).toEqual([expect.objectContaining({ comment: 'Gardé' })])
+        second.unmount()
+        expect(kept.updates).toEqual([[expect.objectContaining({ comment: 'Gardé' })]])
+        expect(kept.drafts.at(-1)).toBeNull()
+      })
+
+      it('is saved when another marker is opened', async () => {
+        const wrapper = mountPlayer({ allowMarkers: true, defaultValue: saved })
+        await playTo(wrapper, 30)
+        await write(wrapper, 'Il hésite')
+        await button(wrapper, 'Modifier le repère à 10 secondes').trigger('click')
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([[saved[0], expect.objectContaining({ time: 30, comment: 'Il hésite' })]])
+
+        await wrapper.find('.pr-media-player__marker-form input').setValue('Après')
+        await button(wrapper, 'Poser un repère ici').trigger('click')
+        expect((wrapper.emitted('update:modelValue')?.at(-1)?.[0] as PrMediaMarker[])[0]).toEqual({ id: 'm1', time: 10, label: 'Après' })
+        expect(wrapper.findAll('.pr-media-player__marker-form')).toHaveLength(1)
+      })
+
+      // As in an app whose hidden field holds the answers of several steps: the field must be right
+      // when the form is sent, a value given by a submit listener comes too late.
+      it('is in the app\'s hidden field before the form is sent, without rendering for ever', async () => {
+        const answer = ref<PrMediaMarker[] | null>(null)
+        const pending = ref<PrMediaMarker[] | null>(null)
+        const json = computed(() => JSON.stringify(pending.value ?? answer.value ?? []))
+        const App = defineComponent(() => () => h('form', [
+          h(PrMediaPlayer, {
+            'src': '/media/scene.webm',
+            'title': 'Scène',
+            'allowMarkers': true,
+            // A new array at each render, as `answer ?? []` in a template.
+            'modelValue': answer.value ?? [],
+            'onUpdate:modelValue': (value: PrMediaMarker[]) => { answer.value = value },
+            'onDraft': (value: PrMediaMarker[] | null) => { pending.value = value },
+          }),
+          h('input', { type: 'hidden', name: 'tasks', value: json.value }),
+        ]))
+        const app = mount(App, { attachTo: document.body })
+        await write(app, 'Il hésite')
+
+        const sent = new FormData(app.find('form').element).get('tasks')
+        expect(JSON.parse(String(sent))).toEqual([expect.objectContaining({ comment: 'Il hésite' })])
+        expect(app.findComponent(PrMediaPlayer).emitted('draft')).toHaveLength(1)
+      })
+    })
+
     it('goes to a marker, from the list and from the bar', async () => {
       const wrapper = mountPlayer({ defaultValue: [{ id: 'm1', time: 42, label: 'Moquerie' }] })
       media(wrapper).dispatchEvent(new Event('loadedmetadata'))
@@ -355,6 +447,85 @@ describe('PrMediaPlayer', () => {
       await toggle.trigger('click')
       expect(toggle.attributes('aria-expanded')).toBe('true')
       expect(toggle.text()).toBe('Masquer la transcription')
+    })
+  })
+
+  describe('failure and waiting', () => {
+    const fire = async (element: Element, name: string) => {
+      element.dispatchEvent(new Event(name))
+      await nextTick()
+    }
+
+    it('emits `error`, and shows the message only with `show-error`', async () => {
+      const silent = mountPlayer()
+      await fire(media(silent), 'error')
+      expect(silent.emitted('error')).toEqual([[null]])
+      expect(silent.find('.pr-media-player__error').exists()).toBe(false)
+
+      const wrapper = mountPlayer({ showError: true })
+      expect(wrapper.find('.pr-media-player__error').exists()).toBe(false)
+      await fire(media(wrapper), 'error')
+      expect(wrapper.get('.pr-media-player__error').attributes('role')).toBe('alert')
+      expect(wrapper.get('.pr-media-player__error').text()).toContain('Le média ne se charge pas')
+    })
+
+    it('fails once the last of the sources failed', async () => {
+      const wrapper = mountPlayer({ src: undefined, sources: [{ src: '/a.webm' }, { src: '/a.mp4' }] })
+      const [first, last] = wrapper.findAll('source')
+      await fire(first!.element, 'error')
+      expect(wrapper.emitted('error')).toBeUndefined()
+      await fire(last!.element, 'error')
+      expect(wrapper.emitted('error')).toHaveLength(1)
+    })
+
+    it('loads again from the same place, with the focus on the play button', async () => {
+      const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {
+        mediaTime = 0
+        mediaPaused = true
+      })
+      const wrapper = mountPlayer({ showError: true })
+      await button(wrapper, 'Lecture').trigger('click')
+      await playTo(wrapper, 42)
+      await fire(media(wrapper), 'error')
+      await button(wrapper, 'Réessayer').trigger('click')
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(mediaTime).toBe(42)
+      expect(document.activeElement).toBe(button(wrapper, 'Lecture').element)
+      await fire(media(wrapper), 'loadstart')
+      expect(wrapper.find('.pr-media-player__error').exists()).toBe(false)
+      // The focus opened the tooltip of the play button, which draws itself in the page.
+      wrapper.unmount()
+    })
+
+    it.each(['video', 'audio'] as const)('shows that a slow %s is waiting, not a short pause', async (kind) => {
+      vi.useFakeTimers()
+      try {
+        const wrapper = mountPlayer({ kind })
+        const waits = () => wrapper.find('.pr-media-player__loading').exists()
+        const announced = () => wrapper.findAll('p[role="status"]').map(region => region.text()).join('')
+        await fire(media(wrapper), 'waiting')
+        vi.advanceTimersByTime(100)
+        await fire(media(wrapper), 'playing')
+        vi.advanceTimersByTime(1000)
+        await nextTick()
+        expect(waits()).toBe(false)
+
+        await fire(media(wrapper), 'waiting')
+        vi.advanceTimersByTime(600)
+        await nextTick()
+        expect(waits()).toBe(true)
+        vi.advanceTimersByTime(200)
+        await nextTick()
+        expect(announced()).toBe('Chargement')
+        await fire(media(wrapper), 'playing')
+        vi.advanceTimersByTime(200)
+        await nextTick()
+        expect(waits()).toBe(false)
+        expect(announced()).toBe('')
+      }
+      finally {
+        vi.useRealTimers()
+      }
     })
   })
 

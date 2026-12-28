@@ -3,7 +3,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { Check, MoreHorizontal } from '@lucide/vue'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
+import { PrAlertDialog } from '../../../../components/molecules/AlertDialog'
+import { PrDialog } from '../../../../components/molecules/Dialog'
 import { PrDropdownMenu } from '../../../../components/molecules/DropdownMenu'
+import { PrSheet } from '../../../../components/molecules/Sheet'
 import '../../../stories.css'
 
 const meta = {
@@ -127,5 +130,112 @@ export const Keyboard: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(body.queryByRole('menu')).toBeNull())
     await waitFor(() => expect(trigger).toHaveFocus())
+  },
+}
+
+// More entries than the screen holds: the menu stops at its edge and scrolls, with the keyboard too.
+export const LongMenuOnPhone: Story = {
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '664px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  render: () => ({
+    components: { PrButton, PrDropdownMenu },
+    template: `
+      <PrDropdownMenu label="Modèles de réponse">
+        <template #trigger><PrButton variant="secondary">Modèles</PrButton></template>
+        <template #default="{ item, itemClass }">
+          <component :is="item" v-for="n in 30" :key="n" :class="itemClass">Modèle {{ n }}</component>
+        </template>
+      </PrDropdownMenu>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    within(canvasElement).getByRole('button', { name: 'Modèles' }).focus()
+    await userEvent.keyboard('{Enter}')
+    const menu = await within(document.body).findByRole('menu')
+    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Modèle 1' })).toHaveFocus())
+    await waitFor(() => expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight))
+
+    await userEvent.keyboard('{End}')
+    const last = within(menu).getByRole('menuitem', { name: 'Modèle 30' })
+    await waitFor(() => expect(last).toHaveFocus())
+    await waitFor(() => expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(menu.getBoundingClientRect().bottom))
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(within(document.body).queryByRole('menu')).toBeNull())
+  },
+}
+
+// « Supprimer » opens a confirmation: closed, the focus goes back to the button of the menu, not to the
+// top of the page (the entry that opened the dialog is gone). The same for any dialog.
+export const OpensDialogs: Story = {
+  render: () => ({
+    components: { PrAlertDialog, PrButton, PrDialog, PrDropdownMenu, PrSheet },
+    setup: () => ({ opened: ref('') }),
+    template: `
+      <PrDropdownMenu label="Actions">
+        <template #trigger><PrButton variant="secondary">Actions</PrButton></template>
+        <template #default="{ item, itemClass }">
+          <component :is="item" :class="itemClass" @select="opened = 'dialog'">Modifier</component>
+          <component :is="item" :class="itemClass" @select="opened = 'alert'">Supprimer</component>
+          <component :is="item" :class="itemClass" @select="opened = 'sheet'">Historique</component>
+        </template>
+      </PrDropdownMenu>
+      <PrDialog :open="opened === 'dialog'" title="Modifier" @update:open="opened = ''"><input aria-label="Nom"></PrDialog>
+      <PrAlertDialog :open="opened === 'alert'" title="Supprimer ?" @update:open="opened = ''" />
+      <PrSheet :open="opened === 'sheet'" title="Historique" @update:open="opened = ''">Aucune modification.</PrSheet>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const body = within(document.body)
+    const trigger = within(canvasElement).getByRole('button', { name: 'Actions' })
+    for (const [entry, role] of [['Modifier', 'dialog'], ['Supprimer', 'alertdialog'], ['Historique', 'dialog']]) {
+      trigger.focus()
+      await userEvent.keyboard('{Enter}')
+      const item = await body.findByRole('menuitem', { name: entry })
+      await waitFor(() => expect(body.getByRole('menuitem', { name: 'Modifier' })).toHaveFocus())
+      item.focus()
+      await userEvent.keyboard('{Enter}')
+      const dialog = await body.findByRole(role)
+      await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+      await waitFor(() => expect(body.queryByRole('menu')).toBeNull())
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(body.queryByRole(role)).toBeNull())
+      await waitFor(() => expect(trigger).toHaveFocus())
+    }
+  },
+}
+
+// The same for a menu the mouse opened, or opened then pinned by a click.
+export const HoverMenuOpensDialog: Story = {
+  render: () => ({
+    components: { PrButton, PrDialog, PrDropdownMenu },
+    setup: () => ({ opened: ref(false) }),
+    template: `
+      <PrDropdownMenu label="Actions" open-on-hover>
+        <template #trigger><PrButton variant="secondary">Actions</PrButton></template>
+        <template #default="{ item, itemClass }">
+          <component :is="item" :class="itemClass" @select="opened = true">Modifier</component>
+        </template>
+      </PrDropdownMenu>
+      <PrDialog v-model:open="opened" title="Modifier"><input aria-label="Nom"></PrDialog>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const body = within(document.body)
+    const trigger = within(canvasElement).getByRole('button', { name: 'Actions' })
+    for (const pinned of [false, true]) {
+      trigger.blur()
+      await userEvent.hover(trigger)
+      const entry = await body.findByRole('menuitem', { name: 'Modifier' })
+      if (pinned) await userEvent.click(trigger)
+      await userEvent.click(entry)
+      const dialog = await body.findByRole('dialog')
+      await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+      await waitFor(() => expect(body.queryByRole('menu')).toBeNull())
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(body.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(trigger).toHaveFocus())
+      await userEvent.unhover(trigger)
+    }
   },
 }

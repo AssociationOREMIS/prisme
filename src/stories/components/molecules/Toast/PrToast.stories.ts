@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor } from 'storybook/test'
-import { ref } from 'vue'
+import { MessageCircleHeart } from '@lucide/vue'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import { onBeforeUnmount, ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
-import { PrToast, PrToastProvider } from '../../../../components/molecules/Toast'
+import { PrInput } from '../../../../components/atoms/Input'
+import { PrDialog } from '../../../../components/molecules/Dialog'
+import { PrFab } from '../../../../components/molecules/Fab'
+import { PrQuickExit } from '../../../../components/molecules/QuickExit'
+import { PrToast, PrToastProvider, usePrToast } from '../../../../components/molecules/Toast'
 import '../../../stories.css'
 
 const meta = {
@@ -305,5 +310,208 @@ export const WithAppUtilities: Story = {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
     await expect(box.width).toBeLessThanOrEqual(26.25 * rem + 1)
     await expect(box.width).toBeLessThan(window.innerWidth)
+  },
+}
+
+/** The toast showing `title`, once it is on the page. */
+const toastWith = (title: string) => waitFor(() => {
+  const toast = [...document.querySelectorAll<HTMLElement>('.pr-toast')].find(element => element.textContent?.includes(title))
+  expect(toast).toBeTruthy()
+  return toast!
+})
+const phone = {
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '664px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+}
+/** Whether a click at the center of `element` reaches it. */
+function isReachable(element: Element) {
+  const box = element.getBoundingClientRect()
+  return element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+}
+
+// A toast shown while a dialog is open: read by screen readers, and F8 leads to its button from the dialog.
+// noinspection JSUnusedGlobalSymbols
+export const OverDialog: Story = {
+  render: () => ({
+    components: { PrButton, PrDialog, PrToastProvider },
+    setup() {
+      const { toast } = usePrToast()
+      const retried = ref(0)
+      const send = () => toast({ title: 'Envoi impossible', variant: 'danger', actionLabel: 'Reessayer', onAction: () => { retried.value += 1 } })
+      return { retried, send }
+    },
+    template: `
+      <div>
+        <output>{{ retried }}</output>
+        <PrDialog default-open title="Inviter un benevole">
+          <PrButton @click="send">Envoyer</PrButton>
+        </PrDialog>
+        <PrToastProvider />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const dialog = await screen.findByRole('dialog')
+    // Once the page behind is hidden from screen readers.
+    await waitFor(() => expect(canvasElement.querySelector('output')!.closest('[aria-hidden="true"]')).not.toBeNull())
+    const send = within(dialog).getByRole('button', { name: 'Envoyer' })
+    await userEvent.click(send)
+    const toast = await toastWith('Envoi impossible')
+    const announcement = await waitFor(() => {
+      const element = document.querySelector('[role="alert"][aria-live="assertive"]')
+      expect(element).not.toBeNull()
+      return element!
+    })
+    await expect(announcement.closest('[aria-hidden="true"]')).toBeNull()
+    await expect(toast.closest('[aria-hidden="true"]')).toBeNull()
+
+    await expect(send).toHaveFocus()
+    await userEvent.keyboard('{F8}{Tab}')
+    await expect(toast).toHaveFocus()
+    await userEvent.keyboard('{Tab}')
+    await expect(within(toast).getByRole('button', { name: 'Reessayer' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(canvasElement.querySelector('output')).toHaveTextContent('1'))
+    await expect(dialog).toHaveAttribute('data-state', 'open')
+
+    // Closing the toast leads back to where the person was, never to the page behind the dialog.
+    await waitFor(() => expect(document.querySelector('.pr-toast')).toBeNull())
+    await waitFor(() => expect(send).toHaveFocus())
+    await userEvent.keyboard('{Tab}')
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+  },
+}
+
+/** Someone writes in a dialog when a toast arrives: closing it does not lose the place in the text. */
+export const TypingInDialog: Story = {
+  render: () => ({
+    components: { PrDialog, PrInput, PrToastProvider },
+    setup: () => usePrToast(),
+    template: `
+      <div>
+        <PrDialog default-open title="Repondre"><PrInput label="Message" @keydown.enter="toast({ title: 'Nouveau visiteur', variant: 'danger' })" /></PrDialog>
+        <PrToastProvider />
+      </div>
+    `,
+  }),
+  play: async () => {
+    const field = within(await screen.findByRole('dialog')).getByRole<HTMLInputElement>('textbox', { name: 'Message' })
+    const gone = () => waitFor(() => expect(document.querySelector('.pr-toast')).toBeNull())
+    await userEvent.click(field)
+
+    await userEvent.keyboard('abc{Enter}')
+    const toast = await toastWith('Nouveau visiteur')
+    await userEvent.click(within(toast).getByText('Nouveau visiteur'))
+    await userEvent.keyboard('d')
+    await userEvent.click(within(toast).getByRole('button', { name: 'Fermer' }))
+    await userEvent.keyboard('e')
+    await gone()
+    await userEvent.keyboard('f')
+    await expect(field).toHaveValue('abcdef')
+
+    // From the keyboard: with its cross, then with Escape.
+    for (const [keys, letter] of [['{F8}{Tab}{Tab}{Enter}', 'g'], ['{F8}{Tab}{Escape}', 'h']]) {
+      await userEvent.keyboard('{Enter}')
+      await toastWith('Nouveau visiteur')
+      await userEvent.keyboard(keys)
+      await gone()
+      await waitFor(() => expect(field).toHaveFocus())
+      await userEvent.keyboard(letter)
+    }
+    await expect(field).toHaveValue('abcdefgh')
+  },
+}
+
+const severalSources: Story['render'] = () => ({
+  components: { PrToast, PrToastProvider },
+  setup() {
+    const { toast, dismiss } = usePrToast()
+    const id = toast({ title: 'Module deplace', duration: 60000 })
+    // The queue outlives the story: the next one would show this toast too.
+    onBeforeUnmount(() => dismiss(id))
+  },
+  template: `
+    <div>
+      <PrToastProvider />
+      <PrToast default-open variant="danger" title="Couverture refusee" description="L'image depasse 5 Mo." />
+      <PrToast default-open variant="success" title="Formation enregistree" :duration="60000" />
+    </div>
+  `,
+})
+const severalSourcesPlay: Story['play'] = async () => {
+  const toasts = await Promise.all(['Module deplace', 'Couverture refusee', 'Formation enregistree'].map(toastWith))
+  await waitFor(() => {
+    const boxes = toasts.map(toast => toast.getBoundingClientRect()).sort((a, b) => a.top - b.top)
+    expect(boxes[0].top).toBeGreaterThanOrEqual(0)
+    expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom)
+    expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom)
+    expect(boxes[2].bottom).toBeLessThanOrEqual(window.innerHeight)
+    // Close together, as within one provider.
+    expect(boxes[2].top - boxes[1].bottom).toBeLessThanOrEqual(20)
+  })
+  for (const toast of toasts) await expect(isReachable(toast.querySelector('.pr-toast__close')!)).toBe(true)
+
+  // One closed, the others take its place.
+  await userEvent.click(toasts[2].querySelector('.pr-toast__close')!)
+  await waitFor(() => {
+    const boxes = toasts.slice(0, 2).map(toast => toast.getBoundingClientRect())
+    const edge = window.innerWidth < 640 ? Math.min(...boxes.map(box => box.top)) : window.innerHeight - Math.max(...boxes.map(box => box.bottom))
+    expect(edge).toBeCloseTo(16, 0)
+  })
+}
+
+// Messages of the page (one PrToast each) and toasts from code: they stack instead of covering one another.
+// noinspection JSUnusedGlobalSymbols
+export const SeveralSources: Story = { render: severalSources, play: severalSourcesPlay }
+// noinspection JSUnusedGlobalSymbols
+export const SeveralSourcesOnPhone: Story = { ...phone, render: severalSources, play: severalSourcesPlay }
+
+const withButtons: Story['render'] = () => ({
+  components: { PrFab, PrQuickExit, PrToast },
+  setup: () => ({ MessageCircleHeart }),
+  template: `
+    <div>
+      <div style="position: fixed; top: 0.5rem; right: 0.5rem;"><PrQuickExit :shortcut="false" /></div>
+      <PrFab :icon="MessageCircleHeart" label="Discuter avec un benevole" />
+      <PrToast default-open variant="success" title="Message envoye" :duration="60000" />
+    </div>
+  `,
+})
+const withButtonsPlay: Story['play'] = async () => {
+  await toastWith('Message envoye')
+  await waitFor(() => {
+    expect(isReachable(document.querySelector('.pr-fab__button')!)).toBe(true)
+    expect(isReachable(document.querySelector('.pr-quick-exit__button')!)).toBe(true)
+  })
+}
+
+// The floating button (wide screen) and « Quitter vite » (phone) stay within reach.
+// noinspection JSUnusedGlobalSymbols
+export const ClearOfButtons: Story = { render: withButtons, play: withButtonsPlay }
+// noinspection JSUnusedGlobalSymbols
+export const ClearOfButtonsOnPhone: Story = { ...phone, render: withButtons, play: withButtonsPlay }
+
+// `position="top-right"`: for a page whose bottom right corner is in use, such as the send button of a
+// chat. Under the navbar, or at the distance given by `--pr-toast-offset-top`.
+// noinspection JSUnusedGlobalSymbols
+export const TopRight: Story = {
+  render: () => ({
+    components: { PrButton, PrToast, PrToastProvider },
+    template: `
+      <div>
+        <PrToastProvider position="top-right">
+          <PrToast default-open title="Un visiteur attend une reponse" action-label="Voir" :duration="60000" />
+        </PrToastProvider>
+        <div style="position: fixed; right: 1rem; bottom: 1rem;"><PrButton>Envoyer</PrButton></div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const toast = await toastWith('Un visiteur attend')
+    // It comes down from the top edge, not up from over the toast below it.
+    await expect(getComputedStyle(toast).getPropertyValue('--pr-toast-enter-y')).toBe('-100%')
+    const navbar = 3.75 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+    await waitFor(() => expect(toast.getBoundingClientRect().top).toBeCloseTo(navbar + 16, 0))
+    await expect(isReachable(within(canvasElement).getByRole('button', { name: 'Envoyer' }))).toBe(true)
   },
 }

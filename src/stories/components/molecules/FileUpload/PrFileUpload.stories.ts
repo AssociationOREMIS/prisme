@@ -388,3 +388,54 @@ export const Playground: Story = {
     template: '<div class="story-column"><PrFileUpload v-model="files" v-bind="args" /></div>',
   }),
 }
+
+// A long file name on a small phone is cut, and the button that removes the file stays on the screen.
+export const LongNameOnPhone: Story = {
+  parameters: { viewport: { options: { smallPhone: { name: 'Small phone', styles: { width: '320px', height: '568px' } } } } },
+  globals: { viewport: { value: 'smallPhone' } },
+  play: async ({ canvasElement }) => {
+    await userEvent.upload(fileInput(canvasElement), pdf('extrait-de-casier-judiciaire-bulletin-numero-3.pdf'))
+    const remove = await within(canvasElement).findByRole('button', { name: /^Supprimer extrait/ })
+    await expect(remove.getBoundingClientRect().right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  },
+}
+
+// « Réessayer » keeps the focus of the click. The person goes on to the rest of the form meanwhile:
+// the end of the upload moves the focus to the file's name without bringing the page back up.
+export const RetryKeepsScroll: Story = {
+  render: () => ({
+    components: { PrFileUpload },
+    setup() {
+      const files = ref<File[]>([])
+      let attempts = 0
+      const upload = () => new Promise<void>((resolve, reject) => {
+        attempts += 1
+        if (attempts === 1) reject(new Error('Coupure'))
+        else setTimeout(resolve, 400)
+      })
+      return { files, upload }
+    },
+    template: '<div class="story-column" style="min-height: 3000px"><PrFileUpload v-model="files" label="Justificatif" :upload="upload" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.upload(fileInput(canvasElement), pdf('justificatif.pdf'))
+    const retry = await canvas.findByRole('button', { name: /^Réessayer/ })
+    await userEvent.click(retry)
+    await expect(retry).toHaveFocus()
+    window.scrollTo({ top: 1500, behavior: 'instant' })
+    await expect(window.scrollY).toBe(1500)
+    await waitFor(() => expect(canvas.getByText('justificatif.pdf')).toHaveFocus())
+    await expect(window.scrollY).toBe(1500)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+
+    // The outline of the name stays off the text of the size, just under it.
+    const name = canvas.getByText('justificatif.pdf')
+    const { outlineOffset, outlineWidth } = getComputedStyle(name)
+    const size = document.createRange()
+    size.selectNodeContents(name.nextElementSibling!)
+    const outlineBottom = name.getBoundingClientRect().bottom + parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    await expect(outlineBottom - size.getBoundingClientRect().top).toBeLessThanOrEqual(2)
+  },
+}

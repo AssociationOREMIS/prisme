@@ -28,6 +28,7 @@ export interface PrWorkspaceProps {
   /**
    * Width of the component (not of the screen) from which the two panes sit side by side, in
    * pixels, 720 by default. Narrower, only the work pane shows and the reference opens in a sheet.
+   * Given for a text of normal size (16px): it grows with the text size chosen in the browser.
    */
   breakpoint?: number
   /** `auto` (default) follows `breakpoint`; `columns` or `single` force one layout. */
@@ -95,20 +96,27 @@ const referenceId = `pr-workspace-${useId()}`
 // sidebar open, a 1000 px screen leaves about 650 px, too little for two readable panes.
 const root = ref<HTMLElement>()
 const width = ref(typeof window === 'undefined' ? 0 : window.innerWidth)
+// The panes have a smallest width in rem: with a text at 150 %, two of them no longer fit in 720 px.
+const textScale = ref(1)
 let observer: ResizeObserver | undefined
 let frame = 0
+
+function measure(newWidth: number) {
+  width.value = newWidth
+  textScale.value = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
+}
 
 const isWide = computed(() => {
   if (props.layout === 'columns') return true
   if (props.layout === 'single') return false
-  return width.value >= props.breakpoint
+  return width.value >= props.breakpoint * textScale.value
 })
 
 onMounted(() => {
   if (!root.value) return
   // Measured at once, before the first paint: the guess from the screen's width is replaced
   // without a flash. Then followed as the window, the zoom or the sidebar change it.
-  width.value = root.value.clientWidth
+  measure(root.value.clientWidth)
   if (typeof ResizeObserver === 'undefined') return
   // Applied on the next frame: switching layouts inside the observer's callback resized the
   // element again in the same frame ("ResizeObserver loop completed with undelivered notifications").
@@ -117,7 +125,7 @@ onMounted(() => {
     if (!entry) return
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(() => {
-      width.value = entry.contentRect.width
+      measure(entry.contentRect.width)
     })
   })
   observer.observe(root.value)
@@ -239,18 +247,41 @@ watch(() => props.open, (value) => {
   if (value !== undefined) localOpen.value = value
 })
 const isOpen = computed(() => props.open ?? localOpen.value)
+let pressedToggle = false
 function setOpen(value: boolean) {
+  // Only the sheet's own button opens it from here, the app goes through `open`.
+  pressedToggle = value
   localOpen.value = value
   emit('update:open', value)
 }
 
 // The reference is rendered once. Its single Teleport stays in the reference pane, and moves into the
-// sheet's body while the sheet is open: an open tab, a zoomed image or a scroll position survive the
-// trip, where two renderings (one per layout) would each keep their own state.
+// sheet's body while the sheet is open: an open tab or a zoomed image survive the trip, where two
+// renderings (one per layout) would each keep their own state.
 const sheetTarget = shallowRef<HTMLElement | null>(null)
 function setSheetTarget(element: unknown) {
   sheetTarget.value = element instanceof HTMLElement ? element : null
 }
+
+// The sheet scrolls, not the reference, and is destroyed when it closes: its position is noted as it
+// scrolls, and given back once the reference is in the next sheet (`post`: after the Teleport moved it).
+let sheetScrollTop = 0
+// What had the focus when the app opened the sheet itself (`v-model:open`, a link in the work pane).
+let openedFrom: Element | null = null
+watch(sheetTarget, (target, _previous, onCleanup) => {
+  const body = target?.closest<HTMLElement>('.pr-sheet__body')
+  if (!body) return
+  // Read before the sheet takes the focus, on the next tick.
+  const active = activeElement()
+  openedFrom = pressedToggle || active === document.body || active === toggleButton() ? null : active
+  pressedToggle = false
+  body.scrollTop = sheetScrollTop
+  const onScroll = () => {
+    sheetScrollTop = body.scrollTop
+  }
+  body.addEventListener('scroll', onScroll, { passive: true })
+  onCleanup(() => body.removeEventListener('scroll', onScroll))
+}, { flush: 'post' })
 
 // A function ref: in a v-for, a plain template ref would collect an array.
 const referencePane = shallowRef<HTMLElement | null>(null)
@@ -258,23 +289,43 @@ function setReferencePane(element: unknown) {
   referencePane.value = element instanceof HTMLElement ? element : null
 }
 
+function activeElement() {
+  // Inside a shadow root (mountPrismeIsolated), the document only sees the host.
+  return ((root.value?.getRootNode() ?? document) as Document | ShadowRoot).activeElement
+}
+
 function toggleButton() {
   return root.value?.querySelector<HTMLElement>('.pr-workspace__toggle') ?? undefined
 }
 
+// The button sits in a sticky bar: a plain focus() scrolls the page to the bar's place in the flow, at the
+// very end, and the reader loses the question being answered. Opened from elsewhere, or closed by the wide
+// layout that removes the button, Reka does as usual.
+function onSheetCloseAutoFocus(event: Event) {
+  if (isWide.value || openedFrom?.isConnected) return
+  const button = toggleButton()
+  const active = activeElement()
+  // Focus already taken elsewhere (another layer): Reka leaves it there.
+  if (!button || (active && active !== document.body && !(event.target as HTMLElement).contains(active))) return
+  event.preventDefault()
+  button.focus({ preventScroll: true })
+}
+
 // The focus never falls back to the page when the layout changes under it: from the hidden reference
-// pane to the button that opens it, from the closing sheet to the reference pane.
+// pane to the button that opens it, from the closing sheet to the reference pane (or back to where the
+// app opened the sheet from, if the focus had not entered the reference).
 watch(isWide, async (wide) => {
-  const active = typeof document === 'undefined' ? null : document.activeElement
+  const active = typeof document === 'undefined' ? null : activeElement()
   if (wide) {
-    const hadFocus = isOpen.value && !!sheetTarget.value?.contains(active)
+    const content = sheetTarget.value
+    const hadFocus = isOpen.value && !!(openedFrom?.isConnected ? content : content?.closest('.pr-sheet'))?.contains(active)
     if (isOpen.value) setOpen(false)
     await nextTick()
     if (hadFocus) referencePane.value?.focus()
   } else {
     const hadFocus = !!referencePane.value?.contains(active)
     await nextTick()
-    if (hadFocus) toggleButton()?.focus()
+    if (hadFocus) toggleButton()?.focus({ preventScroll: true })
   }
 })
 
@@ -332,6 +383,7 @@ const widePaneClass = 'pr:min-h-0 pr:overflow-y-auto pr:overscroll-contain pr:fo
             :size="sheetSize"
             :title="referenceName"
             @update:open="setOpen"
+            @close-auto-focus="onSheetCloseAutoFocus"
           >
             <template #trigger>
               <PrButton class="pr-workspace__toggle pr:w-full pr:max-w-[24rem]" variant="secondary" :icon="FolderOpen">

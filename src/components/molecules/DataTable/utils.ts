@@ -1,10 +1,19 @@
-export function compareDataTableValues(left: unknown, right: unknown) {
-  if (left == null && right == null) return 0
-  if (left == null) return 1
-  if (right == null) return -1
+// Shared: building one per comparison is slow on a long list.
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/** Order of two cells. An empty cell (null, undefined or '') comes last in both directions. */
+export function compareDataTableValues(left: unknown, right: unknown, direction: 'asc' | 'desc' = 'asc') {
+  const leftEmpty = left == null || left === ''
+  const rightEmpty = right == null || right === ''
+  if (leftEmpty || rightEmpty) return Number(leftEmpty) - Number(rightEmpty)
+  const result = compareFilledValues(left, right)
+  return direction === 'asc' ? result : -result
+}
+
+function compareFilledValues(left: unknown, right: unknown) {
   if (left instanceof Date && right instanceof Date) return left.getTime() - right.getTime()
   if (typeof left === 'number' && typeof right === 'number') return left - right
-  return String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' })
+  return collator.compare(String(left), String(right))
 }
 
 export interface LaravelPaginatorMeta {

@@ -1,9 +1,9 @@
-/* Deliberately `[data-pr-theme="x"]` alone, not `:root[data-pr-theme="x"]` too — both
+/* Deliberately `[data-pr-theme="x"]` alone, not `:root[data-pr-theme="x"]` too: both
    match `<html data-pr-theme="x">` since :root IS <html>, but the compound form has
-   higher specificity (0,2,0 vs 0,1,0) and silently wins over a consumer's own
-   `:root { --pr-color-navbar: ... }` override (the pattern documented in the README),
-   even though it loads after this stylesheet. Keep these single-selector so a plain
-   :root override from consumer CSS wins on the normal "later source wins" tie-break.
+   higher specificity (0,2,0 vs 0,1,0) and would beat the `html[data-pr-theme]` (0,1,1)
+   the apps use to override a token (README, "Changer une couleur de Prisme"). Keep these
+   single-selector. A plain `:root` override only wins when the app's CSS loads after this
+   stylesheet, which is not the case in our apps (app.ts imports Prisme after app.css).
 
    The `:host` selectors are for mountPrismeIsolated(): inside a shadow root, `:root`
    and `<html data-pr-theme>` are invisible, so the tokens are declared on the shadow
@@ -87,70 +87,85 @@
   --pr-color-heading: var(--pr-color-text);
   /* Decoration only (PrHero's pattern), never text nor the only border of a control. */
   --pr-color-accent: var(--pr-blue-300);
+
+  /* Here and not in tokens.css, so that a light area inside a dark page gets them back. */
+  --pr-shadow-xs: 0 1px 2px rgb(15 23 42 / 6%);
+  --pr-shadow-sm: 0 1px 3px rgb(15 23 42 / 9%), 0 1px 2px rgb(15 23 42 / 5%);
+  --pr-shadow-md: 0 8px 20px rgb(15 23 42 / 10%);
 }
 
-[data-pr-theme="dark"],
-:host([data-pr-theme="dark"]) {
-  color-scheme: dark;
+/* On screen only: a page printed from the dark theme takes the light values above, since browsers
+   leave backgrounds out and light grey text on white paper cannot be read. */
+@media screen {
+  [data-pr-theme="dark"],
+  :host([data-pr-theme="dark"]) {
+    color-scheme: dark;
 
-  --pr-color-background: #12131b;
-  --pr-color-surface: #191a23;
-  --pr-color-surface-raised: #21212e;
-  --pr-color-surface-subtle: #2c2d3c;
-  --pr-color-border: #2c2d3c;
-  --pr-color-skeleton: #2c2d3c;
-  --pr-color-skeleton-shine: #3a3b4d;
-  --pr-color-border-strong: #64667e;
-  --pr-color-text: #fafaff;
-  --pr-color-text-muted: #999ab4;
-  --pr-color-text-subtle: #999ab4;
-  --pr-color-focus: #b6c5f9;
-  --pr-color-overlay: rgb(18 19 27 / 68%);
-  --pr-color-navbar: #040e32;
-  --pr-color-navbar-text: var(--pr-neutral-0);
-  --pr-color-navbar-border: rgb(255 255 255 / 14%);
-  --pr-color-navbar-muted: rgb(182 197 249 / 14%);
-  --pr-color-sidebar-active: #31c48d;
-  /* A dark icon on the light green: white gave 2.23. */
-  --pr-color-sidebar-active-contrast: var(--pr-neutral-900);
-  --pr-color-border-hover: var(--pr-neutral-400);
+    --pr-color-background: #12131b;
+    --pr-color-surface: #191a23;
+    --pr-color-surface-raised: #21212e;
+    --pr-color-surface-subtle: #2c2d3c;
+    --pr-color-border: #2c2d3c;
+    --pr-color-skeleton: #2c2d3c;
+    --pr-color-skeleton-shine: #3a3b4d;
+    --pr-color-border-strong: #64667e;
+    --pr-color-text: #fafaff;
+    --pr-color-text-muted: #999ab4;
+    --pr-color-text-subtle: #999ab4;
+    --pr-color-focus: #b6c5f9;
+    --pr-color-overlay: rgb(18 19 27 / 68%);
+    --pr-color-navbar: #040e32;
+    --pr-color-navbar-text: var(--pr-neutral-0);
+    --pr-color-navbar-border: rgb(255 255 255 / 14%);
+    --pr-color-navbar-muted: rgb(182 197 249 / 14%);
+    --pr-color-sidebar-active: #31c48d;
+    /* A dark icon on the light green: white gave 2.23. */
+    --pr-color-sidebar-active-contrast: var(--pr-neutral-900);
+    --pr-color-border-hover: var(--pr-neutral-400);
 
-  --pr-color-primary: #fafaff;
-  --pr-color-primary-contrast: #21212e;
-  --pr-color-primary-contrast-accent: var(--pr-blue-600);
-  --pr-color-primary-hover: #eeeff5;
-  --pr-color-primary-active: #d2d3e0;
-  --pr-color-primary-soft: rgb(250 250 255 / 10%);
-  --pr-color-primary-border: rgb(250 250 255 / 24%);
+    --pr-color-primary: #fafaff;
+    --pr-color-primary-contrast: #21212e;
+    --pr-color-primary-contrast-accent: var(--pr-blue-600);
+    --pr-color-primary-hover: #eeeff5;
+    --pr-color-primary-active: #d2d3e0;
+    --pr-color-primary-soft: rgb(250 250 255 / 10%);
+    --pr-color-primary-border: rgb(250 250 255 / 24%);
 
-  --pr-color-success: var(--pr-green-300);
-  --pr-color-success-soft: rgb(49 196 141 / 16%);
-  --pr-color-success-border: rgb(110 223 185 / 30%);
+    --pr-color-success: var(--pr-green-300);
+    --pr-color-success-soft: rgb(49 196 141 / 16%);
+    --pr-color-success-border: rgb(110 223 185 / 30%);
 
-  --pr-color-warning: var(--pr-yellow-300);
-  --pr-color-warning-soft: rgb(235 178 35 / 17%);
-  --pr-color-warning-border: rgb(255 210 77 / 32%);
+    --pr-color-warning: var(--pr-yellow-300);
+    --pr-color-warning-soft: rgb(235 178 35 / 17%);
+    --pr-color-warning-border: rgb(255 210 77 / 32%);
 
-  --pr-color-danger: var(--pr-red-400);
-  --pr-color-danger-hover: var(--pr-red-300);
-  --pr-color-danger-solid: var(--pr-red-600);
-  --pr-color-danger-solid-hover: var(--pr-red-700);
-  --pr-color-danger-soft: rgb(239 68 68 / 16%);
-  --pr-color-danger-border: rgb(252 165 165 / 30%);
+    --pr-color-danger: var(--pr-red-400);
+    --pr-color-danger-hover: var(--pr-red-300);
+    --pr-color-danger-solid: var(--pr-red-600);
+    --pr-color-danger-solid-hover: var(--pr-red-700);
+    --pr-color-danger-soft: rgb(239 68 68 / 16%);
+    --pr-color-danger-border: rgb(252 165 165 / 30%);
 
-  --pr-color-info: #7ea2d6;
-  --pr-color-info-soft: rgb(126 162 214 / 16%);
-  --pr-color-info-border: rgb(126 162 214 / 30%);
+    --pr-color-info: #7ea2d6;
+    --pr-color-info-soft: rgb(126 162 214 / 16%);
+    --pr-color-info-border: rgb(126 162 214 / 30%);
 
-  --pr-color-purple: var(--pr-purple-300);
-  --pr-color-purple-soft: rgb(168 85 247 / 16%);
-  --pr-color-purple-border: rgb(216 180 254 / 30%);
+    --pr-color-purple: var(--pr-purple-300);
+    --pr-color-purple-soft: rgb(168 85 247 / 16%);
+    --pr-color-purple-border: rgb(216 180 254 / 30%);
 
-  --pr-color-heading: var(--pr-color-text);
-  --pr-color-accent: var(--pr-blue-400);
+    --pr-color-heading: var(--pr-color-text);
+    --pr-color-accent: var(--pr-blue-400);
+
+    /* Black and stronger: the light theme's navy at 10 % cannot be seen on a dark page, and a menu
+       opened over a card of the same color looked like a part of it. */
+    --pr-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-md: 0 8px 20px rgb(0 0 0 / 50%);
+  }
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-pr-theme]),
   :host(:not([data-pr-theme])) {
     color-scheme: dark;
@@ -210,5 +225,16 @@
 
     --pr-color-heading: var(--pr-color-text);
     --pr-color-accent: var(--pr-blue-400);
+
+    --pr-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-md: 0 8px 20px rgb(0 0 0 / 50%);
+  }
+}
+
+/* The theme script writes `color-scheme: dark` on <html> itself: native fields printed dark grey. */
+@media print {
+  html[data-pr-theme] {
+    color-scheme: light !important;
   }
 }

@@ -146,7 +146,12 @@ const draftText = ref('')
 const editing = ref<PrPdfField | null>(null)
 const dialogOpen = ref(false)
 const dialogTitle = computed(() => (editing.value ? fieldText(editing.value) : ''))
-const canApply = computed(() => (editing.value?.type === 'text' ? editing.value.required === false || draftText.value.trim() !== '' : draftImage.value !== null))
+const signaturePad = ref<InstanceType<typeof PrSignaturePad> | null>(null)
+/** A signature is made in the window, or its image is on its way (a name just typed). */
+const hasDraftSignature = computed(() => draftImage.value !== null || signaturePad.value?.pending === true)
+const canApply = computed(() => (editing.value?.type === 'text' ? editing.value.required === false || draftText.value.trim() !== '' : hasDraftSignature.value))
+/** Changes with each window and each validation: one that waited for its image must still be the last. */
+let attempt = 0
 
 function fill(field: PrPdfField, value: string | boolean | undefined): void {
   const next = { ...values.value }
@@ -166,15 +171,24 @@ function onFieldClick(field: PrPdfField): void {
     fill(field, known)
     return
   }
+  attempt += 1
   editing.value = field
   draftImage.value = null
   draftText.value = String(values.value[field.id] ?? '')
   dialogOpen.value = true
 }
 
-function apply(): void {
+async function apply(): Promise<void> {
   const field = editing.value
   if (!field || !canApply.value) return
+  // Enter right after the last letter: the image is still the one of the name before it.
+  if (field.type !== 'text' && signaturePad.value?.pending) {
+    const mine = ++attempt
+    await signaturePad.value.ready()
+    // The v-model is up to date, but the window may have been closed, or opened again, meanwhile.
+    // Without an image (a name erased, a photo that cannot be read), it stays with the pad's message.
+    if (mine !== attempt || !dialogOpen.value || !draftImage.value) return
+  }
   if (field.type === 'text') {
     fill(field, draftText.value.trim())
   } else if (draftImage.value) {
@@ -194,6 +208,25 @@ function apply(): void {
 function clearField(): void {
   if (editing.value) fill(editing.value, undefined)
   dialogOpen.value = false
+}
+/**
+ * A finger beside the window must not lose what the person just made: the cross, « Annuler » and
+ * Escape close it. With nothing to lose (a drawing erased, the name proposed), it closes: listening
+ * to `interact-outside` takes the place of PrDialog's own guard, which would keep it open.
+ */
+function onInteractOutside(event: Event): void {
+  const field = editing.value
+  if (!field) return
+  const changed = field.type === 'text' ? draftText.value !== String(values.value[field.id] ?? '') : signaturePad.value?.made
+  if (changed) event.preventDefault()
+}
+/** A signature starts with the ways of signing, not the cross. A text field is left to PrDialog. */
+function onDialogOpenAutoFocus(event: Event): void {
+  if (editing.value?.type === 'text') return
+  const tab = (event.target as HTMLElement).querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+  if (!tab) return
+  event.preventDefault()
+  tab.focus({ preventScroll: true })
 }
 function onDialogCloseAutoFocus(event: Event): void {
   event.preventDefault()
@@ -219,7 +252,7 @@ const fieldStyle = (field: PrPdfField) => ({ left: `${field.x}%`, top: `${field.
               :aria-checked="field.type === 'checkbox' ? (isFilled(field) ? 'true' : 'false') : undefined"
               :aria-label="field.type === 'checkbox' ? t.checkbox(fieldText(field), field.required !== false) : fieldName(field)"
               :aria-haspopup="field.type === 'checkbox' ? undefined : 'dialog'"
-              class="pr-pdf-field-filler__field pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:flex pr:[container-type:size] pr:cursor-pointer pr:items-center pr:justify-center pr:gap-1 pr:overflow-visible pr:rounded-[2px] pr:border-2 pr:border-solid pr:p-0 pr:text-[#1b1c3a] pr:after:absolute pr:after:-inset-2 pr:after:content-[''] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
+              class="pr-pdf-field-filler__field pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:flex pr:[container-type:size] pr:cursor-pointer pr:items-center pr:justify-center pr:gap-1 pr:overflow-visible pr:rounded-[2px] pr:border-2 pr:p-0 pr:text-[#1b1c3a] pr:after:absolute pr:after:-inset-2 pr:after:content-[''] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
               :class="isFilled(field) ? 'pr-pdf-field-filler__field--filled pr:border-[#106b50] pr:bg-[#106b50]/5' : (field.required === false ? 'pr:border-dashed pr:border-[#0b5cad] pr:bg-[#e8f1fb]' : 'pr:border-[#b45309] pr:bg-[#fff4d6]')"
               :style="fieldStyle(field)"
               @focus="lastFocused = field.id"
@@ -261,11 +294,11 @@ const fieldStyle = (field: PrPdfField) => ({ left: `${field.x}%`, top: `${field.
     <input v-if="name" type="hidden" :name="name" :value="serialized">
     <p class="pr:sr-only" role="status">{{ announcement }}</p>
 
-    <PrDialog v-model:open="dialogOpen" :title="dialogTitle || t.yourSignature" @close-auto-focus="onDialogCloseAutoFocus">
+    <PrDialog v-model:open="dialogOpen" :title="dialogTitle || t.yourSignature" @interact-outside="onInteractOutside" @open-auto-focus="onDialogOpenAutoFocus" @close-auto-focus="onDialogCloseAutoFocus">
       <form v-if="editing" class="pr:grid pr:gap-[var(--pr-space-4)]" @submit.prevent.stop="apply">
         <PrInput v-if="editing.type === 'text'" v-model="draftText" :label="fieldText(editing)" :required="editing.required !== false" />
         <template v-else>
-          <PrSignaturePad v-model="draftImage" :label="editing.type === 'initials' ? t.yourInitials : t.yourSignature" :modes="signatureModes" :default-name="editing.type === 'signature' ? automatic.name : undefined" />
+          <PrSignaturePad ref="signaturePad" v-model="draftImage" :label="editing.type === 'initials' ? t.yourInitials : t.yourSignature" :modes="signatureModes" :default-name="editing.type === 'signature' ? automatic.name : undefined" />
           <p v-if="editing.type === 'signature'" class="pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">{{ t.reused }}</p>
         </template>
         <div class="pr:flex pr:flex-wrap pr:justify-end pr:gap-[var(--pr-space-2)]">

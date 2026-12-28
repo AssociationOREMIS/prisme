@@ -3,6 +3,7 @@ import { computed, useId, type Component } from 'vue'
 import { MessageCircleHeart } from '@lucide/vue'
 import { PrStatusDot, type PrStatusDotProps } from '../../atoms/StatusDot'
 
+/** @experimental No live app uses the chat components yet: they may change in a minor version. */
 export interface PrChatWindowProps {
   /** Name shown in the header, the window's accessible name. */
   title?: string

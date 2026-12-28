@@ -19,7 +19,8 @@ const labelClass = computed(() => [
 </script>
 
 <template>
-  <span class="pr-sidebar-item__body pr:grid pr:min-w-0 pr:flex-auto pr:gap-0.5">
+  <!-- minmax(0,1fr): a word too long for the menu in a large text breaks instead of sticking out. -->
+  <span class="pr-sidebar-item__body pr:grid pr:grid-cols-[minmax(0,1fr)] pr:min-w-0 pr:flex-auto pr:gap-0.5">
     <span :class="labelClass">
       {{ label }}
     </span>

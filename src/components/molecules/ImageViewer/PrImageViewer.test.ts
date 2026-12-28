@@ -68,6 +68,14 @@ describe('PrImageViewer thumbnails', () => {
 })
 
 describe('PrImageViewer viewer', () => {
+  it('does not write the alt twice when it is already the title', async () => {
+    mount(PrImageViewer, { props: { images, modelValue: 1 }, attachTo: document.body })
+    await nextTick()
+    expect(title()).toBe('Capture d’un message moqueur sur un réseau social')
+    expect(dialog()?.querySelector('img')?.getAttribute('alt')).toBe('Capture d’un message moqueur sur un réseau social')
+    expect(dialog()?.querySelector('figcaption')).toBeNull()
+  })
+
   it('opens on a thumbnail, titled by the caption, with the alt shown under the image', async () => {
     const { wrapper } = await openFirst()
     expect(title()).toBe('Plan du collège')

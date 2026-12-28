@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, nextTick, ref } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { defineComponent, nextTick, ref, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PrFileUpload } from '.'
 import { dragState } from '../SortableList/sortable'
@@ -46,6 +46,14 @@ function mountUpload(props: Record<string, unknown>, template = '') {
 }
 
 describe('PrFileUpload', () => {
+  it('shows that a required file is required, and says it in the description of the drop zone', () => {
+    const wrapper = mount(PrFileUpload, { props: { label: 'Pièce', required: true } })
+    const describedBy = wrapper.find('.pr-file-upload__dropzone').attributes('aria-describedby') ?? ''
+
+    expect(wrapper.find('.pr-label__required').exists()).toBe(true)
+    expect(describedBy.split(' ').map(id => wrapper.find(`[id="${id}"]`).text())).toContain('Obligatoire')
+  })
+
   it('without the new props, shows no thumbnail, no grip and keeps its small remove buttons', () => {
     const { wrapper } = mountUpload({ files: [image('plan.png'), pdf('note.pdf')], attrs: {} })
 
@@ -58,6 +66,8 @@ describe('PrFileUpload', () => {
     expect(items).toHaveLength(2)
     expect(items[0]!.classes()).toEqual(expect.arrayContaining(['pr:flex', 'pr:items-center']))
     expect(wrapper.get('.pr-file-upload__remove').classes()).toContain('pr:size-6')
+    // A finger needs a larger target than the mouse.
+    expect(wrapper.get('.pr-file-upload__remove').classes()).toContain('pr:pointer-coarse:size-11')
   })
 
   it('shows a decorative thumbnail for each image and a type icon for other files', () => {
@@ -179,5 +189,167 @@ describe('PrFileUpload', () => {
     expect(wrapper.find('.pr-sortable-list').exists()).toBe(false)
     expect(wrapper.get('[role="group"] .field').text()).toBe('champ 0')
     expect(wrapper.get('.pr-file-upload__remove').classes()).toContain('pr:size-11')
+  })
+
+  describe('replacing and taking back a file', () => {
+    type Transfer = { file: File, signal: AbortSignal, resolve: () => void, reject: (error: Error) => void }
+
+    function mountSingle(attrs: Record<string, unknown> = {}, initial: File[] = []) {
+      const transfers: Transfer[] = []
+      const upload = vi.fn((file: File, _onProgress: (percent: number) => void, signal: AbortSignal) =>
+        new Promise<void>((resolve, reject) => transfers.push({ file, signal, resolve, reject })))
+      const files = ref<File[]>(initial)
+      const events: string[] = []
+      const wrapper = mount(defineComponent({
+        components: { PrFileUpload },
+        setup: () => ({ files, attrs: { upload, ...attrs }, events }),
+        template: `<PrFileUpload v-model="files" label="Image" v-bind="attrs"
+          @uploaded="events.push('uploaded ' + $event.name)"
+          @upload-error="events.push('error ' + $event.file.name)"
+          @reject="events.push('refused ' + $event.map(({ file }) => file.name).join(','))" />`,
+      }), { attachTo: document.body })
+      wrappers.push(wrapper)
+      const drop = async (...dropped: File[]) => {
+        await wrapper.get('.pr-file-upload__dropzone').trigger('drop', { dataTransfer: { files: dropped } })
+        await flushPromises()
+      }
+      return { wrapper, files, events, transfers, upload, drop }
+    }
+
+    it('replaces the file of a single field with max-files 1, sent or failed', async () => {
+      const { files, events, transfers, drop } = mountSingle({ maxFiles: 1 })
+      await drop(image('a.png'))
+      transfers[0]!.resolve()
+      await flushPromises()
+      await drop(image('b.png'))
+      expect(names(files.value)).toEqual(['b.png'])
+      transfers[1]!.reject(new Error('Coupure'))
+      await flushPromises()
+      await drop(image('c.png'))
+      expect(names(files.value)).toEqual(['c.png'])
+      expect(events).toEqual(['uploaded a.png', 'error b.png'])
+    })
+
+    it('says which file was replaced, with the ones refused', async () => {
+      const { wrapper, drop } = mountSingle({ upload: undefined }, [image('a.png')])
+      await drop(image('b.png'), image('c.png'))
+      await vi.waitFor(() => expect(wrapper.get('[role="status"]').text()).not.toBe(''))
+      expect(wrapper.get('[role="status"]').text()).toBe('a.png supprimé. c.png refusé : Nombre maximum de fichiers atteint (1)')
+    })
+
+    it('still counts the files already there with multiple', async () => {
+      const { files, events, drop } = mountSingle({ maxFiles: 2, multiple: true }, [image('a.png')])
+      await drop(image('b.png'), image('c.png'))
+      expect(names(files.value)).toEqual(['a.png', 'b.png'])
+      expect(events).toEqual(['refused c.png'])
+    })
+
+    it('sends the new file once the app knows that the replaced one is gone', async () => {
+      const files = ref<File[]>([])
+      const sending = ref<string[]>([])
+      const refused: string[] = []
+      // As an app that counts its files: one place, given back when the v-model loses the file.
+      const upload = (file: File) => {
+        if (sending.value.length) refused.push(file.name)
+        sending.value.push(file.name)
+        return new Promise<void>(() => {})
+      }
+      const wrapper = mount(defineComponent({
+        components: { PrFileUpload },
+        setup() {
+          watch(files, (now, before) => {
+            const gone = before.filter((file) => !now.includes(file)).map((file) => file.name)
+            sending.value = sending.value.filter((name) => !gone.includes(name))
+          })
+          return { files, upload }
+        },
+        template: '<PrFileUpload v-model="files" label="Image" :max-files="1" :upload="upload" />',
+      }), { attachTo: document.body })
+      wrappers.push(wrapper)
+      for (const name of ['a.png', 'b.png']) {
+        await wrapper.get('.pr-file-upload__dropzone').trigger('drop', { dataTransfer: { files: [image(name)] } })
+        await flushPromises()
+      }
+      expect(refused).toEqual([])
+      expect(sending.value).toEqual(['b.png'])
+    })
+
+    it('sends only the file kept by a single field, the others are shown as refused', async () => {
+      const { wrapper, files, events, upload, drop } = mountSingle()
+      await drop(image('a.png'), image('b.png'), image('c.png'))
+      expect(names(files.value)).toEqual(['a.png'])
+      expect(upload).toHaveBeenCalledTimes(1)
+      expect(events).toEqual(['refused b.png,c.png'])
+      expect(wrapper.get('.pr-file-upload__rejected').text()).toContain('b.png refusé : Nombre maximum de fichiers atteint (1)')
+    })
+
+    it('aborts the upload of a file removed or replaced by the person, and says nothing more of it', async () => {
+      const { wrapper, events, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      await drop(image('b.png'))
+      expect(transfers.map(({ signal }) => signal.aborted)).toEqual([true, false])
+      await wrapper.get('.pr-file-upload__remove').trigger('click')
+      expect(transfers[1]!.signal.aborted).toBe(true)
+      // An `upload` that ignores the signal ends all the same.
+      transfers[0]!.resolve()
+      transfers[1]!.reject(new Error('Coupure'))
+      await flushPromises()
+      expect(events).toEqual([])
+    })
+
+    it('keeps the focus on « Réessayer » during the new attempt, then moves it to the name of the file', async () => {
+      const { wrapper, upload, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      transfers[0]!.reject(new Error('Coupure'))
+      await flushPromises()
+      const retry = wrapper.get('button[aria-label^="Réessayer"]')
+      ;(retry.element as HTMLElement).focus()
+
+      for (const attempt of [1, 2]) {
+        await retry.trigger('click')
+        await flushPromises()
+        expect(document.activeElement).toBe(retry.element)
+        expect(retry.attributes('aria-disabled')).toBe('true')
+        // A second press during the attempt sends nothing more.
+        await retry.trigger('click')
+        expect(upload).toHaveBeenCalledTimes(attempt + 1)
+        if (attempt === 1) transfers[1]!.reject(new Error('Coupure'))
+        else transfers[2]!.resolve()
+        await flushPromises()
+        if (attempt === 1) {
+          expect(document.activeElement).toBe(retry.element)
+          expect(retry.attributes('aria-disabled')).toBeUndefined()
+        }
+      }
+      expect(wrapper.find('button[aria-label^="Réessayer"]').exists()).toBe(false)
+      expect(document.activeElement?.textContent?.trim()).toBe('a.png')
+    })
+
+    it('does not take a focus that is elsewhere when the new attempt succeeds', async () => {
+      const { wrapper, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      transfers[0]!.reject(new Error('Coupure'))
+      await flushPromises()
+      await wrapper.get('button[aria-label^="Réessayer"]').trigger('click')
+      const dropzone = wrapper.get('.pr-file-upload__dropzone').element as HTMLElement
+      dropzone.focus()
+      transfers[1]!.resolve()
+      await flushPromises()
+      expect(document.activeElement).toBe(dropzone)
+    })
+
+    it('goes on when the app takes the file out of the list itself, or when the component goes', async () => {
+      const { wrapper, files, events, transfers, drop } = mountSingle()
+      await drop(image('a.png'))
+      files.value = []
+      await nextTick()
+      transfers[0]!.resolve()
+      await flushPromises()
+      expect(events).toEqual(['uploaded a.png'])
+
+      await drop(image('b.png'))
+      wrapper.unmount()
+      expect(transfers[1]!.signal.aborted).toBe(false)
+    })
   })
 })

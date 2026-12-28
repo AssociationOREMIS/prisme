@@ -234,12 +234,12 @@ function displayValue(row: PrEditableTableRow, column: PrEditableTableColumn): s
   return String(value)
 }
 
-const controlClass = 'pr-editable-table__control pr:block pr:w-full pr:min-w-0 pr:min-h-[2.375rem] pr:rounded-[var(--pr-radius-md)] pr:border pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]'
+const controlClass = 'pr-editable-table__control pr:block pr:w-full pr:min-w-0 pr:min-h-[2.375rem] pr:rounded-[var(--pr-radius-md)] pr:border pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:py-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-field)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]'
 const headerCellClass = 'pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface-subtle)] pr:p-[var(--pr-space-3)] pr:text-left pr:align-bottom pr:font-[750] pr:text-[color:var(--pr-color-text)]'
 const bodyCellClass = 'pr:p-0 pr:align-top pr:@2xl:border-b pr:@2xl:border-[var(--pr-color-border)] pr:@2xl:p-[var(--pr-space-2)]'
 const normalBorderClass = 'pr:border-[var(--pr-color-border-strong)]'
 const errorBorderClass = 'pr:border-[var(--pr-color-danger)]'
-const messageClass = 'pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const messageClass = 'pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const columnCount = computed(() => props.columns.length + (props.readonly ? 1 : 2))
 </script>
 

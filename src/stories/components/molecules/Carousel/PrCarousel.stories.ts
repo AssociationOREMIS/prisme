@@ -94,5 +94,89 @@ export const Testimonials: Story = {
     await userEvent.unhover(canvas.getByRole('button', { name: 'Élément suivant' }))
     await new Promise(resolve => setTimeout(resolve, 400))
     await expect(trackOffset(canvasElement)).toBe(stoppedAt)
+
+    // Resumed from the button, the row still stops under a pointer that goes from there to a card.
+    if (!reduced) {
+      // One pointer for both steps: it never leaves the carousel in between.
+      const pointer = userEvent.setup()
+      await pointer.click(canvas.getByRole('button', { name: 'Reprendre' }))
+      await waitFor(() => expect(trackOffset(canvasElement)).not.toBe(stoppedAt))
+      await pointer.hover(canvas.getAllByRole('figure')[0])
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const hoveredAt = trackOffset(canvasElement)
+      await new Promise(resolve => setTimeout(resolve, 400))
+      await expect(trackOffset(canvasElement)).toBe(hoveredAt)
+    }
+  },
+}
+
+// On a phone: the arrows are under the cards, a finger on a card stops the row, a swipe moves it.
+export const TestimonialsOnPhone: Story = {
+  args: { variant: 'testimonials', items: testimonials, ariaLabel: 'Témoignages', secondsPerCard: 4 },
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const cards = canvasElement.querySelector<HTMLElement>('.pr-carousel__viewport')!
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    const touch = (type: string, clientX: number) => cards.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, clientX, clientY: 60 }))
+
+    await expect(canvas.getByRole('button', { name: 'Élément précédent' }).getBoundingClientRect().top).toBeGreaterThanOrEqual(cards.getBoundingClientRect().bottom)
+    await expect(getComputedStyle(cards).touchAction).toBe('pan-y')
+
+    // A tap: the row stops where it is.
+    touch('pointerdown', 200)
+    touch('pointerup', 200)
+    await pause(100)
+    const tapped = trackOffset(canvasElement)
+    await pause(300)
+    await expect(trackOffset(canvasElement)).toBe(tapped)
+
+    // A swipe follows the finger, then the next card settles and is announced.
+    touch('pointerdown', 300)
+    touch('pointermove', 180)
+    await waitFor(() => expect(trackOffset(canvasElement)).toBeCloseTo(tapped - 120, 0))
+    touch('pointerup', 180)
+    const [first, second] = canvas.getAllByRole('listitem').map(card => card.offsetLeft)
+    await waitFor(() => expect(trackOffset(canvasElement)).toBeCloseTo(first - second, 0))
+    await expect(canvas.getByText('Élément 2 sur 5, Marc')).toBeInTheDocument()
+
+    // A gesture the browser takes to scroll the page leaves the card in place.
+    touch('pointerdown', 300)
+    touch('pointermove', 270)
+    touch('pointercancel', 270)
+    await pause(100)
+    await expect(trackOffset(canvasElement)).toBeCloseTo(first - second, 0)
+
+    // It moves again on request, even with the pointer still on the button.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await userEvent.click(canvas.getByRole('button', { name: 'Reprendre' }))
+      await waitFor(() => expect(trackOffset(canvasElement)).toBeLessThan(first - second - 10))
+    }
+  },
+}
+
+// Lower on the page, the row waits for the visitor instead of using the battery, then starts from its
+// first card.
+export const TestimonialsBelowTheScreen: Story = {
+  args: { variant: 'testimonials', items: testimonials, ariaLabel: 'Témoignages', secondsPerCard: 4 },
+  render: args => ({
+    components: { PrCarousel },
+    setup: () => ({ args }),
+    template: '<div><p style="height: 200vh">Plus haut dans la page</p><PrCarousel v-bind="args" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    await pause(500)
+    await expect(trackOffset(canvasElement)).toBeCloseTo(0, 5)
+
+    canvasElement.querySelector('.pr-carousel')!.scrollIntoView()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    await waitFor(() => expect(trackOffset(canvasElement)).toBeLessThan(-2))
+    window.scrollTo(0, 0)
+    await pause(200)
+    const leftAt = trackOffset(canvasElement)
+    await pause(500)
+    await expect(trackOffset(canvasElement)).toBe(leftAt)
   },
 }

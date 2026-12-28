@@ -4,8 +4,9 @@
 // unit tests (plain `environment: 'node'`) don't require.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
+import { PrPagination } from '../components/molecules/Pagination'
 import { PrPopover } from '../components/molecules/Popover'
-import { mountPrismeIsolated } from './mountPrismeIsolated'
+import { mountPrismeIsolated, type PrIsolatedMountOptions } from './mountPrismeIsolated'
 
 describe('mountPrismeIsolated', () => {
   afterEach(() => {
@@ -67,6 +68,42 @@ describe('mountPrismeIsolated', () => {
 
     unmount()
     expect(shadowRoot.textContent).not.toContain('Hi')
+  })
+
+  it('mounts again on the same target after unmount()', () => {
+    const target = document.createElement('div')
+    const Hello = defineComponent({ props: { name: { type: String, required: true } }, setup: props => () => h('p', `Hello ${props.name}`) })
+
+    const first = mountPrismeIsolated(Hello, target, { styles: '.pr-marker{}', props: { name: 'one' } })
+    first.unmount()
+    expect(first.shadowRoot.childNodes).toHaveLength(0)
+
+    const second = mountPrismeIsolated(Hello, target, { styles: '.pr-marker{}', props: { name: 'two' } })
+    // A late second call does not take the new component away.
+    first.unmount()
+
+    expect(second.shadowRoot).toBe(target.shadowRoot)
+    expect(second.shadowRoot.querySelectorAll('style')).toHaveLength(1)
+    expect(second.shadowRoot.querySelector('p')?.textContent).toBe('Hello two')
+  })
+
+  it('refuses a target already in use', () => {
+    const target = document.createElement('div')
+    const Hello = defineComponent({ setup: () => () => h('p', 'Hi') })
+    mountPrismeIsolated(Hello, target)
+
+    expect(() => mountPrismeIsolated(Hello, target)).toThrow()
+    expect(target.shadowRoot?.querySelectorAll('p')).toHaveLength(1)
+  })
+
+  it('gives the components the French texts, or those of the messages option', () => {
+    const previousLabel = (messages?: PrIsolatedMountOptions['messages']) => {
+      const { shadowRoot } = mountPrismeIsolated(PrPagination, document.createElement('div'), { props: { pageCount: 3 }, messages })
+      return shadowRoot.querySelector('.pr-pagination__prev')?.getAttribute('aria-label')
+    }
+
+    expect(previousLabel()).toBe('Page précédente')
+    expect(previousLabel({ pagination: { previous: 'Avant' } })).toBe('Avant')
   })
 
   describe('theme option', () => {

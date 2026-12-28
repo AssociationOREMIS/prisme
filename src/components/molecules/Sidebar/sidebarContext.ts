@@ -5,10 +5,12 @@ export interface PrSidebarContext {
   collapsed: Ref<boolean>
   /** Whether the sidebar is currently rendered narrow (rail/icon-only), on any viewport. */
   isNarrow: ComputedRef<boolean>
-  /** Whether the current viewport is at or below the mobile breakpoint (780px). */
+  /** Whether the current viewport is below the mobile breakpoint (48.75em: 780px at the usual text size). */
   isMobile: Ref<boolean>
   /** Toggles `collapsed` on desktop, or the mobile flyout on mobile. */
   toggle: () => void
+  /** Opens a narrow sidebar: the mobile flyout, or the full width on desktop. */
+  expand: () => void
   /** Closes the mobile flyout, if open. No-op outside the mobile breakpoint. */
   closeMobileFlyout: () => void
 }

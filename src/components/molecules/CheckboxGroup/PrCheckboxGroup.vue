@@ -3,6 +3,7 @@ import { computed, useId } from 'vue'
 import { PrCheckbox } from '../../atoms/Checkbox'
 import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 import { useErrorText, type PrFieldError } from '../../fieldError'
+import { usePrMessages } from '../../../i18n/context'
 import { useFieldValue } from '../../fieldValue'
 
 export interface PrCheckboxOption {
@@ -26,7 +27,7 @@ export interface PrCheckboxGroupProps {
   name?: string
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
-  /** Shows the asterisk of a required answer: at least one box, checked by the server or `usePrForm`. */
+  /** Shows the asterisk of a required answer, and says it to screen readers: at least one box, checked by the server or `usePrForm`. */
   required?: boolean
   /** `lg`: 16 px labels, the checkboxes of a public site's form. */
   size?: PrFieldSize
@@ -49,6 +50,8 @@ const props = withDefaults(defineProps<PrCheckboxGroupProps>(), {
 const emit = defineEmits<{
   'update:modelValue': [value: string[]]
 }>()
+
+const messages = usePrMessages()
 
 // One message, or the first of Laravel's array of messages.
 const errorText = useErrorText(() => props.error)
@@ -94,6 +97,8 @@ function toggle(value: string, checked: boolean | 'indeterminate') {
       :class="fieldLabelSizeClass[size]"
     >
       {{ label }}<span v-if="required" class="pr-label__required pr:ms-[var(--pr-space-1)] pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
+      <!-- A fieldset has no aria-required: the word is in the name of the group. -->
+      <span v-if="required" class="pr:sr-only"> ({{ messages.checkboxGroup.required }})</span>
     </legend>
     <div
       class="pr-checkbox-group__options"
@@ -112,7 +117,7 @@ function toggle(value: string, checked: boolean | 'indeterminate') {
         @update:model-value="toggle(option.value, $event)"
       />
     </div>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </fieldset>
 </template>

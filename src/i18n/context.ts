@@ -1,15 +1,6 @@
-import { inject, type App, type InjectionKey } from 'vue'
+import { inject } from 'vue'
 import { prMessagesFr, type PrMessages } from './messages'
-
-/**
- * Texts to replace: a whole pack (`prMessagesEn`) or only a few, section by section
- * (`{ dataTable: { empty: 'Aucun bénévole' } }`). What is left out stays French.
- */
-export type PrMessagesOverride = {
-  [K in keyof PrMessages]?: PrMessages[K] extends object ? Partial<PrMessages[K]> : PrMessages[K]
-}
-
-export const prMessagesKey = Symbol('pr-messages') as InjectionKey<PrMessages>
+import { prMessagesKey, type PrMessagesOverride } from './provide'
 
 /** The French texts with `override` laid over them, section by section. */
 export function resolvePrMessages(override: PrMessagesOverride = {}): PrMessages {
@@ -24,12 +15,18 @@ export function resolvePrMessages(override: PrMessagesOverride = {}): PrMessages
   return messages as unknown as PrMessages
 }
 
-/** Gives every Prisme component of `app` these texts. */
-export function providePrMessages(app: App, override?: PrMessagesOverride): void {
-  app.provide(prMessagesKey, resolvePrMessages(override))
-}
+/** One merge per app, not one per component. */
+const resolved = new WeakMap<PrMessagesOverride, PrMessages>()
 
 /** The texts of the app (French unless it set others), for a component's own labels. */
 export function usePrMessages(): PrMessages {
-  return inject(prMessagesKey, prMessagesFr)
+  const override = inject(prMessagesKey, undefined)
+  if (!override) return prMessagesFr
+
+  let messages = resolved.get(override)
+  if (!messages) {
+    messages = resolvePrMessages(override)
+    resolved.set(override, messages)
+  }
+  return messages
 }

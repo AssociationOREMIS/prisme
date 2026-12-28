@@ -4,8 +4,15 @@ import { expect, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
+import { PrNumberInput } from '../../../../components/atoms/NumberInput'
+import { PrSwitch } from '../../../../components/atoms/Switch'
+import { PrTagInput } from '../../../../components/atoms/TagInput'
 import { PrCombobox } from '../../../../components/molecules/Combobox'
+import { PrCommand } from '../../../../components/molecules/Command'
+import { PrDatePicker } from '../../../../components/molecules/DatePicker'
+import { PrEditableTable } from '../../../../components/molecules/EditableTable'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
+import { PrFileUpload } from '../../../../components/molecules/FileUpload'
 import { PrSelect } from '../../../../components/molecules/Select'
 import { PrCheckbox } from '../../../../components/atoms/Checkbox'
 import { PrRadioGroup } from '../../../../components/molecules/RadioGroup'
@@ -181,6 +188,75 @@ export const LargeForPublicSites: Story = {
   },
 }
 
+/** The other fields of the same form: as high, and as easy to read and to touch. */
+export const LargeFieldsMatch: Story = {
+  render: () => ({
+    components: { PrCombobox, PrDatePicker, PrFileUpload, PrInput, PrNumberInput, PrSwitch, PrTagInput },
+    setup: () => ({ cities: [{ label: 'Lyon', value: 'lyon' }, { label: 'Paris', value: 'paris' }] }),
+    template: `
+      <div style="display: grid; gap: 1.5rem; max-width: 36rem">
+        <div v-for="size in ['lg', undefined]" :key="size" :data-testid="size ?? 'default'" style="display: grid; gap: 1.5rem;">
+          <PrInput :size="size" label="Nom" model-value="Camille MARTIN" />
+          <PrCombobox :size="size" label="Ville" default-value="lyon" :options="cities" />
+          <PrCombobox :size="size" label="Villes" multiple :default-value="['lyon']" :options="cities" />
+          <PrDatePicker :size="size" label="Date de naissance" default-value="2008-03-12" />
+          <PrNumberInput :size="size" label="Âge" :default-value="17" />
+          <PrTagInput :size="size" label="Mots clés" :default-value="['écoute']" />
+          <PrSwitch :size="size" label="Recevoir une copie" />
+          <PrFileUpload :size="size" label="Pièce jointe" />
+        </div>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const boxes = '.pr-input__control, .pr-combobox__anchor, .pr-number-input__control, .pr-tag-input__field'
+    const texts = '.pr-input__control, .pr-combobox__input, .pr-number-input__field'
+    const labels = '.pr-input__label, .pr-label, .pr-number-input__label, .pr-tag-input__label, .pr-switch__label'
+    const heights = (testId: string) => [...canvas.getByTestId(testId).querySelectorAll(boxes)].map(box => box.getBoundingClientRect().height)
+    const fonts = (testId: string, selector: string) => [...new Set([...canvas.getByTestId(testId).querySelectorAll(selector)].map(element => getComputedStyle(element).fontSize))]
+
+    await expect(heights('lg')).toEqual([50, 50, 50, 50, 50, 50])
+    await expect(fonts('lg', `${texts}, .pr-tag-input__input`)).toEqual(['17px'])
+    await expect(fonts('lg', labels)).toEqual(['16px'])
+    // The - and + buttons grow with the field.
+    await expect(canvas.getByTestId('lg').querySelector('.pr-number-input__btn')!.getBoundingClientRect().width).toBeGreaterThanOrEqual(50)
+
+    // Without `size`, as before.
+    await expect(heights('default').slice(0, 5)).toEqual([38, 38, 38, 38, 38])
+    await expect(fonts('default', texts)).toEqual(['15px'])
+    await expect(fonts('default', labels)).toEqual(['14px'])
+  },
+}
+
+/** A value to copy (`readonly`) does not look like a field to fill in, nor like a disabled one: its text stays dark. */
+export const ReadOnly: Story = {
+  render: () => ({
+    components: { PrInput, PrTextarea },
+    template: `
+      <div style="display: grid; gap: 1.5rem; max-width: 24rem">
+        <PrInput label="À remplir" model-value="Camille MARTIN" />
+        <PrInput label="Lien à copier" model-value="https://exemple.org/depot/4f2a" readonly />
+        <PrInput label="Désactivé" model-value="https://exemple.org/depot/4f2a" disabled />
+        <PrTextarea label="Message à remplir" model-value="Bonjour" />
+        <PrTextarea label="Message à copier" model-value="Bonjour" readonly />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const look = (label: string) => {
+      const { backgroundColor, color } = getComputedStyle(canvas.getByLabelText(label))
+      return { backgroundColor, color }
+    }
+    await expect(look('Lien à copier').backgroundColor).not.toBe(look('À remplir').backgroundColor)
+    await expect(look('Lien à copier').color).toBe(look('À remplir').color)
+    await expect(look('Lien à copier').color).not.toBe(look('Désactivé').color)
+    await expect(look('Message à copier')).toEqual(look('Lien à copier'))
+    await expect(look('Message à remplir')).toEqual(look('À remplir'))
+  },
+}
+
 /** A button beside the field (`append` slot): it lines up with the input, whatever the hint or the error below. */
 export const WithAppendedButton: Story = {
   render: () => ({
@@ -231,5 +307,51 @@ export const SameHeightInARow: Story = {
     const heights = ['.pr-input__control', '.pr-select__trigger', '.pr-combobox__anchor']
       .map(selector => Math.round(canvasElement.querySelector(selector)!.getBoundingClientRect().height))
     await expect(new Set(heights).size).toBe(1)
+  },
+}
+
+/** Under a finger the text of the fields is 16 px, or Safari zooms the page into each of them; their height stays. */
+export const TouchTextSize: Story = {
+  render: () => ({
+    components: { PrCombobox, PrCommand, PrDatePicker, PrEditableTable, PrInput, PrNumberInput, PrSelect, PrTagInput, PrTextarea },
+    setup: () => ({ columns: [{ key: 'name', label: 'Nom' }], rows: [{ name: 'Camille MARTIN' }] }),
+    template: `
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; align-items: start;">
+        <PrInput label="Nom" model-value="Camille" />
+        <PrSelect label="Région" model-value="idf" :options="[{ value: 'idf', label: 'Paris' }]" />
+        <PrCombobox label="Ville" default-value="75" :options="[{ value: '75', label: 'Paris' }]" />
+        <PrDatePicker label="Date" model-value="2026-12-28" />
+        <PrNumberInput label="Nombre" :model-value="12" />
+        <PrTagInput label="Mots-clés" />
+        <PrTextarea label="Message" model-value="Bonjour" />
+        <PrCommand :items="[{ label: 'Accueil', value: 'home' }]" />
+        <PrEditableTable label="Personnes" :columns="columns" :model-value="rows" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const texts = '.pr-input__control, .pr-select__trigger, .pr-combobox__input, .pr-number-input__field, .pr-tag-input__input, .pr-textarea__control, .pr-command__input, .pr-editable-table__control'
+    const boxes = ['.pr-input__control', '.pr-select__trigger', '.pr-combobox__anchor', '[type="date"]', '.pr-number-input__control', '.pr-tag-input__field']
+    const sizes = () => Array.from(canvasElement.querySelectorAll(texts)).map(element => Number.parseFloat(getComputedStyle(element).fontSize))
+    const heights = () => boxes.map(selector => Math.round(canvasElement.querySelector(selector)!.getBoundingClientRect().height))
+    await expect(sizes().length).toBeGreaterThanOrEqual(9)
+    await expect(Math.max(...sizes())).toBeLessThan(16)
+
+    // The test browser has a mouse: the rules written for a finger are applied to it for a moment.
+    const coarse: CSSMediaRule[] = []
+    const collect = (rules: CSSRuleList) => {
+      for (const rule of Array.from(rules)) {
+        if (rule instanceof CSSMediaRule && rule.conditionText === '(pointer: coarse)') coarse.push(rule)
+        if ('cssRules' in rule) collect(rule.cssRules as CSSRuleList)
+      }
+    }
+    for (const sheet of Array.from(document.styleSheets)) collect(sheet.cssRules)
+    try {
+      for (const rule of coarse) rule.media.mediaText = 'all'
+      await expect(Math.min(...sizes())).toBeGreaterThanOrEqual(16)
+      await expect(heights()).toEqual(boxes.map(() => 38))
+    } finally {
+      for (const rule of coarse) rule.media.mediaText = '(pointer: coarse)'
+    }
   },
 }

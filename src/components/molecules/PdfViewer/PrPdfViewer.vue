@@ -4,7 +4,9 @@ import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from '@lucide/vue'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api'
 import { usePrMessages } from '../../../i18n/context'
 import { PrAlert } from '../../atoms/Alert'
+import { PrButton } from '../../atoms/Button'
 import { PrSpinner } from '../../atoms/Spinner'
+import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { clampZoom, nextZoomStep, PR_IMAGE_VIEWER_MAX_ZOOM, PR_IMAGE_VIEWER_MIN_ZOOM } from '../ImageViewer/zoom'
 import { openPdf, type PrPdfSource } from './pdfjs'
 
@@ -57,11 +59,14 @@ defineSlots<{
 const messages = usePrMessages()
 const t = computed(() => messages.pdfViewer)
 const uid = useId()
+const { message: announcement, announce } = useLiveAnnouncer()
 
-const status = ref<'idle' | 'loading' | 'ready' | 'password' | 'invalid'>('idle')
+const status = ref<'idle' | 'loading' | 'ready' | 'password' | 'invalid' | 'unreachable'>('idle')
 const pages = ref<PrPdfPageInfo[]>([])
 const current = ref(1)
 const zoom = ref(1)
+/** The small page that has the keyboard focus: the only one the Tab key stops at, like the current one otherwise. */
+const focusedThumbnail = ref<number | null>(null)
 const available = ref(0)
 /** Pages without any text (a scan): said to screen readers, which would hear nothing. */
 const withoutText = ref(new Set<number>())
@@ -120,6 +125,8 @@ async function open(): Promise<void> {
   pages.value = []
   withoutText.value = new Set()
   current.value = 1
+  // Firefox sends no blur when the focused small page goes away with its document.
+  focusedThumbnail.value = null
   if (!props.src) {
     status.value = 'idle'
     return
@@ -147,13 +154,22 @@ async function open(): Promise<void> {
     if (mine !== session) return
     observePages()
     if (props.page && props.page > 1) goToPage(props.page)
+    announce(`${props.label ?? t.value.document}, ${t.value.pageOf(current.value, pages.value.length)}`)
     emit('load', pages.value.map(info => ({ ...info })))
   } catch (error) {
     if (mine !== session) return
-    const reason = (error as { name?: string } | null)?.name === 'PasswordException' ? 'password' : 'invalid'
-    status.value = reason
+    const name = (error as { name?: string } | null)?.name
+    const reason = name === 'PasswordException' ? 'password' : 'invalid'
+    // An address that gave no file (offline, 404, 500): the person did not pick it, and may try again.
+    status.value = reason === 'invalid' && typeof props.src === 'string' && name !== 'InvalidPDFException' ? 'unreachable' : reason
     emit('error', reason, error)
   }
+}
+
+function retry(): void {
+  // The button goes away with the message: the focus would be lost.
+  scroller.value?.focus({ preventScroll: true })
+  void open()
 }
 
 /** Only the pages on screen and the next ones are drawn: a long PDF would fill the memory of a phone. */
@@ -290,6 +306,33 @@ function goToPage(page: number): void {
   setPage(target)
 }
 
+/**
+ * The page asked for in the viewer itself, said to screen readers: the focus stays on the button.
+ * Not for `goToPage` nor `page`: the app that turns the page moves the focus or says it its own way.
+ */
+function turnTo(page: number): void {
+  const before = current.value
+  goToPage(page)
+  // Beyond the last page, or not a number: says where the person still is.
+  if (pages.value.length && (current.value !== before || page !== before)) announce(t.value.pageOf(current.value, pages.value.length))
+}
+
+/** The column is one stop of the Tab key: the arrows go through it, Enter or Space turns to the page. */
+function onThumbnailKeydown(event: KeyboardEvent): void {
+  const items = Array.from(strip.value?.querySelectorAll<HTMLElement>('.pr-pdf-viewer__thumbnail') ?? [])
+  const index = items.indexOf(event.target as HTMLElement)
+  if (index < 0) return
+  const next = {
+    ArrowDown: Math.min(index + 1, items.length - 1),
+    ArrowUp: Math.max(index - 1, 0),
+    Home: 0,
+    End: items.length - 1,
+  }[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  items[next]?.focus()
+}
+
 watch(() => props.page, (page) => {
   if (page !== undefined && page !== current.value && status.value === 'ready') goToPage(page)
 })
@@ -310,7 +353,7 @@ function setZoom(level: number): void {
 
 function onPageInput(event: Event): void {
   const input = event.target as HTMLInputElement
-  goToPage(Number(input.value))
+  turnTo(Number(input.value))
   input.value = String(current.value)
 }
 
@@ -351,10 +394,10 @@ const pageStyle = (info: PrPdfPageInfo) => ({
 </script>
 
 <template>
-  <div class="pr-pdf-viewer pr:@container pr:min-w-0 pr:overflow-hidden pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)]">
+  <div class="pr-pdf-viewer pr:relative pr:@container pr:min-w-0 pr:overflow-hidden pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)]">
     <div class="pr-pdf-viewer__toolbar pr:flex pr:flex-wrap pr:items-center pr:gap-x-[var(--pr-space-4)] pr:gap-y-[var(--pr-space-1)] pr:border-b pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-2)] pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)]">
       <div class="pr:flex pr:items-center pr:gap-[var(--pr-space-1)]">
-        <button type="button" :class="toolClass" :aria-label="t.previous" :aria-disabled="current <= 1 ? 'true' : undefined" @click="goToPage(current - 1)">
+        <button type="button" :class="toolClass" :aria-label="t.previous" :aria-disabled="current <= 1 ? 'true' : undefined" @click="turnTo(current - 1)">
           <ChevronLeft :size="18" aria-hidden="true" />
         </button>
         <label :for="`pr-pdf-viewer-${uid}-page`">{{ t.page }}</label>
@@ -363,13 +406,13 @@ const pageStyle = (info: PrPdfPageInfo) => ({
           type="text"
           inputmode="numeric"
           autocomplete="off"
-          class="pr-pdf-viewer__page-input pr:h-9 pr:w-12 pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-center pr:text-[color:var(--pr-color-text)] pr:tabular-nums pr:focus-visible:outline-2 pr:focus-visible:outline-offset-1 pr:focus-visible:outline-[var(--pr-color-focus)]"
+          class="pr-pdf-viewer__page-input pr:h-9 pr:w-12 pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-center pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:tabular-nums pr:focus-visible:outline-2 pr:focus-visible:outline-offset-1 pr:focus-visible:outline-[var(--pr-color-focus)]"
           :value="current"
           @change="onPageInput"
           @keydown.enter.prevent="onPageInput"
         >
-        <span class="pr-pdf-viewer__count pr:tabular-nums">{{ t.of(pages.length) }}</span>
-        <button type="button" :class="toolClass" :aria-label="t.next" :aria-disabled="current >= pages.length ? 'true' : undefined" @click="goToPage(current + 1)">
+        <span v-if="pages.length || status === 'loading'" class="pr-pdf-viewer__count pr:tabular-nums">{{ t.of(pages.length) }}</span>
+        <button type="button" :class="toolClass" :aria-label="t.next" :aria-disabled="current >= pages.length ? 'true' : undefined" @click="turnTo(current + 1)">
           <ChevronRight :size="18" aria-hidden="true" />
         </button>
       </div>
@@ -402,7 +445,11 @@ const pageStyle = (info: PrPdfPageInfo) => ({
           type="button"
           class="pr-pdf-viewer__thumbnail pr:mb-[var(--pr-space-2)] pr:grid pr:w-full pr:cursor-pointer pr:justify-items-center pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border-2 pr:border-transparent pr:bg-transparent pr:p-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:aria-[current=page]:border-[var(--pr-color-primary)] pr:aria-[current=page]:font-bold pr:focus-visible:outline-2 pr:focus-visible:outline-offset-[-2px] pr:focus-visible:outline-[var(--pr-color-focus)]"
           :aria-current="info.page === current ? 'page' : undefined"
-          @click="goToPage(info.page)"
+          :tabindex="info.page === (focusedThumbnail ?? current) ? 0 : -1"
+          @focus="focusedThumbnail = info.page"
+          @blur="focusedThumbnail = null"
+          @keydown="onThumbnailKeydown"
+          @click="turnTo(info.page)"
         >
           <span
             :data-pr-pdf-thumbnail="info.page"
@@ -432,6 +479,10 @@ const pageStyle = (info: PrPdfPageInfo) => ({
         <div v-else-if="status === 'password' || status === 'invalid'" class="pr:p-[var(--pr-space-4)]">
           <PrAlert variant="danger">{{ status === 'password' ? t.password : t.invalid }}</PrAlert>
         </div>
+        <div v-else-if="status === 'unreachable'" class="pr:grid pr:justify-items-start pr:gap-[var(--pr-space-3)] pr:p-[var(--pr-space-4)]">
+          <PrAlert variant="danger" class="pr:w-full">{{ t.unreachable }}</PrAlert>
+          <PrButton type="button" variant="secondary" class="pr-pdf-viewer__retry" @click="retry">{{ t.retry }}</PrButton>
+        </div>
         <div v-else class="pr:grid pr:w-max pr:min-w-full pr:justify-items-center pr:gap-[var(--pr-space-4)] pr:p-[var(--pr-space-4)]">
           <div
             v-for="info in pages"
@@ -450,5 +501,7 @@ const pageStyle = (info: PrPdfPageInfo) => ({
         </div>
       </div>
     </div>
+    <!-- Kept in the viewer by `pr:relative` on the root: it would lengthen the page around a scrolling container. -->
+    <p class="pr:sr-only" role="status">{{ announcement }}</p>
   </div>
 </template>

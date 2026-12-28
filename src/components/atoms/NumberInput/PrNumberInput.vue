@@ -5,6 +5,7 @@ import { useErrorText, type PrFieldError } from '../../fieldError'
 import { useFieldValue } from '../../fieldValue'
 import { usePrMessages } from '../../../i18n/context'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldControlHeightClass, fieldControlTextClass, fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 
 export interface PrNumberInputProps {
   /** `null` when the field is empty. */
@@ -21,6 +22,8 @@ export interface PrNumberInputProps {
   placeholder?: string
   id?: string
   name?: string
+  /** `lg`: the larger field of a public site's form (50 px high, 17 px text, 16 px label). */
+  size?: PrFieldSize
 }
 
 const props = withDefaults(defineProps<PrNumberInputProps>(), {
@@ -37,6 +40,7 @@ const props = withDefaults(defineProps<PrNumberInputProps>(), {
   placeholder: undefined,
   id: undefined,
   name: undefined,
+  size: 'md',
 })
 
 warnWithoutName('PrNumberInput', props.label)
@@ -177,6 +181,13 @@ function onBlur() {
   if (clamped !== currentValue.value) setValue(clamped)
 }
 
+// The wheel changes a focused number field (12 became 11 while scrolling to the save button) and holds
+// the page still. Without the focus the page scrolls and the value stays; passive, so it never delays it.
+function onWheel(event: WheelEvent) {
+  const input = event.currentTarget as HTMLInputElement
+  if (input.matches(':focus')) input.blur()
+}
+
 // The template root is a wrapper <div>, not the <input> — forward fallthrough
 // attrs (inputmode, autofocus, data-*, ...) to the actual control.
 defineOptions({ inheritAttrs: false })
@@ -186,19 +197,21 @@ defineOptions({ inheritAttrs: false })
   <div class="pr-number-input pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
     <label
       v-if="label"
-      class="pr-number-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      class="pr-number-input__label pr:inline-flex pr:w-fit pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
+      :class="fieldLabelSizeClass[size]"
       :for="inputId"
     >
       <span>{{ label }}</span>
       <span v-if="required" class="pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
     </label>
     <div
-      class="pr-number-input__control pr:inline-flex pr:min-h-[2.375rem] pr:w-full pr:overflow-hidden pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
-      :class="{ 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) }"
+      class="pr-number-input__control pr:inline-flex pr:w-full pr:overflow-hidden pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:transition-[border-color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-within:outline-2 pr:focus-within:outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]"
+      :class="[fieldControlHeightClass[size], { 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) }]"
     >
       <button
         type="button"
-        class="pr-number-input__btn pr:flex pr:h-full pr:min-w-[2.375rem] pr:cursor-pointer pr:items-center pr:justify-center pr:border-r pr:border-[var(--pr-color-border-strong)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:disabled:cursor-not-allowed pr:disabled:opacity-50"
+        class="pr-number-input__btn pr:flex pr:h-full pr:cursor-pointer pr:items-center pr:justify-center pr:border-r pr:border-[var(--pr-color-border-strong)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:disabled:cursor-not-allowed pr:disabled:opacity-50"
+        :class="size === 'lg' ? 'pr:min-w-[3.125rem]' : 'pr:min-w-[2.375rem]'"
         :disabled="!canDecrement"
         :aria-label="messages.numberInput.decrement"
         tabindex="-1"
@@ -210,7 +223,8 @@ defineOptions({ inheritAttrs: false })
         :id="inputId"
         :inputmode="inputMode"
         v-bind="$attrs"
-        class="pr-number-input__field pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:text-center pr:text-[length:var(--pr-font-size-md)] pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)] pr:[appearance:textfield] pr:[&::-webkit-inner-spin-button]:appearance-none pr:[&::-webkit-outer-spin-button]:appearance-none"
+        class="pr-number-input__field pr:min-w-0 pr:grow pr:border-0 pr:bg-transparent pr:px-[var(--pr-space-3)] pr:text-center pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed pr:disabled:text-[color:var(--pr-color-text-muted)] pr:[appearance:textfield] pr:[&::-webkit-inner-spin-button]:appearance-none pr:[&::-webkit-outer-spin-button]:appearance-none"
+        :class="fieldControlTextClass[size]"
         type="number"
         :value="inputValue"
         :min="min"
@@ -224,12 +238,14 @@ defineOptions({ inheritAttrs: false })
         :aria-describedby="describedBy"
         @input="onInput"
         @keydown="onKeydown"
+        @wheel.passive="onWheel"
         @focus="onFocus"
         @blur="onBlur"
       >
       <button
         type="button"
-        class="pr-number-input__btn pr:flex pr:h-full pr:min-w-[2.375rem] pr:cursor-pointer pr:items-center pr:justify-center pr:border-l pr:border-[var(--pr-color-border-strong)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:disabled:cursor-not-allowed pr:disabled:opacity-50"
+        class="pr-number-input__btn pr:flex pr:h-full pr:cursor-pointer pr:items-center pr:justify-center pr:border-l pr:border-[var(--pr-color-border-strong)] pr:text-[color:var(--pr-color-text-muted)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:disabled:cursor-not-allowed pr:disabled:opacity-50"
+        :class="size === 'lg' ? 'pr:min-w-[3.125rem]' : 'pr:min-w-[2.375rem]'"
         :disabled="!canIncrement"
         :aria-label="messages.numberInput.increment"
         tabindex="-1"
@@ -238,7 +254,7 @@ defineOptions({ inheritAttrs: false })
         <Plus :size="14" aria-hidden="true" />
       </button>
     </div>
-    <p v-if="hint" :id="hintId" class="pr-number-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-number-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-number-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-number-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

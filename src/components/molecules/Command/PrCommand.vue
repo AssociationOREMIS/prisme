@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { Search } from '@lucide/vue'
 import { usePrMessages } from '../../../i18n/context'
 
@@ -28,12 +28,17 @@ const emit = defineEmits<{
   select: [item: PrCommandItem]
 }>()
 
+/** Without case nor accents: « benevole » finds « Bénévoles ». */
+function searchable(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 const query = ref('')
 const filteredItems = computed(() => {
-  const value = query.value.trim().toLowerCase()
+  const value = searchable(query.value.trim())
   if (!value) return props.items
   return props.items.filter((item) =>
-    `${item.label} ${item.description ?? ''}`.toLowerCase().includes(value),
+    searchable(`${item.label} ${item.description ?? ''}`).includes(value),
   )
 })
 
@@ -81,6 +86,16 @@ function highlightStep(step: 1 | -1) {
 // or the `items` prop itself), so keyboard users always have a sane default.
 watch(filteredItems, highlightFirst, { immediate: true })
 
+// The focus stays in the field, so the browser does not scroll the list by itself. Only for the keyboard:
+// under the mouse, the list must not move. The options listen to mousemove, not mouseenter: an option
+// that scrolls under a still mouse must not take the highlight back.
+const list = ref<HTMLElement>()
+async function revealHighlighted() {
+  await nextTick()
+  list.value?.querySelector('.pr-command__item--highlighted')?.scrollIntoView({ block: 'nearest' })
+}
+watch(query, revealHighlighted)
+
 function selectHighlighted() {
   const item = filteredItems.value[highlightedIndex.value]
   if (item && !item.disabled) emit('select', item)
@@ -91,18 +106,22 @@ function onKeydown(event: KeyboardEvent) {
     case 'ArrowDown':
       event.preventDefault()
       highlightStep(1)
+      void revealHighlighted()
       break
     case 'ArrowUp':
       event.preventDefault()
       highlightStep(-1)
+      void revealHighlighted()
       break
     case 'Home':
       event.preventDefault()
       highlightFirst()
+      void revealHighlighted()
       break
     case 'End':
       event.preventDefault()
       highlightLast()
+      void revealHighlighted()
       break
     case 'Enter':
       event.preventDefault()
@@ -114,11 +133,12 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="pr-command pr:grid pr:w-[min(26rem,100%)] pr:overflow-hidden pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)]">
-    <label class="pr-command__search pr:flex pr:items-center pr:gap-[var(--pr-space-2)] pr:border-b pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text-muted)]">
+    <!-- The frame clips its content: the focus outline is inside, around the whole search row. -->
+    <label class="pr-command__search pr:flex pr:rounded-t-[calc(var(--pr-radius-lg)-1px)] pr:items-center pr:gap-[var(--pr-space-2)] pr:border-b pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text-muted)] pr:focus-within:outline-2 pr:focus-within:-outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]">
       <Search :size="16" aria-hidden="true" />
       <input
         v-model="query"
-        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:outline-none"
         :placeholder="placeholder ?? messages.command.placeholder"
         :aria-label="placeholder ?? messages.command.placeholder"
         role="combobox"
@@ -130,23 +150,23 @@ function onKeydown(event: KeyboardEvent) {
       >
     </label>
     <!-- A listbox must hold options: with no result, the container is a plain region announcing the empty text. -->
-    <div :id="listId" class="pr-command__list pr:grid pr:max-h-72 pr:overflow-y-auto pr:p-[var(--pr-space-2)]" :role="filteredItems.length > 0 ? 'listbox' : undefined">
+    <div :id="listId" ref="list" class="pr-command__list pr:grid pr:max-h-72 pr:overflow-y-auto pr:p-[var(--pr-space-2)]" :role="filteredItems.length > 0 ? 'listbox' : undefined">
       <button
         v-for="(item, index) in filteredItems"
         :id="itemId(item)"
         :key="item.value"
-        class="pr-command__item pr:grid pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:p-[var(--pr-space-3)] pr:text-left pr:text-[color:var(--pr-color-text)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58]"
-        :class="{ 'pr-command__item--highlighted pr:bg-[var(--pr-color-surface-subtle)] pr:outline-solid pr:outline-2 pr:-outline-offset-2 pr:outline-[var(--pr-color-focus)]': index === highlightedIndex }"
+        class="pr-command__item pr:grid pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:p-[var(--pr-space-3)] pr:text-left pr:text-[color:var(--pr-color-text)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58]"
+        :class="index === highlightedIndex ? 'pr-command__item--highlighted pr:bg-[var(--pr-color-surface-subtle)] pr:outline-solid pr:outline-2 pr:-outline-offset-2 pr:outline-[var(--pr-color-focus)]' : 'pr:bg-transparent'"
         type="button"
         role="option"
         :aria-selected="index === highlightedIndex ? 'true' : undefined"
         :disabled="item.disabled"
-        @mouseenter="!item.disabled && (highlightedIndex = index)"
+        @mousemove="!item.disabled && (highlightedIndex = index)"
         @focus="!item.disabled && (highlightedIndex = index)"
         @click="emit('select', item)"
       >
         <span class="pr-command__item-label pr:text-[length:var(--pr-font-size-sm)] pr:font-bold pr:leading-[var(--pr-line-height-tight)]">{{ item.label }}</span>
-        <span v-if="item.description" class="pr-command__item-description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ item.description }}</span>
+        <span v-if="item.description" class="pr-command__item-description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ item.description }}</span>
       </button>
       <p v-if="filteredItems.length === 0" role="status" class="pr-command__empty pr:m-0 pr:p-[var(--pr-space-4)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ emptyText ?? messages.common.noResults }}</p>
     </div>

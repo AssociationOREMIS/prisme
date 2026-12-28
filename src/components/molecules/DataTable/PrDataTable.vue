@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { MoreHorizontal } from '@lucide/vue'
 import { PrButton } from '../../atoms/Button'
 import { PrCheckbox } from '../../atoms/Checkbox'
@@ -10,9 +10,12 @@ import PrDataTableColumnHeader from './PrDataTableColumnHeader.vue'
 import PrDataTablePagination from './PrDataTablePagination.vue'
 import PrDataTableViewOptions from './PrDataTableViewOptions.vue'
 import type { PrDataTableColumn, PrDataTableProps, PrDataTableRowAction, PrDataTableSort } from './types'
+import { showTop } from './showTop'
 import { compareDataTableValues } from './utils'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
+import { rootOf } from '../../rootNode'
+import { useScrollHint } from '../../scrollHint'
 
 const props = withDefaults(defineProps<PrDataTableProps>(), {
   caption: undefined,
@@ -31,6 +34,7 @@ const props = withDefaults(defineProps<PrDataTableProps>(), {
   selectable: false,
   hidePagination: false,
   hideViewOptions: false,
+  keepScrollPosition: false,
   showSelectedRowsCount: false,
   filterKey: undefined,
   filterPlaceholder: undefined,
@@ -53,6 +57,11 @@ if (!props.caption && !props.ariaLabel) {
 // the page reached (WCAG 4.1.3). Only after an action of the user, never on the first display.
 const { message: liveMessage, announce } = useLiveAnnouncer()
 
+const root = ref<HTMLElement | null>(null)
+const shell = ref<HTMLElement | null>(null)
+const scroller = ref<HTMLElement | null>(null)
+const { scrollAttrs } = useScrollHint(scroller, () => props.caption ?? props.ariaLabel)
+
 const emit = defineEmits<{
   'update:selectedRows': [rows: Record<string, unknown>[]]
   rowAction: [action: PrDataTableRowAction, row: Record<string, unknown>]
@@ -70,6 +79,8 @@ const filterValue = ref(props.serverSide ? (props.filter ?? '') : '')
 const selectedKeys = ref(new Set<string>())
 const hiddenColumnKeys = ref(new Set<string>())
 let filterDebounceTimer: ReturnType<typeof setTimeout> | undefined
+// Server side, the filter the app already has: the one it gave, or the last one sent.
+let knownFilter = filterValue.value
 
 const slots = defineSlots<{
   toolbar?: (props: { filterValue: string }) => unknown
@@ -116,12 +127,8 @@ const filteredRows = computed(() => {
 const sortedRows = computed(() => {
   if (props.serverSide || !sortKey.value) return filteredRows.value
 
-  return [...filteredRows.value].sort((a, b) => {
-    const left = a[sortKey.value]
-    const right = b[sortKey.value]
-    const result = compareDataTableValues(left, right)
-    return sortDirection.value === 'asc' ? result : -result
-  })
+  return [...filteredRows.value].sort((a, b) =>
+    compareDataTableValues(a[sortKey.value], b[sortKey.value], sortDirection.value))
 })
 
 const pageCount = computed(() => {
@@ -145,12 +152,16 @@ const skeletonRows = computed(() => Array.from({ length: Math.min(activePageSize
 
 watch(() => props.pageSize, (value) => {
   activePageSize.value = value
+  // Server side, the app gives the size together with the page (a link to page 3): it stays there.
+  if (!props.serverSide) backToFirstPage()
 })
 
-watch([filterValue, activePageSize, sortKey, sortDirection], () => {
+// Only when the page really changes: server side, each event may be a request.
+function backToFirstPage() {
+  if (page.value === 1) return
   page.value = 1
   if (props.serverSide) emit('update:page', 1)
-})
+}
 
 watch(pageCount, (count) => {
   if (page.value > count) {
@@ -170,13 +181,22 @@ watch(() => props.sort, (value) => {
 })
 
 watch(() => props.filter, (value) => {
-  if (props.serverSide) filterValue.value = value ?? ''
+  if (!props.serverSide) return
+  knownFilter = value ?? ''
+  filterValue.value = knownFilter
 })
 
 watch(filterValue, (value) => {
-  if (!props.serverSide) return
+  if (!props.serverSide) return backToFirstPage()
   if (filterDebounceTimer) clearTimeout(filterDebounceTimer)
-  filterDebounceTimer = setTimeout(() => emit('update:filter', value), 300)
+  // Given by the app (a saved view, the browser's Back), which also chose the page.
+  if (value === knownFilter) return
+  // The page goes with the filter: before, the server would send page 1 of the previous filter.
+  filterDebounceTimer = setTimeout(() => {
+    knownFilter = value
+    backToFirstPage()
+    emit('update:filter', value)
+  }, 300)
 })
 
 watch(sourceRows, () => {
@@ -217,14 +237,23 @@ function setSort(column: PrDataTableColumn, direction?: 'asc' | 'desc') {
   if (!column.sortable) return
   sortKey.value = column.key
   sortDirection.value = direction ?? (sortKey.value === column.key && sortDirection.value === 'asc' ? 'desc' : 'asc')
+  backToFirstPage()
   if (props.serverSide) emit('update:sort', { key: sortKey.value, direction: sortDirection.value })
 }
 
-function hideColumn(column: PrDataTableColumn) {
+async function hideColumn(column: PrDataTableColumn) {
   if (column.hideable === false) return
-  const next = new Set(hiddenColumnKeys.value)
-  next.add(column.key)
-  hiddenColumnKeys.value = next
+  const index = visibleColumns.value.indexOf(column) + (props.selectable ? 1 : 0)
+  toggleColumn(column, false)
+  announce(messages.dataTable.columnHidden(column.label))
+  // The menu gives the focus back to its button, gone with the column: it goes to the button that
+  // shows the column again, or to the nearest header.
+  await nextTick()
+  const headers = Array.from(root.value?.querySelectorAll('thead th') ?? [])
+  const target = root.value?.querySelector<HTMLElement>('.pr-data-table__view-button')
+    ?? [...headers.slice(index), ...headers.slice(0, index).reverse()]
+      .map(header => header.querySelector('button')).find(button => button !== null)
+  target?.focus()
 }
 
 function toggleColumn(column: PrDataTableColumn, checked: boolean) {
@@ -259,6 +288,7 @@ function togglePageRows(checked: boolean) {
 
 function setPageSize(value: number) {
   activePageSize.value = value
+  backToFirstPage()
   if (props.serverSide) emit('update:pageSize', value)
 }
 
@@ -289,10 +319,14 @@ watch([filterValue, page], ([filter, currentPage], [previousFilter, previousPage
   }
 })
 
-function goToPage(nextPage: number) {
+async function goToPage(nextPage: number) {
   const clamped = Math.min(Math.max(nextPage, 1), pageCount.value)
   page.value = clamped
   if (props.serverSide) emit('update:page', clamped)
+  // With the keyboard, the button that has the focus stays in sight.
+  if (props.keepScrollPosition || rootOf(shell.value).activeElement?.matches(':focus-visible')) return
+  await nextTick()
+  if (shell.value) showTop(shell.value)
 }
 
 onBeforeUnmount(() => {
@@ -303,9 +337,9 @@ onBeforeUnmount(() => {
 <template>
   <!-- min-w-0: in a grid or flex parent, the table (which scrolls inside its own container) no
        longer widens the page column to the width of all its columns on a phone. -->
-  <div class="pr-data-table pr:flex pr:min-w-0 pr:flex-col pr:gap-[var(--pr-space-4)]">
+  <div ref="root" class="pr-data-table pr:flex pr:min-w-0 pr:flex-col pr:gap-[var(--pr-space-4)]">
     <div v-if="$slots.toolbar || filterColumnKey || displayViewOptions" class="pr-data-table__toolbar pr:flex pr:flex-wrap pr:justify-between pr:gap-[var(--pr-space-3)]" :class="filterLabel ? 'pr:items-end' : 'pr:items-center'">
-      <div class="pr-data-table__toolbar-content pr:flex pr:min-w-[min(100%,16rem)] pr:flex-1 pr:items-center pr:gap-[var(--pr-space-2)]">
+      <div class="pr-data-table__toolbar-content pr:flex pr:min-w-[min(100%,14rem)] pr:flex-1 pr:items-center pr:gap-[var(--pr-space-2)]">
         <slot name="toolbar" :filter-value="filterValue">
           <PrInput
             v-if="filterColumnKey"
@@ -326,13 +360,13 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div class="pr-data-table__shell pr:overflow-hidden pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)]">
+    <div ref="shell" class="pr-data-table__shell pr:overflow-hidden pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)]">
       <!--
         relative: the visually hidden texts of the table (sort state, actions header) are absolutely
         positioned. Without a positioned scroll container they escaped its clipping and widened the
         whole page on a phone (a horizontal page scroll of 700 px at 320 px wide).
       -->
-      <div class="pr-data-table__scroll pr:relative pr:w-full pr:overflow-auto">
+      <div ref="scroller" v-bind="scrollAttrs" class="pr-data-table__scroll pr:relative pr:w-full pr:overflow-auto">
         <table
           class="pr-data-table__table pr:w-full pr:caption-bottom pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)]"
           :aria-label="caption ? undefined : ariaLabel"

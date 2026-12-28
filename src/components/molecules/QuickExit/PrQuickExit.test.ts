@@ -25,8 +25,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function escape() {
-  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+function escape(repeat = false) {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat }))
 }
 
 describe('PrQuickExit', () => {
@@ -84,6 +84,59 @@ describe('PrQuickExit', () => {
     escape()
     escape()
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('counts a key held down as a single press', () => {
+    mount(PrQuickExit, { attachTo: document.body })
+
+    escape()
+    for (let index = 0; index < 10; index++) escape(true)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  describe('with layers that Escape closes', () => {
+    function openLayer() {
+      const layer = document.createElement('div')
+      layer.setAttribute('data-dismissable-layer', '')
+      layer.setAttribute('data-state', 'open')
+      document.body.append(layer)
+      return layer
+    }
+
+    it('stays when the second press closes one too (a list, then its dialog)', () => {
+      mount(PrQuickExit, { attachTo: document.body })
+      const list = openLayer()
+      const dialog = openLayer()
+
+      escape()
+      list.remove()
+      vi.advanceTimersByTime(300)
+      escape()
+      dialog.remove()
+      vi.advanceTimersByTime(1500)
+      expect(replace).not.toHaveBeenCalled()
+    })
+
+    it('leaves on the third press, even with a layer still open', () => {
+      mount(PrQuickExit, { attachTo: document.body })
+      openLayer()
+
+      escape()
+      escape()
+      expect(replace).not.toHaveBeenCalled()
+      escape()
+      expect(replace).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves on the second press when the first one closed the only layer, still fading out', () => {
+      mount(PrQuickExit, { attachTo: document.body })
+      const dialog = openLayer()
+
+      escape()
+      dialog.setAttribute('data-state', 'closed')
+      escape()
+      expect(replace).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('removes its listener once unmounted', () => {

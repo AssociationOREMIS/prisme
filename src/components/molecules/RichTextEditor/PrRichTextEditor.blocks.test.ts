@@ -157,6 +157,45 @@ describe('prRichTextEditor variant="blocks"', () => {
     expect(editor.getText()).toBe('/xyz')
   })
 
+  it('says once that nothing matches, to screen readers too', async () => {
+    const wrapper = mountBlocks({ modelValue: '<p></p>' })
+    const editor = await waitForEditor(wrapper)
+    const said: string[] = []
+    const status = wrapper.get('[role="status"]').element
+    const observer = new MutationObserver(() => {
+      const text = status.textContent?.trim()
+      if (text) said.push(text)
+    })
+    observer.observe(status, { childList: true, characterData: true, subtree: true })
+    const letter = async (text: string) => {
+      editor.commands.insertContent(text)
+      await new Promise(resolve => setTimeout(resolve, 60))
+    }
+
+    await typeSlash(wrapper, '/tit')
+    await letter('')
+    expect(said).toEqual([])
+    await letter('z')
+    await letter('z')
+    observer.disconnect()
+    expect(said).toEqual(['Aucun bloc ne correspond'])
+  })
+
+  it('closes the "/" menu when the focus leaves the text, not when another window comes in front', async () => {
+    const wrapper = mountBlocks({ modelValue: '<p></p>' })
+    const editor = await waitForEditor(wrapper)
+    editor.view.dom.focus()
+    await typeSlash(wrapper, '/zzz')
+
+    editor.view.dom.dispatchEvent(new FocusEvent('blur'))
+    await flushPromises()
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull()
+
+    editor.view.dom.blur()
+    await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+    expect(editor.getText()).toBe('/zzz')
+  })
+
   it('inserts a callout, a separator and a collapsible section from the menu', async () => {
     const wrapper = mountBlocks({ modelValue: '<p></p>' })
     const editor = await waitForEditor(wrapper)

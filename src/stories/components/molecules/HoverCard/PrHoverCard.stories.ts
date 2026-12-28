@@ -74,3 +74,38 @@ export const Default: Story = {
     await waitFor(() => expect(card()).not.toBeInTheDocument())
   },
 }
+
+// A content taller than the room left: the card stops at the edge of the screen and scrolls, its arrow still in view.
+export const LongContentOnPhone: Story = {
+  parameters: {
+    viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '500px' } } } },
+    // The card opens on the focus of its trigger and closes when it leaves: the scroll area cannot take it.
+    a11y: { config: { rules: [{ id: 'scrollable-region-focusable', enabled: false }] } },
+  },
+  globals: { viewport: { value: 'phone' } },
+  render: () => ({
+    components: { PrButton, PrHoverCard },
+    template: `
+      <PrHoverCard side="bottom">
+        <template #trigger><PrButton variant="ghost">Survoler le dossier</PrButton></template>
+        <p v-for="n in 30" :key="n">Etape {{ n }}</p>
+      </PrHoverCard>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    within(canvasElement).getByRole('button', { name: 'Survoler le dossier' }).focus()
+    const card = await waitFor(() => {
+      const element = document.querySelector('.pr-hover-card')
+      expect(element).not.toBeNull()
+      return element!
+    })
+    await waitFor(() => {
+      expect(card.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+      expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+    })
+    const last = within(card as HTMLElement).getByText('Etape 30')
+    last.scrollIntoView()
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.getBoundingClientRect().bottom)
+    await expect(getComputedStyle(card).overflowY).toBe('visible')
+  },
+}

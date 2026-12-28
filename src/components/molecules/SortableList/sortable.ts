@@ -17,6 +17,8 @@ export interface SortableListHandle {
   /** Index where the dragged item would land at this height, among the other items of the list. */
   dropIndex: (clientY: number, draggedKey: string) => number
   focusHandle: (key: string) => void
+  /** Grip or move button of an item's own row, never one of a list nested in it. */
+  rowControl: (key: string, selector: string) => HTMLElement | undefined
   announce: (text: string) => void
 }
 

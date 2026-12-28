@@ -1,10 +1,10 @@
-import { shallowRef } from 'vue'
+import { computed, shallowRef, type ComputedRef } from 'vue'
 
 export interface PrToastOptions {
   title: string
   description?: string
   variant?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'
-  /** Milliseconds before closing. Default 5000, except `danger`: stays until dismissed. */
+  /** Milliseconds before closing. Default: the provider's (5000), except `danger`: stays until dismissed. */
   duration?: number
   /** Label of a button in the toast, running `onAction`. */
   actionLabel?: string
@@ -41,15 +41,15 @@ export function showToast(options: PrToastOptions): number {
 }
 
 // Only one provider shows the queue, the first one mounted, even with several on the page.
-let renderer: symbol | null = null
+const providers = shallowRef<symbol[]>([])
 
-export function claimToastQueue(owner: symbol): boolean {
-  renderer ??= owner
-  return renderer === owner
+export function claimToastQueue(owner: symbol): ComputedRef<boolean> {
+  providers.value = [...providers.value, owner]
+  return computed(() => providers.value[0] === owner)
 }
 
 export function releaseToastQueue(owner: symbol): void {
-  if (renderer === owner) renderer = null
+  providers.value = providers.value.filter(provider => provider !== owner)
 }
 
 /**

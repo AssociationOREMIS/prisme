@@ -7,6 +7,7 @@ import { useErrorText, type PrFieldError } from '../../fieldError'
 import { usePrMessages } from '../../../i18n/context'
 import { useLiveAnnouncer } from '../../liveAnnouncer'
 import { warnWithoutName } from '../../accessibleName'
+import { fieldLabelSizeClass, type PrFieldSize } from '../../fieldSize'
 import { acceptLabel } from './acceptLabel'
 import { isPreviewable } from './fileKind'
 import FileUploadEntry from './FileUploadEntry.vue'
@@ -43,8 +44,11 @@ export interface PrFileUploadProps {
    * as it's added (call `onProgress` with 0-100 as the transfer advances). Per-file
    * status/progress/error then render inline in the file list. Without it,
    * PrFileUpload only ever collects File[] for a native/manual form submission.
+   *
+   * `signal` is aborted when the person removes or replaces the file before the end: give it to
+   * `fetch` to stop the transfer. It is not when the component goes: the transfer may go on.
    */
-  upload?: (file: File, onProgress: (percent: number) => void) => Promise<void>
+  upload?: (file: File, onProgress: (percent: number) => void, signal: AbortSignal) => Promise<void>
   /**
    * Hides the list of refused files (too large, wrong type, too many) shown under the drop zone,
    * for an app that shows them itself from the `reject` event.
@@ -60,6 +64,8 @@ export interface PrFileUploadProps {
    * « Descendre » buttons, as PrSortableList. The v-model, and the files a form posts, follow it.
    */
   sortable?: boolean
+  /** `lg`: a 16 px label and instructions, the drop zone of a public site's form. */
+  size?: PrFieldSize
 }
 
 /** What the `file` slot receives, to add the app's own fields under each file. */
@@ -91,6 +97,7 @@ const props = withDefaults(defineProps<PrFileUploadProps>(), {
   hideRejected: false,
   previews: false,
   sortable: false,
+  size: 'md',
 })
 
 const slots = defineSlots<{
@@ -134,23 +141,49 @@ function extractUploadErrorMessage(err: unknown): string {
   return messages.fileUpload.uploadFailed
 }
 
-async function startUpload(file: File) {
+// The uploads under way, to stop the one of a file the person takes back.
+const uploadControllers = new Map<File, AbortController>()
+
+/**
+ * Only for a file removed or replaced by the person. One the app takes out of the v-model itself
+ * (stored, and shown elsewhere) still ends normally: its upload is announced and emitted.
+ */
+function withdraw(file: File) {
+  uploadControllers.get(file)?.abort()
+  uploadControllers.delete(file)
+  uploadStates.delete(file)
+}
+
+async function startUpload(file: File, afterReplacement = false) {
   if (!props.upload) return
+  const controller = new AbortController()
+  const { signal } = controller
+  uploadControllers.set(file, controller)
   uploadStates.set(file, { status: 'uploading', progress: 0 })
+  // The app first learns that the replaced file is gone (a watcher on its v-model): one that
+  // counts its files would refuse the new one otherwise.
+  if (afterReplacement) await nextTick()
+  if (signal.aborted) return
   try {
     await props.upload(file, (percent) => {
       const current = uploadStates.get(file)
-      if (current) current.progress = Math.min(Math.max(percent, 0), 100)
-    })
+      if (current && !signal.aborted) current.progress = Math.min(Math.max(percent, 0), 100)
+    }, signal)
+    // Taken back meanwhile: neither sent nor failed for the person, nothing to say about it.
+    if (signal.aborted) return
     uploadStates.set(file, { status: 'success', progress: 100 })
     announce(messages.fileUpload.uploadedFile(file.name))
     emit('uploaded', file)
   }
   catch (err) {
+    if (signal.aborted) return
     const message = extractUploadErrorMessage(err)
     uploadStates.set(file, { status: 'error', progress: 0, error: message })
     announce(messages.fileUpload.rejected(file.name, message))
     emit('upload-error', { file, error: message })
+  }
+  finally {
+    if (uploadControllers.get(file) === controller) uploadControllers.delete(file)
   }
 }
 
@@ -162,6 +195,7 @@ const generatedId = useId()
 const fieldId = computed(() => props.id ?? `pr-file-upload-${generatedId}`)
 const labelId = computed(() => `${fieldId.value}-label`)
 const instructionsId = computed(() => `${fieldId.value}-instructions`)
+const requiredId = computed(() => `${fieldId.value}-required`)
 const hintId = computed(() => `${fieldId.value}-hint`)
 const constraintsId = computed(() => `${fieldId.value}-constraints`)
 const errorId = computed(() => `${fieldId.value}-error`)
@@ -183,6 +217,7 @@ const constraintsText = computed(() => [acceptText.value, props.maxSize ? messag
 const labelledBy = computed(() => [instructionsId.value, ...(props.accept || props.maxSize ? [constraintsId.value] : [])].join(' '))
 const describedBy = computed(() => [
   props.label ? labelId.value : undefined,
+  props.required ? requiredId.value : undefined,
   errorText.value ? errorId.value : undefined,
   props.hint ? hintId.value : undefined,
 ].filter(Boolean).join(' ') || undefined)
@@ -236,7 +271,9 @@ function formatSize(bytes: number): string {
 function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedFile[] } {
   const accepted: File[] = []
   const rejected: PrRejectedFile[] = []
-  const currentCount = currentFiles.value.length
+  // A single file is replaced by the new one: the file already there takes no room.
+  const currentCount = props.multiple ? currentFiles.value.length : 0
+  const maxFiles = props.multiple ? props.maxFiles : 1
 
   for (const file of files) {
     if (props.maxSize && file.size > props.maxSize) {
@@ -258,11 +295,11 @@ function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedF
     accepted.push(file)
   }
 
-  if (props.maxFiles) {
-    const available = Math.max(props.maxFiles - currentCount, 0)
+  if (maxFiles) {
+    const available = Math.max(maxFiles - currentCount, 0)
     const overflow = accepted.splice(available)
     for (const file of overflow) {
-      rejected.push({ file, reason: messages.fileUpload.tooMany(props.maxFiles) })
+      rejected.push({ file, reason: messages.fileUpload.tooMany(maxFiles) })
     }
   }
 
@@ -272,14 +309,19 @@ function validateFiles(files: File[]): { accepted: File[]; rejected: PrRejectedF
 function processFiles(rawFiles: FileList | null) {
   if (!rawFiles || props.disabled) return
   const { accepted, rejected } = validateFiles(Array.from(rawFiles))
+  const replaced = props.multiple || !accepted.length ? [] : currentFiles.value.filter(file => !accepted.includes(file))
   rejectedFiles.value = rejected
-  if (rejected.length) {
-    announce(rejected.map(({ file, reason }) => messages.fileUpload.rejected(file.name, reason)).join('. '))
-    emit('reject', rejected)
-  }
+  // In one message, a second one would take its place: a file replaced has left the list too.
+  const news = [
+    ...replaced.map(file => messages.fileUpload.removed(file.name)),
+    ...rejected.map(({ file, reason }) => messages.fileUpload.rejected(file.name, reason)),
+  ]
+  if (news.length) announce(news.join('. '))
+  if (rejected.length) emit('reject', rejected)
   if (accepted.length) {
-    setFiles(props.multiple ? [...currentFiles.value, ...accepted] : accepted.slice(0, 1))
-    for (const file of accepted) startUpload(file)
+    for (const file of replaced) withdraw(file)
+    setFiles(props.multiple ? [...currentFiles.value, ...accepted] : accepted)
+    for (const file of accepted) void startUpload(file, replaced.length > 0)
   }
 }
 
@@ -314,7 +356,7 @@ function removeFile(index: number) {
   const updated = [...currentFiles.value]
   const [removed] = updated.splice(index, 1)
   if (removed) {
-    uploadStates.delete(removed)
+    withdraw(removed)
     announce(messages.fileUpload.removed(removed.name))
   }
   setFiles(updated)
@@ -405,15 +447,18 @@ const sortableClass = [
 
 <template>
   <div ref="rootRef" class="pr-file-upload pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :id="labelId" :for="fieldId" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="fieldId" :required="required" :disabled="disabled" :size="size">{{ label }}</PrLabel>
+    <!-- `aria-required` is not allowed on a button: the word is in the description of the drop zone. -->
+    <span v-if="required" :id="requiredId" hidden>{{ messages.fileUpload.required }}</span>
     <!-- Outside the dropzone (a role="button" cannot hold another control) and out of the tab
          order: the dropzone is the keyboard target, this input only opens the picker and posts.
-         Hidden from screen readers too, which otherwise met a second button with the same name. -->
+         Hidden from screen readers too, which otherwise met a second button with the same name.
+         The scroll margin keeps the label in view when the browser refuses the empty field. -->
     <input
       :id="fieldId"
       ref="inputRef"
       type="file"
-      class="pr:sr-only"
+      class="pr:sr-only pr:scroll-mt-14"
       tabindex="-1"
       aria-hidden="true"
       :multiple="multiple"
@@ -425,12 +470,14 @@ const sortableClass = [
     >
     <div
       ref="dropzoneRef"
-      class="pr-file-upload__dropzone pr:flex pr:cursor-pointer pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:flex-col pr:items-center pr:justify-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-lg)] pr:border-2 pr:border-dashed pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-6)] pr:py-[var(--pr-space-8)] pr:text-center pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
+      class="pr-file-upload__dropzone pr:flex pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:flex-col pr:items-center pr:justify-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-lg)] pr:border-2 pr:border-dashed pr:px-[var(--pr-space-6)] pr:py-[var(--pr-space-8)] pr:text-center pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
       :class="{
         'pr:border-[var(--pr-color-primary)] pr:bg-[var(--pr-color-surface-subtle)]': isDraggingOver,
+        'pr:bg-[var(--pr-color-surface)]': !isDraggingOver,
         'pr:cursor-not-allowed pr:opacity-60': disabled,
         'pr:border-[var(--pr-color-danger)]': Boolean(errorText) && !isDraggingOver,
-        'pr:hover:border-[var(--pr-color-primary)] pr:hover:bg-[var(--pr-color-surface-subtle)]': !disabled,
+        'pr:border-[var(--pr-color-border-strong)]': !errorText && !isDraggingOver,
+        'pr:cursor-pointer pr:hover:border-[var(--pr-color-primary)] pr:hover:bg-[var(--pr-color-surface-subtle)]': !disabled,
       }"
       :aria-disabled="disabled"
       :aria-invalid="errorText ? 'true' : undefined"
@@ -452,7 +499,7 @@ const sortableClass = [
         aria-hidden="true"
       />
       <div>
-        <p :id="instructionsId" class="pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:text-[color:var(--pr-color-text)]">
+        <p :id="instructionsId" class="pr:m-0 pr:font-semibold pr:text-[color:var(--pr-color-text)]" :class="fieldLabelSizeClass[size]">
           {{ messages.fileUpload.drop }} <span class="pr:text-[color:var(--pr-color-primary)]">{{ messages.fileUpload.choose }}</span>
         </p>
         <p v-if="accept || maxSize" :id="constraintsId" class="pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-xs)] pr:text-[color:var(--pr-color-text-muted)]">
@@ -541,14 +588,14 @@ const sortableClass = [
       <li
         v-for="({ file, reason }, index) in rejectedFiles"
         :key="`${file.name}-${index}`"
-        class="pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]"
+        class="pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]"
       >
         <CircleX class="pr:shrink-0" :size="14" aria-hidden="true" />
         {{ messages.fileUpload.rejected(file.name, reason) }}
       </li>
     </ul>
     <p class="pr:sr-only" role="status">{{ liveMessage }}</p>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

@@ -90,9 +90,16 @@ export interface PrMessages {
     previous: string
     next: string
     position: (current: number, total: number) => string
+    /** Button of the testimonials going by on their own: stops them, then starts them again. */
+    pause: string
+    resume: string
     /** What screen readers call the carousel and each of its slides (`aria-roledescription`). */
     roleDescription: string
     slideRoleDescription: string
+  }
+  checkboxGroup: {
+    /** Read to screen readers after the question of a required group, in brackets. */
+    required: string
   }
   chat: {
     /** Name of the list of messages (`PrChatThread`), a polite live region. */
@@ -140,6 +147,8 @@ export interface PrMessages {
     /** Read to screen readers once a value is picked or removed in a multiple combobox. */
     selected: (label: string) => string
     removed: (label: string) => string
+    /** Under a very long list, of which only the first options are shown. */
+    more: (shown: number) => string
     /** Read to screen readers as the list of options changes. */
     results: (count: number) => string
   }
@@ -180,6 +189,8 @@ export interface PrMessages {
     sortAscending: string
     sortDescending: string
     hideColumn: string
+    /** Read to screen readers once a column has been hidden from its own menu. */
+    columnHidden: (label: string) => string
     firstPage: string
     previousPage: string
     nextPage: string
@@ -220,6 +231,8 @@ export interface PrMessages {
     item: (label: string, message: string) => string
   }
   fileUpload: {
+    /** Read to screen readers in the description of a required field. */
+    required: string
     drop: string
     choose: string
     uploadFailed: string
@@ -321,6 +334,9 @@ export interface PrMessages {
     fit: (percent: number) => string
     password: string
     invalid: string
+    /** The address did not answer with a file: a network or server failure, with a `retry` button. */
+    unreachable: string
+    retry: string
     /** Read on a page made of an image only (a scan). */
     noText: string
   }
@@ -455,6 +471,9 @@ export interface PrMessages {
     download: string
     /** Shown inside the media element by a browser that cannot play it. */
     unsupported: string
+    /** Shown with `show-error` when the media does not load: the title, then what to do. */
+    failed: string
+    failedHint: string
     /** The summary of the list of keyboard shortcuts, then the shortcuts. */
     shortcuts: string
     shortcutsList: string[]
@@ -491,6 +510,48 @@ export interface PrMessages {
   }
   linkList: {
     empty: string
+  }
+  /** What did not load: the page's script (`getPrLoadFailedScript`), or one component. */
+  loadFailed: {
+    page: string
+    reload: string
+    /** Beside the button that reloads, once trying again failed. */
+    reloadWarning: string
+    /** In place of the component, with its `label` when it has one. */
+    element: (label?: string) => string
+    retry: string
+  }
+  /** Navigation without reload (`registerPrisme`): shown over the page, which stays as it was. */
+  navigation: {
+    /** Offline, before a form is sent. */
+    offline: string
+    /** Offline, a link or Back. */
+    offlinePage: string
+    /** The connection was lost while a form was being sent: nobody knows whether it arrived. */
+    interrupted: string
+    /** The server failed: it may have saved before failing. */
+    serverError: string
+    /** The form was taken, but the page it leads to answers with an error. */
+    nextPageFailed: string
+    /** Link to that page. */
+    nextPage: string
+    /** Refusals (403, 409...) to which the server gives no reason of its own. */
+    refused: string
+    tooLarge: string
+    tooManyRequests: string
+    /** After the message of the server. */
+    textKept: string
+    /** Expired page (419): it works again. */
+    sessionRenewed: string
+    /** Expired page (419): the person must sign in again. */
+    signedOut: string
+    signIn: string
+    /** Expired page (419) again after it was renewed. */
+    sessionStuck: string
+    /** Link to the error page as the server sent it. */
+    errorPage: string
+    /** Question of `usePrUnsavedGuard`. */
+    unsaved: string
   }
   navbar: {
     unknownRole: string
@@ -532,6 +593,10 @@ export interface PrMessages {
     superscript: string
     link: string
     linkPrompt: string
+    /** The link's address cannot be used (`javascript:`...). */
+    linkRefused: string
+    /** The selection cannot carry a link, whatever its address (an image, code). */
+    linkNotHere: string
     highlight: string
     textColor: string
     /** Name of a color of the text color palette. */
@@ -559,16 +624,22 @@ export interface PrMessages {
     image: string
     youtube: string
     youtubePrompt: string
+    /** The address typed is not one of a YouTube video (Vimeo...). */
+    youtubeRefused: string
     table: string
     emoji: string
     undo: string
     redo: string
     counts: (characters: number, words: number) => string
     noUploadHandler: string
+    /** Pasted or dropped images left out: only their author could open them, or several came at once. */
+    pastedImagesDropped: string
     uploadFailed: string
     /** Live status while an image uploads, and once it is uploaded. */
     imageUploading: string
     imageUploaded: string
+    /** The form was sent while an image was still uploading: it waits, instead of going without it. */
+    imageStillUploading: string
     /** Toolbar button that opens the alternative text and width of the selected image. */
     imageProperties: string
     /** Title of the panel asking for the image's alternative text. */
@@ -878,8 +949,13 @@ export const prMessagesFr: PrMessages = {
     previous: 'Élément précédent',
     next: 'Élément suivant',
     position: (current, total) => `Élément ${current} sur ${total}`,
+    pause: 'Mettre en pause',
+    resume: 'Reprendre',
     roleDescription: 'carrousel',
     slideRoleDescription: 'élément',
+  },
+  checkboxGroup: {
+    required: 'obligatoire',
   },
   chat: {
     thread: 'Conversation',
@@ -918,6 +994,7 @@ export const prMessagesFr: PrMessages = {
     clear: 'Effacer la sélection',
     selected: (label) => `${label} sélectionné`,
     removed: (label) => `${label} retiré`,
+    more: (shown) => `Seuls les ${shown} premiers choix sont affichés. Tapez pour trouver les autres.`,
     results: (count) => (count === 0 ? 'Aucun résultat' : `${count} résultat${count > 1 ? 's' : ''}`),
   },
   command: {
@@ -949,13 +1026,14 @@ export const prMessagesFr: PrMessages = {
     rowActions: (label) => `Actions pour ${label}`,
     results: (count) => (count === 0 ? 'Aucun résultat' : `${count} résultat${count > 1 ? 's' : ''}`),
     columns: 'Colonnes',
-    selectedRows: (selected, total) => `${selected} sur ${total} ligne(s) sélectionnée(s).`,
+    selectedRows: (selected, total) => `${selected} ${selected > 1 ? 'lignes sélectionnées' : 'ligne sélectionnée'} sur ${total}`,
     rowsPerPage: 'Lignes par page',
     pageOf: (page, pageCount) => `Page ${page} sur ${pageCount}`,
-    view: 'Vue',
+    view: 'Colonnes',
     sortAscending: 'Croissant',
     sortDescending: 'Décroissant',
     hideColumn: 'Masquer',
+    columnHidden: (label) => `Colonne ${label} masquée`,
     firstPage: 'Première page',
     previousPage: 'Page précédente',
     nextPage: 'Page suivante',
@@ -997,6 +1075,7 @@ export const prMessagesFr: PrMessages = {
     item: (label, message) => `${label} : ${message}`,
   },
   fileUpload: {
+    required: 'Obligatoire',
     drop: 'Glisser-déposer ou',
     choose: 'choisir un fichier',
     uploadFailed: 'Échec de l\'envoi',
@@ -1073,6 +1152,8 @@ export const prMessagesFr: PrMessages = {
     fit: percent => `Zoom ${percent} %, ajuster à la largeur`,
     password: 'Ce PDF est protégé par un mot de passe. Enregistrez-en une copie sans mot de passe, puis réessayez.',
     invalid: 'Ce document ne peut pas être affiché. Vérifiez qu’il s’agit bien d’un PDF, puis réessayez.',
+    unreachable: 'Le document n’a pas pu être chargé. Réessayez dans un instant.',
+    retry: 'Réessayer',
     noText: 'Cette page est une image : son texte ne peut pas être lu à voix haute.',
   },
   pdfFieldEditor: {
@@ -1081,7 +1162,7 @@ export const prMessagesFr: PrMessages = {
     add: 'Ajouter un champ',
     addType: type => `Ajouter : ${type}`,
     hint: 'Glissez un champ sur la page, ou cliquez dessus pour le poser au milieu. Sur un champ : flèches pour le déplacer, Maj + flèches pour le redimensionner, Ctrl pour aller plus vite, Page suivante ou précédente pour changer de page, Entrée pour ses réglages, Suppr pour le supprimer.',
-    touchHint: 'Glissez un champ sur la page, ou touchez-le pour le poser au milieu. Touchez un champ posé pour le choisir, puis déplacez-le ou tirez ses coins.',
+    touchHint: 'Touchez un type de champ pour le poser au milieu de la page. Touchez un champ posé pour le choisir, puis déplacez-le ou tirez ses coins.',
     count: count => (count > 1 ? `${count} champs` : `${count} champ`),
     empty: 'Aucun champ pour l’instant.',
     nobody: 'sans signataire',
@@ -1188,6 +1269,8 @@ export const prMessagesFr: PrMessages = {
     exitFullscreen: 'Quitter le plein écran',
     download: 'Télécharger le média',
     unsupported: 'Votre navigateur ne sait pas lire ce média. La transcription en donne le contenu.',
+    failed: 'Le média ne se charge pas',
+    failedHint: 'Vérifiez votre connexion, puis réessayez.',
     shortcuts: 'Raccourcis clavier',
     shortcutsList: [
       'Espace ou K : lecture ou pause',
@@ -1224,6 +1307,31 @@ export const prMessagesFr: PrMessages = {
   linkList: {
     empty: 'Aucun élément.',
   },
+  loadFailed: {
+    page: 'La page ne s\'est pas chargée correctement. Vérifiez votre connexion, puis rechargez-la.',
+    reload: 'Recharger la page',
+    reloadWarning: 'Recharger efface ce que vous avez saisi sans l\'enregistrer.',
+    element: (label) => (label ? `« ${label} » ne s'est pas chargé.` : 'Cet élément ne s\'est pas chargé.'),
+    retry: 'Réessayer',
+  },
+  navigation: {
+    offline: 'Pas de connexion : rien n\'a été envoyé. Ce que vous avez saisi est toujours là, réessayez quand la connexion sera revenue.',
+    offlinePage: 'Pas de connexion : la page ne peut pas s\'ouvrir. Réessayez quand la connexion sera revenue.',
+    interrupted: 'La connexion a été coupée pendant l\'envoi. Ce que vous avez saisi est toujours là. Vérifiez si l\'envoi a été pris en compte avant de recommencer.',
+    serverError: 'Le serveur a répondu par une erreur. Ce que vous avez saisi est toujours là. Vérifiez si l\'envoi a été pris en compte avant de recommencer.',
+    nextPageFailed: 'L\'envoi est parti, mais la page suivante ne s\'ouvre pas. Vérifiez s\'il a été pris en compte avant de recommencer.',
+    nextPage: 'Ouvrir la page suivante (nouvel onglet)',
+    refused: 'Le serveur a refusé cet envoi.',
+    tooLarge: 'L\'envoi est trop lourd. Choisissez des fichiers plus légers, ou envoyez-les en plusieurs fois.',
+    tooManyRequests: 'Trop d\'envois en peu de temps. Attendez un peu, puis recommencez.',
+    textKept: 'Ce que vous avez saisi est toujours là.',
+    sessionRenewed: 'Cette page était ouverte depuis trop longtemps. Elle est de nouveau prête et ce que vous avez saisi est toujours là : vous pouvez renvoyer.',
+    signedOut: 'Votre session a pris fin. Ce que vous avez saisi est toujours là : reconnectez-vous dans un nouvel onglet, puis revenez ici pour renvoyer.',
+    signIn: 'Se reconnecter dans un nouvel onglet',
+    sessionStuck: 'Cette page a expiré et n\'a pas pu être remise en état. Copiez ce que vous avez saisi, puis rechargez la page.',
+    errorPage: 'Voir la page d\'erreur (nouvel onglet)',
+    unsaved: 'Vos modifications ne sont pas enregistrées. Quitter cette page quand même ?',
+  },
   navbar: {
     unknownRole: 'Rôle inconnu',
     home: 'accueil',
@@ -1259,6 +1367,8 @@ export const prMessagesFr: PrMessages = {
     superscript: 'Exposant',
     link: 'Lien',
     linkPrompt: 'URL du lien :',
+    linkRefused: 'Le lien n\'a pas pu être ajouté. Vérifiez son adresse, par exemple https://www.oremis.fr.',
+    linkNotHere: 'Vous ne pouvez pas mettre de lien à cet endroit. Placez-vous dans du texte simple, puis réessayez.',
     highlight: 'Surligner',
     textColor: 'Couleur du texte',
     textColorName: color => ({ red: 'Rouge', orange: 'Orange', green: 'Vert', blue: 'Bleu', purple: 'Violet', gray: 'Gris' })[color],
@@ -1285,15 +1395,18 @@ export const prMessagesFr: PrMessages = {
     image: 'Insérer une image',
     youtube: 'Intégrer une vidéo YouTube',
     youtubePrompt: 'Collez le lien de la vidéo YouTube :',
+    youtubeRefused: 'Cette adresse n\'est pas celle d\'une vidéo YouTube. Copiez le lien de la vidéo sur youtube.com.',
     table: 'Insérer un tableau',
     emoji: 'Insérer un emoji',
     undo: 'Annuler',
     redo: 'Rétablir',
     counts: (characters, words) => `${characters} caractères · ${words} mots`,
-    noUploadHandler: 'Aucun gestionnaire d\'envoi d\'image n\'est configuré pour cet éditeur.',
+    noUploadHandler: 'Vous ne pouvez pas ajouter d\'image dans ce texte.',
+    pastedImagesDropped: 'Les images n\'ont pas toutes été gardées. Ajoutez-les une par une.',
     uploadFailed: 'L\'envoi de l\'image a échoué. Réessayez avec un fichier JPG, PNG ou WebP de moins de 8 Mo.',
     imageUploading: 'Envoi de l\'image en cours…',
     imageUploaded: 'Image envoyée.',
+    imageStillUploading: 'Votre image est encore en cours d\'envoi. Attendez la fin de l\'envoi, puis enregistrez de nouveau.',
     imageProperties: 'Texte alternatif et taille de l\'image',
     imagePanelTitle: 'Description de l\'image',
     imageAlt: 'Texte alternatif',

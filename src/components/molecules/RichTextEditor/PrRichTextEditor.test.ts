@@ -13,7 +13,7 @@
 // would.
 import type { VueWrapper } from '@vue/test-utils'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PrRichTextEditor from './PrRichTextEditor.vue'
 
@@ -24,6 +24,10 @@ async function waitForEditor(wrapper: VueWrapper<InstanceType<typeof PrRichTextE
     return editor
   })
 }
+
+// jsdom has no layout for ranges: ProseMirror measures one when it scrolls the cursor into view.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+Range.prototype.getBoundingClientRect ??= () => new DOMRect()
 
 // Tests mounted with `attachTo` leave the focus in the page: unmount each one, even when it fails.
 enableAutoUnmount(afterEach)
@@ -213,6 +217,353 @@ describe('prRichTextEditor', () => {
 
     expect(editor.getHTML()).toMatch(/<img[^>]* alt=""/)
     wrapper.unmount()
+  })
+
+  it.each(['toolbar', 'blocks'] as const)('sends the image still in its panel with the form (%s)', async (variant) => {
+    const seen: string[] = []
+    const host = defineComponent({
+      setup: () => () => h('form', { onSubmit: (event: Event) => seen.push(String(new FormData(event.target as HTMLFormElement).get('body'))) }, [
+        h(PrRichTextEditor, { variant, name: 'body', modelValue: '<p>Texte</p>', uploadImage: async () => 'https://cdn.example.com/a.png' }),
+      ]),
+    })
+    const wrapper = mount(host, { attachTo: document.body })
+    const editorWrapper = wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>
+    await waitForEditor(editorWrapper)
+    const form = wrapper.get('form').element
+    const send = () => form.dispatchEvent(new Event('submit', { cancelable: true }))
+
+    // Nothing waiting: the text goes as it came.
+    expect(send()).toBe(true)
+    expect(seen).toEqual(['<p>Texte</p>'])
+
+    await editorWrapper.vm.insertImageFromFile(new File(['x'], 'a.png', { type: 'image/png' }))
+    await flushPromises()
+    // No alternative text (the form does not check its fields): it waits, with the message.
+    expect(send()).toBe(false)
+    await flushPromises()
+    expect(seen).toHaveLength(1)
+    expect(wrapper.text()).toContain('Saisissez un texte alternatif')
+
+    if (variant === 'blocks') {
+      await editorWrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Code HTML')!.trigger('click')
+      await editorWrapper.get('textarea').setValue('<p>Depuis le code</p>')
+    }
+    await editorWrapper.get('.pr-rich-text-editor__image-panel input[type="text"]').setValue('Le planning')
+    // On the button that sends the form.
+    ;(document.activeElement as HTMLElement).blur()
+    expect(send()).toBe(true)
+    await flushPromises()
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).toContain('alt="Le planning"')
+    expect(seen[1]).toContain(variant === 'blocks' ? 'Depuis le code' : 'Texte')
+    expect(wrapper.find('.pr-rich-text-editor__image-panel').exists()).toBe(false)
+  })
+
+  it.each(['toolbar', 'blocks'] as const)('holds the form while an image is uploading, and says so (%s)', async (variant) => {
+    let finish: (url: string) => void = () => {}
+    const onSubmit = vi.fn()
+    const host = defineComponent({
+      setup: () => () => h('form', { onSubmit }, [
+        h(PrRichTextEditor, { variant, name: 'body', modelValue: '<p>Texte</p>', uploadImage: () => new Promise<string>((resolve) => { finish = resolve }) }),
+      ]),
+    })
+    const wrapper = mount(host, { attachTo: document.body })
+    const editorWrapper = wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>
+    await waitForEditor(editorWrapper)
+    const send = () => wrapper.get('form').element.dispatchEvent(new Event('submit', { cancelable: true }))
+
+    const upload = editorWrapper.vm.insertImageFromFile(new File(['x'], 'a.png', { type: 'image/png' }), 'Le planning')
+    expect(send()).toBe(false)
+    await flushPromises()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Votre image est encore en cours d\'envoi')
+
+    finish('/a.png')
+    await upload
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(send()).toBe(true)
+    expect(new FormData(wrapper.get('form').element).get('body')).toContain('alt="Le planning"')
+  })
+
+  describe.each(['toolbar', 'blocks'] as const)('table panel open when the form is sent (%s)', (variant) => {
+    const table = (cell: string) => `<table><tbody><tr><th>${cell}</th></tr></tbody></table>`
+
+    async function openPanel() {
+      const host = defineComponent({
+        setup: () => () => h('form', [
+          h(PrRichTextEditor, { variant, name: 'body', modelValue: `<p>Avant</p>${table('Un')}<p>Milieu</p>${table('Deux')}<p>Fin</p>` }),
+        ]),
+      })
+      const wrapper = mount(host, { attachTo: document.body })
+      const editorWrapper = wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>
+      const editor = await waitForEditor(editorWrapper)
+      const position = (text: string) => {
+        let found = 0
+        editor.state.doc.descendants((node, pos) => {
+          if (node.text === text) found = pos
+        })
+
+        return found
+      }
+      editor.commands.setTextSelection(position('Un'))
+      await flushPromises()
+      await wrapper.get('button[aria-label="Légende et colonnes du tableau"]').trigger('click')
+      await flushPromises()
+      const panel = () => wrapper.find('.pr-rich-text-editor__table-panel')
+      await panel().get('input[type="text"]').setValue('Permanences')
+      const form = wrapper.get('form').element
+
+      return {
+        wrapper,
+        editor,
+        position,
+        panel,
+        send: () => {
+          form.dispatchEvent(new Event('submit', { cancelable: true }))
+
+          return String(new FormData(form).get('body'))
+        },
+      }
+    }
+
+    it('sends the caption typed there, and closes', async () => {
+      const { panel, send } = await openPanel()
+      expect(send()).toMatch(/<caption>Permanences<\/caption>.*Un.*Milieu/)
+      await flushPromises()
+      expect(panel().exists()).toBe(false)
+    })
+
+    it('puts it on its own table when the cursor has moved to another one, and leaves the cursor there', async () => {
+      const { editor, position, send } = await openPanel()
+      editor.commands.insertContentAt(1, 'Un mot de plus. ')
+      editor.commands.setTextSelection(position('Deux'))
+      const { from } = editor.state.selection
+      const body = send()
+      expect(body.match(/<caption>/g)).toHaveLength(1)
+      expect(body).toMatch(/<caption>Permanences<\/caption>.*Un.*Milieu/)
+      expect(editor.state.selection.from).toBe(from)
+    })
+
+    it('closes when its table is deleted, and leaves the next one alone', async () => {
+      const { editor, panel, send } = await openPanel()
+      editor.commands.deleteTable()
+      await flushPromises()
+      expect(panel().exists()).toBe(false)
+      expect(send()).not.toContain('<caption>')
+    })
+
+    if (variant === 'blocks') {
+      it('keeps it with a text changed in « Code HTML »', async () => {
+        const { wrapper, send } = await openPanel()
+        await wrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Code HTML')!.trigger('click')
+        await wrapper.get('textarea').setValue(`<p>Depuis le code</p>${table('Un')}<p>Milieu</p>${table('Deux')}`)
+        const body = send()
+        expect(body).toContain('Depuis le code')
+        expect(body).toMatch(/<caption>Permanences<\/caption>.*Un.*Milieu/)
+      })
+    }
+  })
+
+  describe('column widths when the form is sent with the table panel open', () => {
+    async function openPanel() {
+      const row = (cells: string[]) => `<tr>${cells.map((cell, index) => `<td${index === 1 ? ' colwidth="300"' : ''}><p>${cell}</p></td>`).join('')}</tr>`
+      const modelValue = `<table><tbody>${row(['A1', 'B1'])}${row(['A2', 'B2'])}</tbody></table><p>Fin</p>`
+      const wrapper = mount(defineComponent({
+        setup: () => () => h('form', [h(PrRichTextEditor, { name: 'body', modelValue })]),
+      }), { attachTo: document.body })
+      const editor = await waitForEditor(wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>)
+      const moveTo = (text: string) => {
+        editor.state.doc.descendants((node, pos) => {
+          if (node.text === text) editor.commands.setTextSelection(pos)
+        })
+      }
+      moveTo('A1')
+      await flushPromises()
+      await wrapper.get('button[aria-label="Légende et colonnes du tableau"]').trigger('click')
+      await flushPromises()
+      const panel = wrapper.get('.pr-rich-text-editor__table-panel')
+      const form = wrapper.get('form').element
+
+      return {
+        editor,
+        moveTo,
+        type: (caption: string) => panel.get('input[type="text"]').setValue(caption),
+        press: (label: string) => panel.findAll('button').find(button => button.text() === label)!.trigger('click'),
+        /** Widths of the cells A1, B1, A2, B2, as posted. */
+        widths: () => {
+          const template = document.createElement('template')
+          template.innerHTML = String(new FormData(form).get('body'))
+
+          return [...template.content.querySelectorAll('td')].map(cell => cell.getAttribute('colwidth'))
+        },
+        caption: () => String(new FormData(form).get('body')).match(/<caption>(.*)<\/caption>/)?.[1],
+        send: () => form.dispatchEvent(new Event('submit', { cancelable: true })),
+      }
+    }
+
+    it.each(['the form', 'the panel'])('keeps the width of the column the cursor moved to (%s)', async (saved) => {
+      const { moveTo, type, press, widths, caption, send } = await openPanel()
+      await type('Permanences')
+      moveTo('B1')
+      if (saved === 'the panel') await press('Enregistrer')
+      send()
+      expect(caption()).toBe('Permanences')
+      expect(widths()).toEqual([null, '300', null, '300'])
+    })
+
+    it('keeps a border dragged while the panel is open', async () => {
+      const { editor, widths, send } = await openPanel()
+      // What the drag does: the cells of the column get their new width.
+      editor.commands.setColumnWidth(463)
+      send()
+      expect(widths()).toEqual(['463', '300', '463', '300'])
+    })
+
+    it('gives a chosen width to the column the cursor was in at that moment', async () => {
+      const { editor, moveTo, press, widths, send } = await openPanel()
+      await press('Large')
+      moveTo('B1')
+      const { from } = editor.state.selection
+      send()
+      expect(widths()).toEqual(['320', '300', '320', '300'])
+      expect(editor.state.selection.from).toBe(from)
+    })
+
+    it('changes the column the cursor moved to before the choice', async () => {
+      const { moveTo, press, widths, send } = await openPanel()
+      moveTo('B1')
+      // Already shown as pressed, for column A: the click still counts.
+      await press('Automatique')
+      send()
+      expect(widths()).toEqual([null, null, null, null])
+    })
+  })
+
+  it('reads the text once per change with a v-model, and still takes another value of the app', async () => {
+    const value = ref('<p>Texte</p>')
+    const received: string[] = []
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(PrRichTextEditor, {
+        'name': 'body',
+        'modelValue': value.value,
+        'onUpdate:modelValue': (html: string) => {
+          received.push(html)
+          value.value = html
+        },
+      }),
+    }))
+    const editorWrapper = wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>
+    const editor = await waitForEditor(editorWrapper)
+    const getHTML = vi.spyOn(editor, 'getHTML')
+
+    editor.commands.insertContentAt(1, 'A')
+    // At once: a submit, an unsaved text guard or a draft read it right away.
+    expect(received).toEqual(['<p>ATexte</p>'])
+    await flushPromises()
+    expect(getHTML).toHaveBeenCalledTimes(1)
+
+    // The form emptied, a template loaded, then the first text again.
+    for (const other of ['', '<p>Modèle</p>', '<p>ATexte</p>']) {
+      value.value = other
+      await flushPromises()
+      expect(editor.getHTML()).toBe(other || '<p></p>')
+      expect(wrapper.get<HTMLInputElement>('input[type="hidden"]').element.value).toBe(other)
+    }
+    expect(received).toHaveLength(1)
+  })
+
+  describe.each(['toolbar', 'blocks'] as const)('image panel open when the form is sent (%s)', (variant) => {
+    async function mountForm(modelValue: string) {
+      const host = defineComponent({
+        setup: () => () => h('form', [
+          h(PrRichTextEditor, { variant, name: 'body', modelValue, uploadImage: async () => '/new.png' }),
+        ]),
+      })
+      const wrapper = mount(host, { attachTo: document.body })
+      const editorWrapper = wrapper.findComponent(PrRichTextEditor) as VueWrapper<InstanceType<typeof PrRichTextEditor>>
+      const editor = await waitForEditor(editorWrapper)
+      const form = wrapper.get('form').element
+      const panel = () => wrapper.find('.pr-rich-text-editor__image-panel')
+
+      return {
+        editor,
+        editorWrapper,
+        panel,
+        describeImage: async (src: string, alt: string) => {
+          let position = -1
+          editor.state.doc.descendants((node, pos) => {
+            if (node.attrs.src === src) position = pos
+          })
+          editor.commands.setNodeSelection(position)
+          await flushPromises()
+          await wrapper.get('button[aria-label="Texte alternatif et taille de l\'image"]').trigger('click')
+          await flushPromises()
+          await panel().get('input[type="text"]').setValue(alt)
+        },
+        send: () => {
+          form.dispatchEvent(new Event('submit', { cancelable: true }))
+          return String(new FormData(form).get('body'))
+        },
+      }
+    }
+
+    it('keeps the selected text, and the selected image', async () => {
+      const { editor, editorWrapper, panel, send } = await mountForm('<p>Texte</p><img src="/old.png" alt="Ancienne"><p>Fin</p>')
+      await editorWrapper.vm.insertImageFromFile(new File(['x'], 'a.png', { type: 'image/png' }))
+      await flushPromises()
+      await panel().get('input[type="text"]').setValue('Le planning')
+      editor.commands.selectAll()
+      const body = send()
+      expect(body).toContain('Texte')
+      expect(body).toContain('alt="Ancienne"')
+      expect(body).toContain('Fin')
+      expect(body).toContain('alt="Le planning"')
+
+      await editorWrapper.vm.insertImageFromFile(new File(['x'], 'a.png', { type: 'image/png' }))
+      await flushPromises()
+      await panel().get('input[type="text"]').setValue('Le deuxième')
+      editor.commands.setNodeSelection(editor.state.doc.firstChild!.nodeSize)
+      const second = send()
+      expect(second).toContain('alt="Ancienne"')
+      expect(second).toContain('alt="Le deuxième"')
+    })
+
+    it('saves the description on its image when the text above changed', async () => {
+      const { editor, describeImage, send } = await mountForm('<p>Texte</p><img src="/red.png" alt="Rouge"><img src="/blue.png" alt="Bleu"><p>Fin</p>')
+      await describeImage('/red.png', 'Description du rouge')
+      editor.commands.insertContentAt(1, 'Un mot de plus. ')
+      // Resizing replaces the image by a new one.
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(editor.state.doc.firstChild!.nodeSize, undefined, { src: '/red.png', alt: 'Rouge', width: 200 }))
+      const body = send()
+      expect(body).toContain('alt="Description du rouge"')
+      expect(body).toContain('width="200"')
+      expect(body).toContain('alt="Bleu"')
+    })
+
+    it('leaves the next image alone when the described one is deleted', async () => {
+      const { editor, describeImage, panel, send } = await mountForm('<p>Texte</p><img src="/red.png" alt="Rouge"><img src="/blue.png" alt="Bleu"><p>Fin</p>')
+      await describeImage('/red.png', 'Description du rouge')
+      const position = editor.state.doc.firstChild!.nodeSize
+      editor.commands.deleteRange({ from: position, to: position + 1 })
+      await flushPromises()
+      expect(panel().exists()).toBe(false)
+      const body = send()
+      expect(body).toContain('alt="Bleu"')
+      expect(body).not.toContain('rouge')
+    })
+
+    if (variant === 'blocks') {
+      it('follows the image through the « Code HTML » tab', async () => {
+        const { editorWrapper, describeImage, send } = await mountForm('<p>Texte</p><img src="/red.png" alt="Rouge"><p>Fin</p>')
+        await describeImage('/red.png', 'Description du rouge')
+        await editorWrapper.findAll('[role="tab"]').find(tab => tab.text() === 'Code HTML')!.trigger('click')
+        await editorWrapper.get('textarea').setValue('<p>Un</p><p>Deux</p><img src="/red.png" alt="Rouge">')
+        const body = send()
+        expect(body).toContain('Deux')
+        expect(body).toContain('alt="Description du rouge"')
+      })
+    }
   })
 
   it('cancels the insertion with Escape and gives the focus back', async () => {

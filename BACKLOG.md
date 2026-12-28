@@ -2,6 +2,35 @@
 
 Ce qui reste à faire ou à décider sur Prisme. Voir `TESTING.md` pour la checklist de validation manuelle.
 
+## Vers la 1.0.0 (2026-12-28)
+
+29 versions candidates en onze semaines, parce que chacune apportait encore des composants : la phase de test ne se terminait jamais et les apps prenaient du retard. Dans l'ordre :
+
+1. **Gel des nouveautés.** Jusqu'à la 1.0.0, seulement les corrections retenues de l'audit du 28 décembre 2026. Une idée de composant ou d'option va dans ce fichier, pour une 1.1.
+2. **Dernière version candidate**, avec les lots de l'audit. Avant de la publier, faire les essais sur de vrais appareils de `TESTING.md` (« Audit du 28 décembre 2026 »).
+3. **La monter dans les apps**, d'abord data et formation (celles qui utilisent le plus de composants), puis site, safir, ca, chat, superviseur-new et forge. Rien ne se fait tout seul : `^1.0.0-rc.x` accepte les versions suivantes, 1.0.0 comprise, mais le fichier de verrouillage garde la version installée. Il faut lancer `npm update @oremis/prisme` (pnpm pour chat) dans chacune, puis lire dans le changelog les « À vérifier dans les apps » de toutes les versions sautées, surtout pour forge et superviseur-new.
+4. **Une à deux semaines sans correction bloquante** dans les apps. Une correction bloquante donne une nouvelle version candidate et relance ce délai.
+5. **Publier la 1.0.0.** Elle prend toute seule le tag npm `latest` (aujourd'hui sur la 0.23.0). Dans le même commit, retirer `@next` des commandes d'installation du README et de l'introduction du Storybook : `src/readme.test.ts` échoue tant que ce n'est pas fait.
+6. **Ensuite** : nouveautés en 1.x.0, corrections en 1.x.y, changements cassants gardés pour la 2.0.
+
+Versions installées le 2026-12-28 : forge rc.3, superviseur-new rc.13, ca et chat rc.24, safir rc.26, site et formation rc.28, data rc.29.
+
+Décidé le 2026-12-28 : les composants de chat sont « expérimentaux » dans la 1.0.0, et le fondu entre deux pages est coupé par défaut. Pour une 1.1 : compléter `PrChatComposer` (champ qui grandit, signal de frappe, place pour les émojis et les modèles) et `PrChatThread`, puis les essayer dans l'entraînement de l'Opérateur du chat, jamais dans la bulle, qui doit rester légère. Aussi pour une 1.1 : une confirmation de suppression simple à poser dans une page Blade.
+
+À décider avant la 1.0.0 : les composants les plus récents (`@oremis/prisme/pdf`, `PrWorkspace`) sont-ils stables comme le reste, ou annoncés « expérimentaux » ? Le README promet aujourd'hui la stabilité de toute l'API, `./pdf` compris, et data utilise déjà l'entrée PDF.
+
+## Audit du 28 décembre 2026 : ce que les lots 1 et 2 laissent ouvert
+
+Le lot 1 (saisies perdues, formulaires bloqués) et le lot 2 (téléphone, petits écrans, texte agrandi) sont faits, voir `CHANGELOG.md`, « Non publie ». Laissé de côté volontairement :
+
+- **Navigation** : envoyer un autre formulaire de la page (supprimer, par exemple) ne passe pas par `usePrUnsavedGuard`. Un message flash de Laravel peut encore se perdre quand la page d'arrivée doit être rechargée en entier.
+- **`PrRichTextEditor`** : l'adresse d'un lien se demande toujours avec la fenêtre du navigateur (`window.prompt`). Une image copiée d'un site web garde l'adresse de ce site.
+- **`PrDialog`** : la croix et Échap ferment sans demander, même après une saisie. L'ordre d'un `PrSortableList`, les zones de `PrImageAnnotator` et les champs de `PrPdfFieldEditor` ne comptent pas comme une modification.
+- **`PrSheet`** : avec un texte à 200 % et une longue description, son contenu peut devenir très petit. `PrDialog` a déjà la bonne mise en page, à reprendre si le cas se présente.
+- **`PrImageAnnotator` agrandi** sur un téléphone couché : l'image reste petite (`image-max-height`).
+- **Seuils en pixels** : `PrContainer`, `PrSection`, `PrHero`, `PrBand`, `PrPanel`, `PrFooter`, `PrSplit`, `PrTabs`, `PrFab`, `PrReveal` et `PrEmbed` gardent `780px`. Avec un texte agrandi, leurs marges changent un peu avant ou après le menu.
+- **`PrCarousel`** classique ne se fait pas glisser au doigt (seule la variante `testimonials`). Aucune app ne l'utilise.
+
 ## Rappel : l'enregistrement dans `registry.ts` est manuel et facile à oublier
 
 `PrTagInput`/`PrNumberInput` avaient déjà été oubliés une fois (voir plus bas, § "Soumission de formulaire native") : buildés et exportables via `@oremis/prisme/components/...`, mais absents de `src/components/registry.ts`, donc invisibles à `app.use(Prisme)` et à `componentPaths`/`paths.generated.ts`. `PrRichTextEditor` (ajouté le 2026-09-12) a bien été enregistré dans `registry.ts` (+ `src/index.ts`) dès sa création — mais comme ce n'est vérifié par aucun test automatisé (rien n'échoue si un nouveau composant reste juste un dossier sous `src/components/`), tout futur nouveau composant reste exposé au même oubli. **Réglé le 2026-10-09** : `src/components/registry.test.ts` lit les `export { default as PrXxx }` de chaque dossier de composant et échoue si l'un d'eux manque à `componentRegistry` ou aux exports nommés de `src/index.ts` (`src/editor.ts` pour `PrRichTextEditor`).

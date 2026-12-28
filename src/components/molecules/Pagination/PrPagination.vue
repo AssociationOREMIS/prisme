@@ -52,8 +52,19 @@ const isDisabled = computed(() => props.disabled ?? false)
 // unusable and unbounded (e.g. a server-paginated table with a large total).
 // Show first/last plus a window around the current page, with ellipses.
 const pages = computed(() => buildPaginationItems(currentPageCount.value, currentPage.value))
+// On a phone, five pages or more could go over two lines and « Page suivante » moved with the page
+// number: there, only « Page 10 sur 24 » between the two arrows. Up to four pages, the buttons fit.
+// The number of pages, not of items shown, which changes with the current page. A media query: a
+// container query would need a full-width box, which moves a pagination the app centers.
+const isLong = computed(() => currentPageCount.value > 4)
+const position = computed(() => messages.dataTable.pageOf(currentPage.value, currentPageCount.value))
+// Room for the longest text, so that « Page suivante » stays under the finger from page 9 to page 10.
+const positionWidth = computed(() => `${messages.dataTable.pageOf(currentPageCount.value, currentPageCount.value).length}ch`)
 // A disabled link has no `disabled` state: `aria-disabled` carries the same look.
-const paginationButtonClass = 'pr-pagination__button pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:font-[650] pr:text-[color:var(--pr-color-text)] pr:no-underline pr:transition-[background-color,border-color,color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:not-aria-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:aria-disabled:cursor-not-allowed pr:aria-disabled:opacity-[0.58]'
+const paginationButtonClass = 'pr-pagination__button pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border pr:px-[var(--pr-space-3)] pr:font-[650] pr:no-underline pr:transition-[background-color,border-color,color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:aria-disabled:cursor-not-allowed pr:aria-disabled:opacity-[0.58]'
+// The colors are one set or the other, never both: the order of the CSS would decide, and the current
+// page kept the white background of the others.
+const paginationIdleClass = 'pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:hover:not-aria-disabled:bg-[var(--pr-color-surface-subtle)]'
 const paginationActiveClass = 'pr-pagination__button--active pr:border-[var(--pr-color-primary)] pr:bg-[var(--pr-color-primary)] pr:text-[color:var(--pr-color-primary-contrast)] pr:hover:not-aria-disabled:border-[var(--pr-color-primary-hover)] pr:hover:not-aria-disabled:bg-[var(--pr-color-primary-hover)]'
 
 const asLinks = computed(() => props.pageParam !== undefined && props.pageParam !== '')
@@ -89,16 +100,17 @@ function go(nextPage: number) {
 
 <template>
   <nav class="pr-pagination pr:inline-flex pr:flex-wrap pr:items-center pr:gap-(--pr-space-2)" :aria-label="messages.pagination.label">
-    <component :is="controlTag" v-bind="control(currentPage - 1, isDisabled || currentPage <= 1)" class="pr-pagination__prev" :class="paginationButtonClass" :aria-label="messages.pagination.previous" @click="go(currentPage - 1)">
+    <component :is="controlTag" v-bind="control(currentPage - 1, isDisabled || currentPage <= 1)" class="pr-pagination__prev" :class="[paginationButtonClass, paginationIdleClass]" :aria-label="messages.pagination.previous" @click="go(currentPage - 1)">
       <ChevronLeft :size="16" aria-hidden="true" />
     </component>
+    <span v-if="isLong" class="pr-pagination__position pr:hidden pr:text-center pr:tabular-nums pr:text-[color:var(--pr-color-text)] pr:max-[35rem]:inline-block" :style="{ minWidth: positionWidth }">{{ position }}</span>
     <template v-for="(item, index) in pages" :key="`${item}-${index}`">
-      <span v-if="item === 'ellipsis'" class="pr-pagination__ellipsis pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:place-items-center pr:text-[color:var(--pr-color-text-muted)]" aria-hidden="true">&hellip;</span>
+      <span v-if="item === 'ellipsis'" class="pr-pagination__ellipsis pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:place-items-center pr:text-[color:var(--pr-color-text-muted)] pr:max-[35rem]:hidden" aria-hidden="true">&hellip;</span>
       <component
         :is="controlTag"
         v-else
         v-bind="control(item, isDisabled)"
-        :class="[paginationButtonClass, item === currentPage ? paginationActiveClass : '']"
+        :class="[paginationButtonClass, item === currentPage ? paginationActiveClass : paginationIdleClass, isLong && 'pr:max-[35rem]:hidden']"
         :aria-current="item === currentPage ? 'page' : undefined"
         :aria-label="messages.pagination.page(item)"
         @click="go(item)"
@@ -106,7 +118,7 @@ function go(nextPage: number) {
         {{ item }}
       </component>
     </template>
-    <component :is="controlTag" v-bind="control(currentPage + 1, isDisabled || currentPage >= currentPageCount)" class="pr-pagination__next" :class="paginationButtonClass" :aria-label="messages.pagination.next" @click="go(currentPage + 1)">
+    <component :is="controlTag" v-bind="control(currentPage + 1, isDisabled || currentPage >= currentPageCount)" class="pr-pagination__next" :class="[paginationButtonClass, paginationIdleClass]" :aria-label="messages.pagination.next" @click="go(currentPage + 1)">
       <ChevronRight :size="16" aria-hidden="true" />
     </component>
   </nav>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, useAttrs, useSlots, type Component } from 'vue'
+import { computed, mergeProps, shallowRef, useAttrs, useSlots, watch, type Component } from 'vue'
 import { PrLink, type PrLinkTo } from '../Link'
 import { opensNewTab, withNewTab } from '../Link/newTab'
 import PrNewTabHint from '../Link/PrNewTabHint.vue'
 import { PrSpinner } from '../Spinner'
 import { PrTooltip } from '../../molecules/Tooltip'
 import { prButtonActions, type PrButtonAction } from './actions'
+import { ButtonTooltipTrigger } from './ButtonTooltipTrigger'
 import { usePrMessages } from '../../../i18n/context'
 
 export interface PrButtonProps {
@@ -19,6 +20,12 @@ export interface PrButtonProps {
   type?: 'button' | 'submit' | 'reset'
   disabled?: boolean
   loading?: boolean
+  /**
+   * Text shown next to the spinner while `loading` (« Connexion… »), in place of the label. Without
+   * it, the spinner alone covers the label, and the button keeps its width. No effect on an icon-only
+   * button.
+   */
+  loadingLabel?: string
   /** Renders a link (`<a>`) styled as a button: for navigation, a button inside a link is not accessible. */
   href?: string
   /** Route of the app's Vue Router: a link that navigates without reloading the page (see `PrLink`). */
@@ -59,6 +66,7 @@ const props = withDefaults(defineProps<PrButtonProps>(), {
   type: 'button',
   disabled: false,
   loading: false,
+  loadingLabel: undefined,
   href: undefined,
   to: undefined,
   pulse: false,
@@ -85,6 +93,7 @@ if (icon.value && !slots.default && !label.value) {
   console.warn('[prisme] PrButton: an icon-only button needs a `label`, its accessible name and tooltip.')
 }
 
+const showsLoadingLabel = computed(() => props.loading && Boolean(props.loadingLabel))
 const isUnavailable = computed(() => props.disabled || props.loading)
 const isLink = computed(() => props.href !== undefined || props.to !== undefined)
 // A link that works goes through PrLink (plain <a>, or the router's link with `to`). A disabled
@@ -113,6 +122,21 @@ const ariaLabel = computed(() => {
   return showsNewTab.value ? withNewTab(given, messages.common.newTab) : given
 })
 
+// The tooltip of an icon-only button is mounted at its first hover or focus (see ButtonTooltipTrigger).
+const tooltip = shallowRef<{ element: HTMLElement, event: Event }>()
+const tooltipAttrs = shallowRef<Record<string, unknown>>({})
+
+function mountTooltip(event: Event) {
+  if (tooltip.value || isUnavailable.value) return
+  tooltip.value = { element: event.currentTarget as HTMLElement, event }
+}
+
+// A link that becomes unavailable is another element: the next hover starts again from it.
+watch([tag, isIconOnly], () => {
+  tooltip.value = undefined
+  tooltipAttrs.value = {}
+})
+
 function blockWhenAriaDisabled(event: Event) {
   if (!isAriaDisabled.value) return
   event.preventDefault()
@@ -127,7 +151,7 @@ const buttonBaseClass = [
   // No `relative` here: layout.css sets it through :where(), so an app's class can still place the
   // button (an arrow over a carousel); Prisme's utilities, loaded after the app's styles, would win.
   'pr:inline-flex pr:max-w-full pr:items-center pr:justify-center pr:text-center',
-  'pr:border pr:border-transparent',
+  'pr:border',
   'pr:font-bold pr:leading-[var(--pr-line-height-tight)] pr:no-underline pr:[overflow-wrap:break-word]',
   'pr:cursor-pointer pr:transition-[background-color,border-color,color,box-shadow]',
   'pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]',
@@ -139,17 +163,34 @@ const buttonBaseClass = [
   'pr:[&_svg]:shrink-0',
 ]
 
+// The vertical padding only shows on a label of several lines: on one line, the minimum height is larger.
 const buttonSizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:min-h-[2rem] pr:px-[var(--pr-space-3)] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
-  md: 'pr:min-h-[2.375rem] pr:px-[var(--pr-space-4)] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
-  lg: 'pr:min-h-[2.75rem] pr:px-[var(--pr-space-5)] pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
+  sm: 'pr:min-h-[2rem] pr:py-[0.25rem]',
+  md: 'pr:min-h-[2.375rem] pr:py-[0.25rem]',
+  lg: 'pr:min-h-[2.75rem] pr:py-[0.375rem]',
+}
+
+/**
+ * The side padding, apart: with the one of the link or of the call to action on the same element, the
+ * order of the CSS would choose. A link has none, it lines up with the text around it.
+ */
+const buttonPaddingClass: Record<NonNullable<PrButtonProps['size']>, string> = {
+  sm: 'pr:px-[var(--pr-space-3)]',
+  md: 'pr:px-[var(--pr-space-4)]',
+  lg: 'pr:px-[var(--pr-space-5)]',
+}
+
+const buttonTextClass: Record<NonNullable<PrButtonProps['size']>, string> = {
+  sm: 'pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
+  md: 'pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
+  lg: 'pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
 }
 
 /** Square buttons, the height of each size. */
 const iconOnlySizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:size-8 pr:min-h-0 pr:px-0',
-  md: 'pr:size-[2.375rem] pr:min-h-0 pr:px-0',
-  lg: 'pr:size-[2.75rem] pr:min-h-0 pr:px-0',
+  sm: 'pr:size-8 pr:p-0',
+  md: 'pr:size-[2.375rem] pr:p-0',
+  lg: 'pr:size-[2.75rem] pr:p-0',
 }
 
 const iconSize: Record<NonNullable<PrButtonProps['size']>, number> = { sm: 16, md: 18, lg: 20 }
@@ -158,7 +199,7 @@ const iconSize: Record<NonNullable<PrButtonProps['size']>, number> = { sm: 16, m
 // Tailwind's order). A transparent red tint on hover reads on light and dark surfaces alike.
 const dangerHover = 'pr:[&:not(:disabled):hover]:bg-[color-mix(in_srgb,var(--pr-color-danger)_12%,transparent)] pr:[&:not(:disabled):hover]:text-[color:var(--pr-color-danger-hover)]'
 const dangerToneClass: Partial<Record<NonNullable<PrButtonProps['variant']>, string>> = {
-  secondary: `pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-danger)] pr:shadow-[var(--pr-shadow-xs)] ${dangerHover}`,
+  secondary: `pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-danger)] pr:shadow-[var(--pr-shadow-xs)] ${dangerHover}`,
   ghost: `pr:bg-transparent pr:text-[color:var(--pr-color-danger)] ${dangerHover}`,
   link: 'pr:bg-transparent pr:text-[color:var(--pr-color-danger)] pr:[&:not(:disabled):hover]:text-[color:var(--pr-color-danger-hover)]',
 }
@@ -167,7 +208,7 @@ const buttonVariantClass: Record<NonNullable<PrButtonProps['variant']>, string> 
   primary:
     'pr:bg-[var(--pr-color-primary)] pr:text-[color:var(--pr-color-primary-contrast)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-primary-hover)] pr:[&:not(:disabled):active]:bg-[var(--pr-color-primary-active)]',
   secondary:
-    'pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
+    'pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
   ghost:
     'pr:bg-transparent pr:text-[color:var(--pr-color-text)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
   danger:
@@ -179,14 +220,14 @@ const buttonVariantClass: Record<NonNullable<PrButtonProps['variant']>, string> 
   // pressed, it sinks back. The gradient runs over twice the width (primary, active, primary) so its
   // position can move: a gradient itself cannot be animated.
   cta:
-    'pr-button--cta pr:rounded-[var(--pr-radius-full)] pr:bg-[linear-gradient(90deg,var(--pr-color-primary)_0%,var(--pr-color-primary-active)_50%,var(--pr-color-primary)_100%)] pr:bg-[length:200%_100%] pr:bg-[position:0%_50%] pr:text-[color:var(--pr-color-primary-contrast)] pr:font-[family-name:var(--pr-font-heading)] pr:uppercase pr:tracking-[0.04em] pr:shadow-[0_0.75rem_1.5rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)] pr:transition-[translate,box-shadow,background-position]! pr:duration-[var(--pr-duration-moderate)]! pr:ease-[var(--pr-ease-out)]! pr:[&:not(:disabled):hover]:-translate-y-0.5 pr:[&:not(:disabled):hover]:bg-[position:100%_50%] pr:[&:not(:disabled):hover]:shadow-[0_1.125rem_2.25rem_color-mix(in_srgb,var(--pr-color-primary-active)_45%,transparent)] pr:[&:not(:disabled):active]:translate-y-0 pr:[&:not(:disabled):active]:shadow-[0_0.5rem_1rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)]',
+    'pr-button--cta pr:bg-[linear-gradient(90deg,var(--pr-color-primary)_0%,var(--pr-color-primary-active)_50%,var(--pr-color-primary)_100%)] pr:bg-[length:200%_100%] pr:bg-[position:0%_50%] pr:text-[color:var(--pr-color-primary-contrast)] pr:font-[family-name:var(--pr-font-heading)] pr:uppercase pr:tracking-[0.04em] pr:shadow-[0_0.75rem_1.5rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)] pr:transition-[translate,box-shadow,background-position]! pr:duration-[var(--pr-duration-moderate)]! pr:ease-[var(--pr-ease-out)]! pr:[&:not(:disabled):hover]:-translate-y-0.5 pr:[&:not(:disabled):hover]:bg-[position:100%_50%] pr:[&:not(:disabled):hover]:shadow-[0_1.125rem_2.25rem_color-mix(in_srgb,var(--pr-color-primary-active)_45%,transparent)] pr:[&:not(:disabled):active]:translate-y-0 pr:[&:not(:disabled):active]:shadow-[0_0.5rem_1rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)]',
 }
 
-/** The call to action is roomier than a button of the same size. */
+/** The call to action is roomier than a button of the same size. Complete: it replaces the two tables above. */
 const ctaSizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:px-[var(--pr-space-5)]',
-  md: 'pr:min-h-[3rem] pr:px-[var(--pr-space-6)]',
-  lg: 'pr:min-h-[3.5rem] pr:px-[var(--pr-space-8)]',
+  sm: 'pr:min-h-[2rem] pr:py-[0.25rem] pr:px-[var(--pr-space-5)]',
+  md: 'pr:min-h-[3rem] pr:py-[0.25rem] pr:px-[var(--pr-space-6)]',
+  lg: 'pr:min-h-[3.5rem] pr:py-[0.375rem] pr:px-[var(--pr-space-8)]',
 }
 
 // The halo: a soft glow drawn by ::after, hugging the button, that breathes in and out every 3 s
@@ -199,13 +240,22 @@ const pulseClass = "pr-button--pulse pr:after:pointer-events-none pr:after:absol
 // `w-fit`: in a column (a stack, an aside) it keeps the width of its text instead of stretching.
 const linkClass = 'pr-button--link pr:w-fit pr:px-0 pr:font-semibold pr:[&:not(:disabled):hover]:underline pr:underline-offset-4'
 
+// One height and one side padding only.
+const shapeClass = computed(() => {
+  if (isIconOnly.value) return [iconOnlySizeClass[props.size]]
+  if (variant.value === 'cta') return [ctaSizeClass[props.size]]
+  return [buttonSizeClass[props.size], variant.value === 'link' ? linkClass : buttonPaddingClass[props.size]]
+})
+
 const buttonClass = computed(() => [
   buttonBaseClass,
-  buttonSizeClass[props.size],
-  isIconOnly.value && iconOnlySizeClass[props.size],
-  variant.value === 'link' && !isIconOnly.value && linkClass,
+  buttonTextClass[props.size],
+  ...shapeClass.value,
+  // One border color only, for the same reason as the radius below: next to a transparent one, the outline of
+  // the secondary button was lost, and on a card it read as plain text.
+  variant.value === 'secondary' ? 'pr:border-[var(--pr-color-border-strong)]' : 'pr:border-transparent',
   // One radius class only: two on the same element leave the winner to the order of the CSS.
-  variant.value === 'cta' ? ctaSizeClass[props.size] : props.shape === 'round' ? 'pr:rounded-[var(--pr-radius-full)]' : 'pr:rounded-[var(--pr-radius-md)]',
+  variant.value === 'cta' || props.shape === 'round' ? 'pr:rounded-[var(--pr-radius-full)]' : 'pr:rounded-[var(--pr-radius-md)]',
   props.pulse && pulseClass,
   (tone.value === 'danger' && dangerToneClass[variant.value]) || buttonVariantClass[variant.value],
 ])
@@ -214,10 +264,10 @@ const buttonClass = computed(() => [
 <template>
   <!-- A link when `href` or `to` is given. A disabled link drops its href (not focusable, not
        followed) and is announced as a disabled link. An icon-only button shows its label as a tooltip. -->
-  <PrTooltip v-if="isIconOnly" :content="iconOnlyName" :disabled="isUnavailable">
+  <template v-if="isIconOnly">
     <component
       :is="tag"
-      v-bind="{ ...$attrs, ...linkProps }"
+      v-bind="mergeProps(tooltipAttrs, $attrs, linkProps)"
       :class="buttonClass"
       :type="isLink ? undefined : type"
       :disabled="isNativeDisabled || undefined"
@@ -227,13 +277,19 @@ const buttonClass = computed(() => [
       :aria-label="iconOnlyName"
       :data-loading="loading ? 'true' : 'false'"
       @click.capture="blockWhenAriaDisabled"
+      @pointerenter="mountTooltip"
+      @pointermove="mountTooltip"
+      @focus="mountTooltip"
     >
       <span v-if="loading" class="pr-button__loader pr:absolute pr:inset-0 pr:inline-flex pr:items-center pr:justify-center" aria-hidden="true">
         <PrSpinner size="sm" :aria-label="messages.common.loading" />
       </span>
       <component :is="icon" class="pr-button__icon" :class="{ 'pr:opacity-0': loading }" :size="iconSize[size]" aria-hidden="true" />
     </component>
-  </PrTooltip>
+    <PrTooltip v-if="tooltip" :content="iconOnlyName" :disabled="isUnavailable" :reference="tooltip.element">
+      <ButtonTooltipTrigger v-bind="tooltip" @bind="tooltipAttrs = $event" />
+    </PrTooltip>
+  </template>
   <component
     :is="tag"
     v-else
@@ -249,7 +305,7 @@ const buttonClass = computed(() => [
     @click.capture="blockWhenAriaDisabled"
   >
     <span
-      v-if="loading"
+      v-if="loading && !showsLoadingLabel"
       class="pr-button__loader pr:absolute pr:inset-0 pr:inline-flex pr:items-center pr:justify-center"
       aria-hidden="true"
     >
@@ -258,12 +314,18 @@ const buttonClass = computed(() => [
     <!-- Hidden with opacity, not visibility: the label stays the button's accessible name while it loads. -->
     <span
       class="pr-button__content pr:inline-flex pr:items-center pr:justify-center pr:gap-[inherit]"
-      :class="{ 'pr:opacity-0': loading }"
+      :class="{ 'pr:opacity-0': loading && !showsLoadingLabel }"
     >
-      <component :is="icon" v-if="icon && iconPosition === 'start'" class="pr-button__icon" :size="iconSize[size]" aria-hidden="true" />
-      <slot />
-      <component :is="icon" v-if="icon && iconPosition === 'end'" class="pr-button__icon pr-button__icon--end" :size="iconSize[size]" aria-hidden="true" />
-      <span v-if="showsNewTab" class="pr-button__new-tab pr:inline-flex pr:items-center"><PrNewTabHint /></span>
+      <template v-if="showsLoadingLabel">
+        <span class="pr:inline-flex" aria-hidden="true"><PrSpinner size="sm" /></span>
+        {{ loadingLabel }}
+      </template>
+      <template v-else>
+        <component :is="icon" v-if="icon && iconPosition === 'start'" class="pr-button__icon" :size="iconSize[size]" aria-hidden="true" />
+        <slot />
+        <component :is="icon" v-if="icon && iconPosition === 'end'" class="pr-button__icon pr-button__icon--end" :size="iconSize[size]" aria-hidden="true" />
+        <span v-if="showsNewTab" class="pr-button__new-tab pr:inline-flex pr:items-center"><PrNewTabHint /></span>
+      </template>
     </span>
   </component>
 </template>

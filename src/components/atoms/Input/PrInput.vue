@@ -76,8 +76,10 @@ const inputClass = computed(() => [
   'pr-input pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]',
 ])
 
+// Read only (a link to copy), the field is grey like a disabled one, so nobody tries to type in it, but its text
+// stays dark. The attribute, not `:read-only`, which matches the disabled fields too.
 const inputControlClass = computed(() => [
-  'pr-input__control pr:w-full pr:min-w-0 pr:flex-1 pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
+  'pr-input__control pr:w-full pr:min-w-0 pr:flex-1 pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,box-shadow] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:hover:not-disabled:border-[var(--pr-color-border-hover)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:[&[readonly]]:bg-[var(--pr-color-surface-subtle)] pr:disabled:cursor-not-allowed pr:disabled:bg-[var(--pr-color-surface-subtle)] pr:disabled:text-[color:var(--pr-color-text-muted)]',
   // Logical sides (start/end), so the icon and its room follow a right-to-left page.
   fieldControlSizeClass[props.size],
   props.icon
@@ -86,7 +88,7 @@ const inputControlClass = computed(() => [
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
 ])
 
-const inputMessageClassBase = 'pr-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const inputMessageClassBase = 'pr-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const hintMessageClass = `${inputMessageClassBase} pr:text-[color:var(--pr-color-text-muted)]`
 const errorMessageClass = `${inputMessageClassBase} pr-input__message--error pr-field-message--error pr:text-[color:var(--pr-color-danger)]`
 
@@ -94,6 +96,13 @@ function updateValue(event: Event) {
   const value = (event.target as HTMLInputElement).value
   setFieldValue(value)
   emit('update:modelValue', value)
+}
+
+// The wheel changes a focused number field (12 became 11 while scrolling to the save button) and holds
+// the page still. Without the focus the page scrolls and the value stays; passive, so it never delays it.
+function onWheel(event: WheelEvent) {
+  const input = event.currentTarget as HTMLInputElement
+  if (props.type === 'number' && input.matches(':focus')) input.blur()
 }
 
 // The template root is a wrapper <div>, not the <input> — forward fallthrough
@@ -134,6 +143,7 @@ defineOptions({ inheritAttrs: false })
           :aria-invalid="errorText ? 'true' : undefined"
           :aria-describedby="describedBy"
           @input="updateValue"
+          @wheel.passive="onWheel"
         >
       </span>
       <input
@@ -150,6 +160,7 @@ defineOptions({ inheritAttrs: false })
         :aria-invalid="errorText ? 'true' : undefined"
         :aria-describedby="describedBy"
         @input="updateValue"
+        @wheel.passive="onWheel"
       >
       <slot name="append" />
     </div>

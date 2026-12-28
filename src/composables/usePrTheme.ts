@@ -11,6 +11,8 @@ const resolvedTheme = ref<PrResolvedTheme>('light')
 
 let mediaQuery: MediaQueryList | undefined
 let isInitialized = false
+/** Last value read from or written to the storage: tells when another tab changed it. */
+let lastStoredTheme: PrTheme = 'system'
 
 function isPrTheme(value: string | null): value is PrTheme {
   return value === 'light' || value === 'dark' || value === 'system'
@@ -63,6 +65,7 @@ function writeStoredTheme(value: PrTheme) {
 
   try {
     window.localStorage.setItem(PR_THEME_STORAGE_KEY, value)
+    lastStoredTheme = value
   } catch {
     // Storage can be unavailable in private browsing or embedded previews.
   }
@@ -74,6 +77,19 @@ function handleSystemThemeChange() {
   }
 }
 
+/**
+ * Follows the theme chosen in another tab, without writing it again. Only when the stored value
+ * changed: a theme that is not stored (`applyPrThemePreference()`, storage blocked) stays.
+ */
+function syncStoredTheme() {
+  const storedTheme = readStoredTheme()
+  if (storedTheme === lastStoredTheme) return
+
+  lastStoredTheme = storedTheme
+  theme.value = storedTheme
+  applyTheme(storedTheme)
+}
+
 function initializeTheme() {
   if (isInitialized || typeof window === 'undefined') {
     return
@@ -81,8 +97,15 @@ function initializeTheme() {
 
   isInitialized = true
   mediaQuery = window.matchMedia(systemThemeQuery)
-  theme.value = readStoredTheme()
+  lastStoredTheme = readStoredTheme()
+  theme.value = lastStoredTheme
   applyTheme(theme.value)
+
+  window.addEventListener('storage', syncStoredTheme)
+  // A page kept by the browser for its Back button gets no `storage` event while away.
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) syncStoredTheme()
+  })
 
   if ('addEventListener' in mediaQuery) {
     mediaQuery.addEventListener('change', handleSystemThemeChange)
@@ -116,6 +139,12 @@ export function applyPrThemePreference(value?: PrTheme) {
   applyTheme(value ?? theme.value)
 }
 
+/**
+ * Script to put in the `<head>`, before the app's own: it applies the stored theme before the first
+ * paint. Without it, the page shows the system's theme until Vue starts, in a Blade page as in a
+ * single-page app (see the README for both). With a Content Security Policy, the nonce goes on the
+ * tag: `<script nonce="...">`.
+ */
 export function getPrThemeInitScript() {
   return `(() => {
   const key = '${PR_THEME_STORAGE_KEY}';

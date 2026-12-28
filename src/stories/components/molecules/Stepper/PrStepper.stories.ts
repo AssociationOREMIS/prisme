@@ -180,3 +180,76 @@ export const Playground: Story = {
     template: '<PrStepper v-model="step" v-bind="args" />',
   }),
 }
+
+// The steps share the width: the line of each one reaches the next circle, and the descriptions never touch.
+export const SharedWidth: Story = {
+  render: () => ({
+    components: { PrStepper },
+    setup: () => ({ steps }),
+    template: '<div style="width: 56rem; max-width: 100%;"><PrStepper :model-value="2" :steps="steps" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const boxes = (selector: string) => Array.from(canvasElement.querySelectorAll(selector)).map(element => element.getBoundingClientRect())
+    const circles = boxes('.pr-stepper__indicator')
+    const lines = boxes('.pr-stepper__separator')
+    const descriptions = boxes('.pr-stepper__description')
+    await expect(lines).toHaveLength(3)
+    for (const [index, line] of lines.entries()) {
+      await expect(line.left - circles[index].right).toBeLessThanOrEqual(8)
+      await expect(Math.abs(circles[index + 1].left - line.right)).toBeLessThanOrEqual(8)
+      await expect(descriptions[index + 1].left - descriptions[index].right).toBeGreaterThanOrEqual(8)
+    }
+  },
+}
+
+// In a narrow column the row scrolls: it opens on the current step. Four short steps fit without scrolling.
+export const CurrentStepInView: Story = {
+  render: () => ({
+    components: { PrStepper },
+    setup: () => ({
+      short: ['Modèle', 'Contenu', 'Signature', 'Diffusion'].map(label => ({ label })),
+      long: ['Informations', 'Coordonnées', 'Documents', 'Disponibilités', 'Validation', 'Confirmation'].map(label => ({ label })),
+    }),
+    template: `
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 288px; max-width: 100%;">
+        <PrStepper :model-value="6" :steps="long" aria-label="Inscription" />
+        <PrStepper :model-value="4" :steps="short" aria-label="Arrêté" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = canvas.getByRole('group', { name: 'Inscription' })
+    await expect(row.scrollWidth).toBeGreaterThan(row.clientWidth)
+    const current = row.querySelector('[aria-current="true"]')!.getBoundingClientRect()
+    await expect(current.left).toBeGreaterThanOrEqual(row.getBoundingClientRect().left)
+    await expect(current.right).toBeLessThanOrEqual(row.getBoundingClientRect().right + 1)
+
+    const short = canvas.getByRole('group', { name: 'Arrêté' })
+    await expect(short.scrollWidth).toBeLessThanOrEqual(short.clientWidth)
+  },
+}
+
+// The page re-renders with a new array of the same steps: the row stays where the person scrolled it.
+export const KeepsManualScroll: Story = {
+  render: () => ({
+    components: { PrStepper },
+    setup: () => ({ count: ref(0), labels: ['Informations', 'Coordonnées', 'Documents', 'Disponibilités', 'Validation', 'Confirmation'] }),
+    template: `
+      <div style="width: 18rem; max-width: 100%;">
+        <button type="button" @click="count++">Compteur {{ count }}</button>
+        <PrStepper :model-value="1" :steps="labels.map(label => ({ label }))" aria-label="Inscription" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = canvas.getByRole('group', { name: 'Inscription' })
+    await document.fonts.ready
+    row.scrollLeft = 80
+    await expect(row.scrollLeft).toBe(80)
+    await userEvent.click(canvas.getByRole('button', { name: 'Compteur 0' }))
+    await expect(canvas.getByRole('button', { name: 'Compteur 1' })).toBeVisible()
+    await expect(row.scrollLeft).toBe(80)
+  },
+}

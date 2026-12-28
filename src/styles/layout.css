@@ -84,6 +84,10 @@ html:has(.pr-workspace__bar) {
   scroll-padding-bottom: calc(4.5rem + var(--pr-space-2));
 }
 
+/* The breakpoints of this file, of PrNavbar, PrSidebar and the skeletons are in em, the text size set
+   in the browser: 48.75em is 780 px and 31.25em is 500 px at the usual 16 px. With a larger text,
+   the page takes its phone layout sooner. */
+
 /* The floating navbar of a public site is taller, with its margin around it. Its height is a
    variable: PrSection `under-navbar` moves up by as much. These are its usual heights, for the first
    paint: once mounted, PrNavbar writes its measured height (ResizeObserver) on <html>. */
@@ -91,7 +95,7 @@ html:has(.pr-workspace__bar) {
 :host {
   --pr-navbar-floating-height: 7.5rem;
 }
-@media (max-width: 780px) {
+@media (width < 48.75em) {
   :root,
   :host {
     --pr-navbar-floating-height: 5.25rem;
@@ -101,9 +105,14 @@ html:has(.pr-navbar--floating) {
   scroll-padding-top: var(--pr-navbar-floating-height);
 }
 
+/* Too tall for the window, it no longer follows the scroll (PrNavbar): nothing hides the top of the page. */
+html:has(.pr-navbar--floating[data-static="true"]) {
+  scroll-padding-top: var(--pr-space-2);
+}
+
 /* On a short screen (zoom of 200 % or more, a phone held sideways), the navbar no longer follows the
    scroll (PrNavbar): nothing hides the top of the page, focus and anchors stop at the very top. */
-@media (max-height: 500px) {
+@media (max-height: 31.25em) {
   html:has(.pr-navbar),
   html:has(.pr-navbar--floating) {
     scroll-padding-top: var(--pr-space-2);
@@ -138,13 +147,25 @@ html:has(.pr-navbar--floating) {
   }
 }
 
-@media (max-width: 780px) {
+@media (width < 48.75em) {
   .pr-shell-grid__content {
     padding: var(--pr-space-4);
   }
 
   .pr-shell-grid__footer {
     padding: var(--pr-space-4);
+  }
+
+  /* The column of icons grows with the text, but never past a fifth of a phone (70 px at least, its
+     size with the usual text). */
+  :root,
+  :host {
+    --pr-sidebar-collapsed-width: min(4.375rem, max(70px, 20vw));
+  }
+
+  /* `mobile="drawer"`: no column on a phone, the page takes its room. */
+  .pr-shell-grid:has(.pr-sidebar[data-mobile="drawer"]) {
+    --pr-sidebar-collapsed-width: 0px;
   }
 }
 
@@ -155,6 +176,28 @@ html:has(.pr-navbar--floating) {
  */
 :where(.pr-button) {
   position: relative;
+}
+
+/*
+ * The default size of a placeholder: in the base layer, so that `pr:h-6` in Prisme as `h-10` in an app
+ * (a Tailwind utility, itself in a layer) gives it another one.
+ */
+@layer base {
+  :where(.pr-skeleton) {
+    width: 100%;
+    height: 4rem;
+    border-radius: var(--pr-radius-md);
+  }
+
+  :where(.pr-skeleton--text) {
+    height: 0.875rem;
+  }
+
+  :where(.pr-skeleton--circle) {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--pr-radius-full);
+  }
 }
 
 /*
@@ -186,6 +229,8 @@ html:has(.pr-navbar--floating) {
   border-right-color: transparent;
   border-radius: var(--pr-radius-full);
   corner-shape: round;
+  /* Not the halo of a `pulse` button, drawn on the same ::after (animations.css). */
+  box-shadow: none;
   opacity: 0;
   animation: pr-submitting-show 0s linear 150ms forwards, pr-submitting-spin 720ms linear infinite;
 }
@@ -200,4 +245,58 @@ html:has(.pr-navbar--floating) {
 
 @keyframes pr-submitting-spin {
   to { transform: rotate(360deg); }
+}
+
+/*
+ * On paper: the content alone, on the whole width. Fixed elements (skip link, toasts, floating button)
+ * came back on every page, and the column of the sidebar stayed empty on all of them. `!important`:
+ * the display utilities of these components come later in styles-scoped.css.
+ */
+@media print {
+  .pr-skip-link,
+  .pr-navbar,
+  .pr-sidebar,
+  .pr-sidebar__backdrop,
+  .pr-fab,
+  .pr-toast__viewport,
+  .pr-carousel__controls,
+  .pr-carousel__arrow,
+  .pr-carousel__pause {
+    display: none !important;
+  }
+
+  /* The arrows of the simple carousel hold the columns on each side of its text: hidden in place. */
+  .pr-carousel__button {
+    visibility: hidden;
+  }
+
+  .pr-shell-grid {
+    display: block;
+    min-height: 0;
+  }
+
+  .pr-shell-grid__content {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .pr-shell-grid__footer {
+    padding-inline: 0;
+  }
+
+  /* An image under a dark veil: its text takes the light theme's dark colors like the rest of the page
+     (themes.css), so the image goes, even for someone who prints the backgrounds. */
+  .pr-section--image {
+    background-image: none !important;
+  }
+
+  .pr-section--image::before {
+    display: none !important;
+  }
+
+  /* PrReveal: a part of the page nobody has scrolled to yet is printed too. */
+  .pr-reveal__inner {
+    opacity: 1 !important;
+    translate: none !important;
+  }
 }

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { ToastAction, ToastClose, ToastDescription, ToastRoot, ToastTitle } from 'reka-ui'
 import { usePrMessages } from '../../../i18n/context'
+import { prToastDurationKey } from './context'
 
 interface PrToastContentProps {
   open?: boolean
   defaultOpen?: boolean
   title?: string
   description?: string
-  /** Milliseconds before closing. Default 5000, except `danger`: stays until dismissed. `Infinity` never closes. */
+  /** Milliseconds before closing. Default: the provider's (5000), except `danger`: stays until dismissed. `Infinity` never closes. */
   duration?: number
   variant?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'
   actionLabel?: string
@@ -75,9 +76,11 @@ const variantProgressClass = computed(() => ({
 // `Infinity` (or any non-finite/non-positive value) means "don't auto-dismiss" —
 // showing a depleting bar for a toast that never closes would be misleading.
 // Without an explicit duration, an error stays until dismissed (WCAG 2.2.1: someone reading
-// slowly or using a screen reader must not lose it); other toasts close after 5 s.
+// slowly or using a screen reader must not lose it); other toasts close after
+// the provider's duration, 5 s by default.
 // Only an error or a warning interrupts a screen reader (assertive): the others wait their turn (polite).
-const effectiveDuration = computed(() => props.duration ?? (props.variant === 'danger' ? Infinity : 5000))
+const providerDuration = inject(prToastDurationKey, undefined)
+const effectiveDuration = computed(() => props.duration ?? (props.variant === 'danger' ? Infinity : providerDuration?.value ?? 5000))
 const showProgress = computed(() => Number.isFinite(effectiveDuration.value) && effectiveDuration.value > 0)
 
 // Reka pauses the close timer while the toast is hovered or focused, or the page is hidden
@@ -114,7 +117,8 @@ const paused = ref(false)
     >
       {{ actionLabel }}
     </ToastAction>
-    <ToastClose class="pr-toast__close pr:inline-grid pr:size-8 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]" :aria-label="closeLabel ?? messages.common.close">
+    <!-- On a touch screen, an invisible 44 px target around the 32 px button. -->
+    <ToastClose class="pr-toast__close pr:relative pr:pointer-coarse:after:absolute pr:pointer-coarse:after:-inset-1.5 pr:pointer-coarse:after:content-[''] pr:inline-grid pr:size-8 pr:shrink-0 pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:text-[color:var(--pr-color-text-muted)] pr:hover:bg-[var(--pr-color-surface-subtle)] pr:hover:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]" :aria-label="closeLabel ?? messages.common.close">
       <X :size="16" aria-hidden="true" />
     </ToastClose>
     <div

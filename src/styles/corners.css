@@ -5,7 +5,8 @@
    A squircle looks smaller than a circle arc of the same radius: the radius tokens grow by half
    where it applies, so the corners keep their visual size. Pills (`--pr-radius-full`) keep round ends.
 
-   Opt out (a page that must keep circle arcs): `--pr-corner-shape: round` on any ancestor. */
+   Opt out: `--pr-corner-shape: round`, on the element itself (a circle drawn by an app with
+   `border-radius: 50%`, which no selector can tell apart) or on any ancestor (a whole page). */
 @supports (corner-shape: squircle) {
   :root {
     --pr-corner-shape: squircle;
@@ -28,7 +29,11 @@
   [class*='radius-full'],
   [class*='rounded-full'],
   [class*='radius-full']::before,
-  [class*='radius-full']::after {
+  [class*='radius-full']::after,
+  /* Loading placeholders (skeleton.ts), whose radius is not in a class name. */
+  .pr-sk--circle,
+  .pr-sk--switch,
+  .pr-sk[style*='999px'] {
     corner-shape: round;
   }
 }

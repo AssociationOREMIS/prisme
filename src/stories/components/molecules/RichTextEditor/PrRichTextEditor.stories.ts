@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { PanelTop } from '@lucide/vue'
-import { Node } from '@tiptap/core'
+import { Extension, Node } from '@tiptap/core'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrRichTextEditor, type PrRichTextEditorSlashItem } from '../../../../components/molecules/RichTextEditor'
 import '../../../stories.css'
+import { withMediaRules } from '../../../withMediaRules'
 
 const meta = {
   title: 'Forms/RichTextEditor',
@@ -98,6 +99,71 @@ export const WithImageUpload: Story = {
   }),
 }
 
+// A pasted screenshot is uploaded like any image, then its alternative text is asked. An address
+// typed without https:// is completed, and written in the text when nothing is selected.
+export const PastedImageAndTypedLink: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p></p>')
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      return { value, uploadImage }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" :upload-image="uploadImage" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+    const prompt = spyOn(window, 'prompt').mockReturnValue('www.oremis.fr')
+
+    await userEvent.click(editable)
+    await userEvent.click(canvas.getByRole('button', { name: 'Lien' }))
+    prompt.mockRestore()
+    await waitFor(() => expect(editable.querySelector('a')).toHaveAttribute('href', 'https://www.oremis.fr'))
+    await waitFor(() => expect(editable).toHaveFocus())
+    await userEvent.keyboard(' est en ligne')
+    await expect(editable.querySelector('a')).toHaveTextContent(/^www\.oremis\.fr$/)
+
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    await userEvent.type(await canvas.findByRole('textbox', { name: /Texte alternatif/ }), 'Le planning')
+    await userEvent.click(canvas.getByRole('button', { name: 'Insérer l\'image' }))
+    await waitFor(() => expect(editable.querySelector('img')).toHaveAttribute('alt', 'Le planning'))
+
+    // « Copier l'image » in a web app: HTML nobody else could open, and the file next to it.
+    const copiedImage = new DataTransfer()
+    copiedImage.setData('text/html', '<img src="blob:https://web.example.org/abc-1">')
+    copiedImage.items.add(new File(['x'], 'image.png', { type: 'image/png' }))
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData: copiedImage, bubbles: true, cancelable: true }))
+    await expect(await canvas.findByRole('textbox', { name: /Texte alternatif/ })).toBeVisible()
+    await expect(editable.querySelector('img[src^="blob:"]')).toBeNull()
+  },
+}
+
+// An app's own extension cleans the pasted text too (the site does): both filters must run.
+export const PasteCleanedByTheApp: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const extensions = [Extension.create({
+        name: 'appPaste',
+        transformPastedHTML: (html) => html.replace('Bonjour', 'Bienvenue'),
+      })]
+      return { extensions }
+    },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p></p>" label="Contenu" :extensions="extensions" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/html', '<p>Bonjour aux bénévoles</p><img src="file:///C:/photo.png">')
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    await waitFor(() => expect(editable).toHaveTextContent('Bienvenue aux bénévoles'))
+    await expect(editable.querySelector('img[src^="file:"]')).toBeNull()
+  },
+}
+
 export const Interaction: Story = {
   render: () => ({
     components: { PrRichTextEditor },
@@ -170,7 +236,8 @@ export const ToolbarKeyboard: Story = {
     await waitFor(() => expect(italic).toHaveAttribute('aria-pressed', 'true'))
     await expect(editable.querySelector('em')).not.toBeNull()
 
-    // Tab comes back to the control used last.
+    // Tab comes back to the control used last, once tiptap has given the focus back to the text (next frame).
+    await waitFor(() => expect(editable).toHaveFocus())
     await userEvent.tab({ shift: true })
     await expect(italic).toHaveFocus()
   },
@@ -251,6 +318,111 @@ export const TextColorPalette: Story = {
     await expect(within(await waitFor(() => canvas.getByRole('menu'))).getByRole('menuitemradio', { name: 'Bleu' })).toHaveAttribute('aria-checked', 'true')
     await userEvent.keyboard('{Escape}')
     await expect(trigger).toHaveFocus()
+  },
+}
+
+const longText = Array.from({ length: 18 }, (_, line) => `<p>Ligne ${line + 1} de la leçon.</p>`).join('')
+const longEditor = (props = '') => () => ({
+  components: { PrRichTextEditor },
+  setup: () => ({ value: ref(longText) }),
+  template: `<PrRichTextEditor v-model="value" label="Leçon" ${props} />`,
+})
+
+/** The menu is whole: the point at each of its corners belongs to it, not to what would cut or cover it. */
+async function expectWholeMenu(menu: HTMLElement) {
+  const box = menu.getBoundingClientRect()
+  await expect(box.left).toBeGreaterThanOrEqual(0)
+  await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  for (const [x, y] of [[box.left + 12, box.top + 12], [box.right - 12, box.bottom - 12]]) {
+    await expect(menu.contains(document.elementFromPoint(x, y))).toBe(true)
+  }
+}
+
+// A phone with its keyboard open: the toolbar stuck to the top is one row that scrolls sideways, and
+// leaves the screen to the text. Every button is reached with the arrow keys, and the menus are not cut.
+export const ToolbarOnPhone: Story = {
+  parameters: { viewport: { options: { phoneKeyboard: { name: 'Phone, keyboard open', styles: { width: '390px', height: '450px' } } } } },
+  globals: { viewport: { value: 'phoneKeyboard' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toolbar = await canvas.findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeLessThan(80)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    window.scrollTo(0, 400)
+    await waitFor(() => expect(Math.round(toolbar.getBoundingClientRect().top)).toBe(0))
+
+    const buttons = within(toolbar).getAllByRole<HTMLButtonElement>('button').filter(button => !button.disabled)
+    const row = toolbar.getBoundingClientRect()
+    buttons[0].focus()
+    for (const button of buttons) {
+      await expect(button).toHaveFocus()
+      const box = button.getBoundingClientRect()
+      await expect(box.left >= row.left && box.right <= row.right).toBe(true)
+      await userEvent.keyboard('{ArrowRight}')
+    }
+
+    for (const name of ['Couleur du texte', 'Insérer un emoji']) {
+      within(toolbar).getByRole('button', { name }).focus()
+      await userEvent.keyboard('{ArrowDown}')
+      await expectWholeMenu(await canvas.findByRole('menu'))
+      await userEvent.keyboard('{Escape}')
+    }
+  },
+}
+
+// At 320 px a button in the middle of the row was brought into view but for its last 3 pixels, and its
+// outline was cut.
+export const ToolbarOnSmallPhone: Story = {
+  parameters: { viewport: { options: { smallPhone: { name: 'Small phone', styles: { width: '320px', height: '568px' } } } } },
+  globals: { viewport: { value: 'smallPhone' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const toolbar = await within(canvasElement).findByRole('toolbar')
+    const buttons = within(toolbar).getAllByRole<HTMLButtonElement>('button').filter(button => !button.disabled)
+    const row = toolbar.getBoundingClientRect()
+    buttons[0].focus()
+    // There and back; 4 px for the outline.
+    for (const [key, order] of [['ArrowRight', buttons], ['ArrowLeft', [buttons[0], ...buttons.slice(1).reverse()]]] as const) {
+      for (const button of order) {
+        await expect(button).toHaveFocus()
+        const box = button.getBoundingClientRect()
+        await expect(box.left - 4).toBeGreaterThanOrEqual(row.left)
+        await expect(box.right + 4).toBeLessThanOrEqual(row.right)
+        await userEvent.keyboard(`{${key}}`)
+      }
+    }
+  },
+}
+
+// The same row under the tabs of the blocks variant.
+export const BlocksToolbarOnPhone: Story = {
+  parameters: ToolbarOnPhone.parameters,
+  globals: ToolbarOnPhone.globals,
+  render: longEditor('variant="blocks"'),
+  play: async ({ canvasElement }) => {
+    const toolbar = await within(canvasElement).findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeLessThan(80)
+  },
+}
+
+// On a computer the toolbar wraps: every button is in view, and a menu opens under its button.
+export const ToolbarOnComputer: Story = {
+  parameters: { viewport: { options: { computer: { name: 'Computer', styles: { width: '900px', height: '700px' } } } } },
+  globals: { viewport: { value: 'computer' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const toolbar = await canvas.findByRole('toolbar')
+    await expect(toolbar.getBoundingClientRect().height).toBeGreaterThan(80)
+    await expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth)
+    const trigger = canvas.getByRole('button', { name: 'Couleur du texte' })
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    const menu = await canvas.findByRole('menu')
+    await expectWholeMenu(menu)
+    await expect(menu.getBoundingClientRect().left).toBeCloseTo(trigger.getBoundingClientRect().left, 0)
+    await expect(menu.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 4, 0)
   },
 }
 
@@ -604,6 +776,29 @@ export const BlocksSelectionToolbar: Story = {
   },
 }
 
+// On a small phone, the toolbar over the selected text wraps and stays in the screen, wherever the text is.
+export const BlocksSelectionToolbarOnSmallPhone: Story = {
+  parameters: ToolbarOnSmallPhone.parameters,
+  globals: ToolbarOnSmallPhone.globals,
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup: () => ({ value: ref('<p>Un texte à mettre en forme.</p>') }),
+    template: '<div class="story-column" style="padding-top: 4rem"><PrRichTextEditor v-model="value" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('.tiptap')!)
+    await userEvent.keyboard('{Control>}a{/Control}')
+    const toolbar = await canvas.findByRole('toolbar', { name: 'Mise en forme de la sélection' })
+    // Placed: it is measured, then moved into the screen.
+    await waitFor(() => expect(toolbar.style.left).not.toBe(''))
+    const box = toolbar.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  },
+}
+
 // An app's own block: a tiptap node (`extensions`) and its entry in the "/" menu (`slashItems`),
 // listed after the editor's blocks under its group.
 const Banner = Node.create({
@@ -651,5 +846,255 @@ export const BlocksCustomBlock: Story = {
     // Left open, short enough not to scroll, for the accessibility check.
     await userEvent.keyboard('{Enter}/ban')
     await canvas.findByRole('listbox', { name: 'Insérer un bloc' })
+  },
+}
+
+// iOS zooms into the page when a field under 16 px takes the focus.
+export const SourceTouchFontSize: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p>Bonjour</p>" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('tab', { name: 'Code HTML' }))
+    await withMediaRules('(pointer: coarse)', async () => {
+      const field = canvasElement.querySelector('.pr-rich-text-editor__source-field')!
+      await expect(Number.parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16)
+    })
+  },
+}
+
+// The description is written, the form is sent without « Insérer l'image »: the image goes with the text.
+export const ImageSentWithTheForm: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      const sent = ref('')
+      const submit = (event: Event) => {
+        sent.value = String(new FormData(event.target as HTMLFormElement).get('body'))
+      }
+      return { uploadImage, sent, submit }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="submit">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <output data-testid="sent">{{ sent }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+
+    await userEvent.click(submit)
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
+
+    await userEvent.type(alt, 'Le planning')
+    await userEvent.click(submit)
+    await waitFor(() => expect(canvas.getByTestId('sent')).toHaveTextContent('alt="Le planning"'))
+    await expect(submit).toHaveFocus()
+  },
+}
+
+// Sent from the bottom of a long text: the browser brings the empty field back, under the toolbar stuck to
+// the top, not behind it.
+export const ImageToDescribeUnderTheToolbar: Story = {
+  parameters: ToolbarOnComputer.parameters,
+  globals: ToolbarOnComputer.globals,
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup: () => ({ text: longText.repeat(3), uploadImage: async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=' }),
+    template: `
+      <form @submit.prevent>
+        <PrRichTextEditor :model-value="text" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+    submit.focus()
+    submit.scrollIntoView({ block: 'end' })
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThan(0)
+
+    await userEvent.click(submit)
+    await waitFor(() => expect(alt).toHaveFocus())
+    // The field and its label.
+    const toolbar = canvas.getByRole('toolbar').getBoundingClientRect()
+    await waitFor(() => expect(alt.closest('.pr-input')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(toolbar.bottom))
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+  },
+}
+
+// The same when the upload ends on another tab: the toolbar, hidden there, had no height to measure.
+export const ImageUploadedOnAnotherTab: Story = {
+  parameters: ToolbarOnComputer.parameters,
+  globals: ToolbarOnComputer.globals,
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const finish = ref<((url: string) => void) | null>(null)
+      const uploadImage = () => new Promise<string>((resolve) => { finish.value = resolve })
+      return { text: longText.repeat(3), uploadImage, finish }
+    },
+    template: `
+      <form @submit.prevent>
+        <PrButton :disabled="!finish" @click="finish('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')">Terminer l'envoi</PrButton>
+        <PrRichTextEditor :model-value="text" variant="blocks" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const finish = canvas.getByRole('button', { name: 'Terminer l\'envoi' })
+    await waitFor(() => expect(finish).toBeEnabled())
+    await userEvent.click(canvas.getByRole('tab', { name: 'Aperçu' }))
+    await userEvent.click(finish)
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/, hidden: true })
+    await userEvent.click(canvas.getByRole('tab', { name: 'Écrire' }))
+    await waitFor(() => expect(alt).toBeVisible())
+
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+    submit.focus()
+    submit.scrollIntoView({ block: 'end' })
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThan(0)
+    await userEvent.click(submit)
+    await waitFor(() => expect(alt).toHaveFocus())
+    const toolbar = canvas.getByRole('toolbar').getBoundingClientRect()
+    await waitFor(() => expect(alt.closest('.pr-input')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(toolbar.bottom))
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+  },
+}
+
+// Sent from « Code HTML » with the image not described: the browser cannot point at a field hidden by the tab.
+export const ImageToDescribeFromAnotherTab: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      const sent = ref(false)
+      return { uploadImage, sent }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="sent = true">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" variant="blocks" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <output data-testid="sent">{{ sent ? 'Envoyé' : '' }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+
+    await userEvent.click(canvas.getByRole('tab', { name: 'Code HTML' }))
+    await expect(alt).not.toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(alt).toHaveFocus())
+    await expect(canvas.getByText(/Saisissez un texte alternatif/)).toBeVisible()
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
+  },
+}
+
+// The form is sent while the image is still uploading: it waits, and the editor says why.
+export const FormSentDuringAnUpload: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploading = ref<((url: string) => void) | null>(null)
+      const uploadImage = () => new Promise<string>((resolve) => { uploading.value = resolve })
+      const finish = () => uploading.value?.('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')
+      const sent = ref(false)
+      return { uploadImage, uploading, finish, sent }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="sent = true">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <PrButton variant="ghost" :disabled="!uploading" @click="finish">Terminer l'envoi</PrButton>
+        <output data-testid="sent">{{ sent ? 'Envoyé' : '' }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const finish = canvas.getByRole('button', { name: 'Terminer l\'envoi' })
+    await waitFor(() => expect(finish).toBeEnabled())
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(canvas.getByRole('alert')).toBeVisible())
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Votre image est encore en cours d\'envoi')
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
+
+    await userEvent.click(finish)
+    await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    await expect(canvas.queryByRole('alert')).toBeNull()
+  },
+}
+
+// "/zzz" matches nothing: said to screen readers, and the menu closes when Tab leaves the text.
+export const BlocksSlashMenuLeft: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p></p>" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+
+    await userEvent.click(editable)
+    await userEvent.keyboard('/zzz')
+    await expect(await canvas.findByRole('listbox')).toHaveTextContent('Aucun bloc ne correspond')
+    await waitFor(() => expect(canvas.getAllByRole('status')[0]).toHaveTextContent('Aucun bloc ne correspond'))
+
+    await userEvent.tab()
+    await expect(editable).not.toHaveFocus()
+    await waitFor(() => expect(canvas.queryByRole('listbox')).toBeNull())
+
+    // Back in the text, it stays closed (as after Escape) until another "/".
+    await userEvent.click(editable)
+    await expect(editable).toHaveFocus()
+    await expect(canvas.queryByRole('listbox')).toBeNull()
+  },
+}
+
+// The colors of the code arrive after the editor: they do not change the text.
+export const CodeColors: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const value = ref('<p>Bonjour 😀 <span data-name="tada" data-type="emoji">🎉</span></p><pre><code class="language-php">$name = \'Camille\';</code></pre>')
+      const changes = ref(0)
+      return { value, changes }
+    },
+    template: '<div class="story-column"><PrRichTextEditor v-model="value" label="Contenu" @update:model-value="changes++" /><output data-testid="changes">{{ changes }}</output></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(canvasElement.querySelector('.tiptap .hljs-string')).toHaveTextContent('\'Camille\''), { timeout: 10_000 })
+    await expect(canvasElement.querySelector('.tiptap [data-name="tada"]')).toHaveTextContent('🎉')
+    await expect(canvas.getByTestId('changes')).toHaveTextContent('0')
   },
 }

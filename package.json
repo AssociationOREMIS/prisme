@@ -1,6 +1,6 @@
 {
   "name": "@oremis/prisme",
-  "version": "1.0.0-rc.29",
+  "version": "1.0.0-rc.30",
   "description": "Design system Vue 3 officiel des applications web OREMIS.",
   "license": "MIT",
   "repository": {
@@ -46,6 +46,7 @@
     },
     "./styles.css": "./dist/styles.css",
     "./styles-scoped.css": "./dist/styles-scoped.css",
+    "./tokens.css": "./dist/tokens.css",
     "./fonts.css": "./dist/fonts.css",
     "./styles/editor-content.css": "./dist/styles/editor-content.css"
   },
@@ -66,6 +67,12 @@
     "lint": "eslint --cache .",
     "pretest": "npm run generate:paths",
     "test": "vitest run",
+    "pretest:firefox": "npm run generate:paths",
+    "test:firefox": "PRISME_TEST_BROWSER=firefox vitest run --project storybook",
+    "pretest:webkit": "npm run generate:paths",
+    "test:webkit": "PRISME_TEST_BROWSER=webkit vitest run --project storybook",
+    "check:package": "node scripts/check-package.mjs",
+    "compare:stories": "node scripts/compare-stories.mjs",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build"

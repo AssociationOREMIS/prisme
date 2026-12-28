@@ -230,6 +230,9 @@ function errorOf(criterion: PrRubricCriterion): string | undefined {
   return (Array.isArray(error) ? error[0] : error) || undefined
 }
 
+// Graded in points only, the number field shows and announces the error itself.
+const errorBelow = (criterion: PrRubricCriterion) => (usesLevels(criterion) || props.readonly ? errorOf(criterion) : undefined)
+
 // Ids: by position, since a criterion id may hold any character.
 const criterionId = (index: number, part: string) => `pr-rubric-${uid}-${index}-${part}`
 const levelId = (index: number, levelIndex: number, part: string) => `pr-rubric-${uid}-${index}-${levelIndex}-${part}`
@@ -304,7 +307,10 @@ function updateComment(criterion: PrRubricCriterion, value: string) {
 }
 
 const gridColumnsClass = 'pr:@2xl:grid-cols-[minmax(10rem,2fr)_repeat(var(--pr-rubric-columns),minmax(0,1fr))]'
-const mutedTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]'
+const smallTextClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const mutedTextClass = `${smallTextClass} pr:text-[color:var(--pr-color-text-muted)]`
+// Sentences that wrap: tight lines are hard to follow for a dyslexic reader.
+const descriptionClass = 'pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]'
 
 function optionClass(checked: boolean, suggested: boolean) {
   return [
@@ -345,7 +351,7 @@ function optionClass(checked: boolean, suggested: boolean) {
         <template v-else>
           <span v-for="level in resolvedLevels" :key="level.value" class="pr:grid pr:gap-[var(--pr-space-1)]">
             <span class="pr:font-semibold">{{ level.label }}</span>
-            <span v-if="level.description" :class="mutedTextClass">{{ level.description }}</span>
+            <span v-if="level.description" :class="descriptionClass">{{ level.description }}</span>
           </span>
         </template>
       </div>
@@ -380,7 +386,7 @@ function optionClass(checked: boolean, suggested: boolean) {
               <span :id="criterionId(index, 'points')" class="pr-rubric__points pr:tabular-nums" :class="mutedTextClass">{{ criterionPointsText(criterion, index) }}</span>
               <PrBadge v-if="criterion.eliminatory" :id="criterionId(index, 'eliminatory')" variant="danger" shape="tag">{{ messages.rubric.eliminatory }}</PrBadge>
             </span>
-            <span v-if="criterion.description" :id="criterionId(index, 'description')" class="pr-rubric__description pr:[overflow-wrap:anywhere]" :class="mutedTextClass">{{ criterion.description }}</span>
+            <span v-if="criterion.description" :id="criterionId(index, 'description')" class="pr-rubric__description pr:[overflow-wrap:anywhere]" :class="descriptionClass">{{ criterion.description }}</span>
             <span
               v-if="criterionResult(index)?.eliminated"
               :id="criterionId(index, 'eliminated')"
@@ -397,7 +403,7 @@ function optionClass(checked: boolean, suggested: boolean) {
                 <Check :size="16" aria-hidden="true" class="pr:shrink-0 pr:text-[color:var(--pr-color-primary)]" />
                 <span><span class="pr:sr-only">{{ `${messages.rubric.chosenLevel} ` }}</span>{{ chosenLevel(criterion)!.label }}</span>
               </span>
-              <span v-if="criterion.descriptors?.[chosenLevel(criterion)!.value]" class="pr:[overflow-wrap:anywhere]" :class="mutedTextClass">{{ criterion.descriptors[chosenLevel(criterion)!.value] }}</span>
+              <span v-if="criterion.descriptors?.[chosenLevel(criterion)!.value]" class="pr:[overflow-wrap:anywhere]" :class="descriptionClass">{{ criterion.descriptors[chosenLevel(criterion)!.value] }}</span>
             </template>
             <span v-else-if="criterionResult(index)?.points !== null" class="pr:inline-flex pr:items-center pr:gap-[var(--pr-space-2)] pr:font-semibold">
               <Check :size="16" aria-hidden="true" class="pr:shrink-0 pr:text-[color:var(--pr-color-primary)]" />
@@ -418,7 +424,7 @@ function optionClass(checked: boolean, suggested: boolean) {
               :step="pointsStep"
               :disabled="disabled"
               :required="required"
-              :error="errorOf(criterion) ? ' ' : undefined"
+              :error="errorOf(criterion)"
               @update:model-value="setPoints(criterion, $event)"
             />
           </div>
@@ -455,9 +461,9 @@ function optionClass(checked: boolean, suggested: boolean) {
                 <span class="pr:flex pr:flex-wrap pr:items-baseline pr:gap-x-[var(--pr-space-2)]">
                   <!-- The level's name is in the column header of the wide layout: kept for screen readers there. -->
                   <span :id="levelId(index, levelIndex, 'label')" class="pr-rubric__level pr:font-semibold pr:@2xl:sr-only">{{ level.label }}</span>
-                  <span :id="levelId(index, levelIndex, 'points')" class="pr-rubric__level-points pr:tabular-nums" :class="[mutedTextClass, chosen[criterion.id] === level.value ? 'pr:font-semibold pr:text-[color:var(--pr-color-text)]' : '']">{{ levelPointsText(level, criterion) }}</span>
+                  <span :id="levelId(index, levelIndex, 'points')" class="pr-rubric__level-points pr:tabular-nums" :class="chosen[criterion.id] === level.value ? [smallTextClass, 'pr:font-semibold pr:text-[color:var(--pr-color-text)]'] : mutedTextClass">{{ levelPointsText(level, criterion) }}</span>
                 </span>
-                <span v-if="criterion.descriptors?.[level.value]" :id="levelId(index, levelIndex, 'descriptor')" class="pr-rubric__descriptor pr:[overflow-wrap:anywhere]" :class="mutedTextClass">{{ criterion.descriptors[level.value] }}</span>
+                <span v-if="criterion.descriptors?.[level.value]" :id="levelId(index, levelIndex, 'descriptor')" class="pr-rubric__descriptor pr:[overflow-wrap:anywhere]" :class="descriptionClass">{{ criterion.descriptors[level.value] }}</span>
                 <span
                   v-if="suggested[criterion.id] === level.value"
                   :id="levelId(index, levelIndex, 'suggested')"
@@ -471,11 +477,11 @@ function optionClass(checked: boolean, suggested: boolean) {
           </div>
 
           <div
-            v-if="(showComments && !readonly) || (readonly && commentValues[criterion.id]) || errorOf(criterion) || (pointsName && !readonly && criterionResult(index)?.points !== null) || (!readonly && scoringOf(criterion) === 'both')"
+            v-if="(showComments && !readonly) || (readonly && commentValues[criterion.id]) || errorBelow(criterion) || (pointsName && !readonly && criterionResult(index)?.points !== null) || (!readonly && scoringOf(criterion) === 'both')"
             class="pr-rubric__extra pr:grid pr:min-w-0 pr:gap-[var(--pr-space-2)] pr:@2xl:col-[1/-1]"
           >
-            <p v-if="errorOf(criterion)" :id="criterionId(index, 'error')" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">
-              {{ errorOf(criterion) }}
+            <p v-if="errorBelow(criterion)" :id="criterionId(index, 'error')" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">
+              {{ errorBelow(criterion) }}
             </p>
             <!-- Graded by a level, then adjusted: the level's points until the examiner types others. -->
             <div v-if="!readonly && scoringOf(criterion) === 'both'" class="pr-rubric__adjust pr:max-w-[16rem]">

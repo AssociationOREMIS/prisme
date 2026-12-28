@@ -186,6 +186,27 @@ describe('PrRubric', () => {
     expect(wrapper.findAll('[role="radiogroup"]')[0].attributes('aria-invalid')).toBe('true')
   })
 
+  it('ties the error of a criterion graded in points to its field, once', () => {
+    const wrapper = mount(PrRubric, { props: { criteria, scoring: 'points', errors: { listen: ['Donnez une note.'] } } })
+    const field = wrapper.find('input[type="number"]')
+
+    expect(field.attributes('aria-invalid')).toBe('true')
+    const described = field.attributes('aria-describedby')!.split(' ').map(id => wrapper.find(`[id="${id}"]`).text())
+    expect(described).toEqual(['Donnez une note.'])
+    expect(wrapper.findAll('.pr-field-message--error')).toHaveLength(1)
+    // Nothing else to show under the criterion: no empty block.
+    expect(wrapper.find('.pr-rubric__extra').exists()).toBe(false)
+  })
+
+  it('keeps the error under a criterion graded by a level, or shown in readonly', () => {
+    const errors = { listen: 'Donnez une note.' }
+    const both = mount(PrRubric, { props: { criteria, scoring: 'both', errors } })
+    const readonly = mount(PrRubric, { props: { criteria, scoring: 'points', readonly: true, errors } })
+
+    expect(both.findAll('.pr-rubric__extra .pr-field-message--error')).toHaveLength(1)
+    expect(readonly.findAll('.pr-rubric__extra .pr-field-message--error')).toHaveLength(1)
+  })
+
   it('writes the texts given to app.use(Prisme, { messages })', () => {
     const wrapper = mount(PrRubric, {
       props: { criteria, defaultValue: { listen: 'partial' } },

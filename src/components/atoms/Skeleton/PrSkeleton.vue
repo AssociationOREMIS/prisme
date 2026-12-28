@@ -9,15 +9,10 @@ const props = withDefaults(defineProps<PrSkeletonProps>(), {
   variant: 'block',
 })
 
-const skeletonVariantClass: Record<NonNullable<PrSkeletonProps['variant']>, string> = {
-  text: 'pr:h-[0.875rem] pr:w-full',
-  block: 'pr:h-16 pr:w-full',
-  circle: 'pr:size-8 pr:rounded-[var(--pr-radius-full)]',
-}
-
+// Its size and corners come from layout.css, in a layer: a class given to the placeholder wins.
 const skeletonClass = computed(() => [
-  'pr-skeleton pr:block pr:overflow-hidden pr:rounded-[var(--pr-radius-md)] pr:bg-[linear-gradient(90deg,var(--pr-color-skeleton),var(--pr-color-skeleton-shine),var(--pr-color-skeleton))] pr:bg-[length:200%_100%] pr:animate-[pr-skeleton_1.4s_ease-in-out_infinite]',
-  skeletonVariantClass[props.variant],
+  'pr-skeleton pr:block pr:overflow-hidden pr:bg-[linear-gradient(90deg,var(--pr-color-skeleton),var(--pr-color-skeleton-shine),var(--pr-color-skeleton))] pr:bg-[length:200%_100%] pr:animate-[pr-skeleton_1.4s_ease-in-out_infinite]',
+  `pr-skeleton--${props.variant}`,
 ])
 </script>
 

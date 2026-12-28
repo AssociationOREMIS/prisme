@@ -84,7 +84,7 @@ function itemKey(item: PrNavigationMenuItem): string {
   return item.href ?? (item.to !== undefined ? JSON.stringify(item.to) : item.label)
 }
 
-const linkBaseClass = 'pr-navigation-menu__link pr:inline-flex pr:min-h-[2.375rem] pr:items-center pr:rounded-[var(--pr-radius-md)] pr:text-[length:var(--pr-font-size-sm)] pr:no-underline pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:[overflow-wrap:break-word]'
+const linkBaseClass = 'pr-navigation-menu__link pr:inline-flex pr:items-center pr:rounded-[var(--pr-radius-md)] pr:no-underline pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:[overflow-wrap:break-word]'
 
 // The current page is styled from `data-current`, set by PrLink: the same rule whether the
 // link was found current by the router or by the address.
@@ -96,7 +96,7 @@ const variantClass = {
 // Vertical: a phone menu, every link a full-width row of 44 px at least (WCAG 2.5.5), in the
 // regular text size; the current one also gets the soft primary background.
 const orientationClass = {
-  horizontal: '',
+  horizontal: 'pr:min-h-[2.375rem] pr:text-[length:var(--pr-font-size-sm)]',
   vertical: 'pr:w-full pr:min-h-[2.75rem] pr:text-[length:var(--pr-font-size-md)] pr:data-[current=true]:bg-[var(--pr-color-primary-soft)]',
 } as const
 </script>
@@ -125,7 +125,7 @@ const orientationClass = {
           <button
             type="button"
             class="pr-navigation-menu__trigger pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:border-0 pr:bg-transparent pr:font-[inherit]"
-            :class="[linkBaseClass, variantClass[variant]]"
+            :class="[linkBaseClass, variantClass[variant], orientationClass.horizontal]"
             :data-current="isGroupCurrent(item) ? 'true' : undefined"
           >
             {{ item.label }}

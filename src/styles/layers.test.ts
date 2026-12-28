@@ -71,7 +71,8 @@ describe('overlay components', () => {
   })
 
   it.each(['molecules/Toast/PrToast.vue', 'molecules/Toast/PrToastProvider.vue'])('%s shows its toasts above everything', (file) => {
-    expect(read(path.resolve(components, file))).toContain('pr:z-[var(--pr-z-toast)]')
+    expect(read(path.resolve(components, file))).toContain('<PrToastViewport')
+    expect(read(path.resolve(components, 'molecules/Toast/PrToastViewport.vue'))).toContain('pr:z-[var(--pr-z-toast)]')
   })
 
   it('has no overlay left on a fixed level of its own above the page', () => {

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrTagInput } from '../../../../components/atoms/TagInput'
 import '../../../stories.css'
@@ -174,4 +174,59 @@ export const Playground: Story = {
     },
     template: '<div class="story-column"><PrTagInput v-model="tags" v-bind="args" /></div>',
   }),
+}
+
+// Android keyboards send no key name for a comma: the text of the field alone tells that a tag is over.
+export const AndroidKeyboard: Story = {
+  render: () => ({
+    components: { PrTagInput },
+    template: `
+      <form class="story-column" @submit.prevent>
+        <PrTagInput label="Compétences" name="skills[]" :max-tags="4" />
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByRole<HTMLInputElement>('textbox', { name: 'Compétences' })
+    const tags = () => new FormData(canvasElement.querySelector('form')!).getAll('skills[]')
+
+    await userEvent.click(input)
+    await fireEvent.input(input, { target: { value: 'écoute, ani' } })
+    await waitFor(() => expect(tags()).toEqual(['écoute']))
+    await expect(input).toHaveValue('ani')
+
+    // While the keyboard composes a word the text is left alone; leaving the field still splits it.
+    await fireEvent.compositionStart(input)
+    input.value = 'animation, médiation'
+    await fireEvent(input, new InputEvent('input', { bubbles: true, isComposing: true }))
+    await expect(input).toHaveValue('animation, médiation')
+    await expect(tags()).toEqual(['écoute'])
+    await fireEvent.compositionEnd(input)
+    await waitFor(() => expect(tags()).toEqual(['écoute', 'animation']))
+    await expect(input).toHaveValue('médiation')
+    await userEvent.tab()
+    await waitFor(() => expect(tags()).toEqual(['écoute', 'animation', 'médiation']))
+
+    // Up to the limit, without leaving a draft in a field now read only.
+    await fireEvent.input(input, { target: { value: 'dessin, chant, danse' } })
+    await waitFor(() => expect(tags()).toEqual(['écoute', 'animation', 'médiation', 'dessin']))
+    await expect(input).toHaveValue('')
+  },
+}
+
+/** In a narrow column the first tag does not make the field grow. */
+export const TagsInNarrowColumn: Story = {
+  render: () => ({
+    components: { PrTagInput },
+    template: `
+      <div style="display: grid; gap: 1rem; width: 281px;">
+        <PrTagInput label="Vide" />
+        <PrTagInput label="Un mot" :default-value="['Harcèlement scolaire']" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [empty, one] = [...canvasElement.querySelectorAll('.pr-tag-input__field')].map(field => field.getBoundingClientRect().height)
+    await expect(Math.abs(one - empty)).toBeLessThanOrEqual(1)
+  },
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { PrInput } from '../../../../components/atoms/Input'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import '../../../stories.css'
 
@@ -107,4 +108,27 @@ export const Playground: Story = {
     },
     template: '<PrTextarea v-model="value" v-bind="args" />',
   }),
+}
+
+// A class of the app on the field, as on PrInput: an outside utility class (`font-mono`) sits in a layer,
+// and a font set by Prisme on the control won over it.
+export const FontOfTheApp: Story = {
+  render: () => ({
+    components: { PrInput, PrTextarea },
+    template: `
+      <div class="story-column">
+        <component is="style">@layer utilities { .story-font-mono { font-family: monospace } }</component>
+        <PrTextarea label="Variables" class="story-font-mono" model-value="APP_ENV=local" />
+        <PrInput label="Identifiant" class="story-font-mono" model-value="client-1" />
+        <PrTextarea label="Commentaire" model-value="Bonjour" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const font = (name: string) => getComputedStyle(canvas.getByRole('textbox', { name })).fontFamily
+    await expect(font('Variables')).toBe('monospace')
+    await expect(font('Identifiant')).toBe('monospace')
+    await expect(font('Commentaire')).toBe(getComputedStyle(document.body).fontFamily)
+  },
 }

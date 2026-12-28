@@ -318,4 +318,152 @@ describe('usePrAutosave', () => {
     expect(removeListener).toHaveBeenCalledWith('online', expect.any(Function))
     expect(removeListener).toHaveBeenCalledWith('offline', expect.any(Function))
   })
+
+  describe('flushOnStop', () => {
+    it('sends the last change at once when the component goes away', async () => {
+      const { value, save, scope, autosave } = setup<string>('', { flushOnStop: true })
+
+      value.value = 'derniere phrase'
+      await vi.advanceTimersByTimeAsync(50)
+      scope.stop()
+
+      expect(save).toHaveBeenCalledExactlyOnceWith('derniere phrase')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(autosave.pending.value).toBe(false)
+      expect(copy()).toMatchObject({ value: 'derniere phrase', synced: true })
+    })
+
+    it('sends nothing when the server has everything, or after a stop() of the app', async () => {
+      const unchanged = setup<string>('', { flushOnStop: true })
+      unchanged.scope.stop()
+
+      const stoppedByApp = setup<string>('', { flushOnStop: true })
+      stoppedByApp.value.value = 'copie perimee'
+      stoppedByApp.autosave.stop()
+      stoppedByApp.scope.stop()
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(unchanged.save).not.toHaveBeenCalled()
+      expect(stoppedByApp.save).not.toHaveBeenCalled()
+    })
+
+    it('waits for the save on its way, then sends the value of the moment it left', async () => {
+      const resolvers: (() => void)[] = []
+      const save = vi.fn(() => new Promise<void>((done) => { resolvers.push(done) }))
+      const { value, scope } = setup<string>('', { save, flushOnStop: true })
+
+      value.value = 'a'
+      await vi.advanceTimersByTimeAsync(1000)
+      value.value = 'ab'
+      scope.stop()
+      value.value = 'autre ecran'
+      expect(save).toHaveBeenCalledTimes(1)
+
+      resolvers[0]!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(save).toHaveBeenLastCalledWith('ab')
+    })
+
+    it('does not send twice when the save on its way already has the last value', async () => {
+      let resolve: () => void = () => {}
+      const save = vi.fn(() => new Promise<void>((done) => { resolve = done }))
+      const { value, scope } = setup<string>('', { save, flushOnStop: true })
+
+      value.value = 'a'
+      await vi.advanceTimersByTimeAsync(1000)
+      scope.stop()
+      resolve()
+      await vi.advanceTimersByTimeAsync(5000)
+
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    describe('with a save on its way when the component goes away', () => {
+      async function leaveDuringSave(lastValue: string) {
+        const rejecters: ((reason: Error) => void)[] = []
+        const save = vi.fn(() => new Promise<void>((_, fail) => { rejecters.push(fail) }))
+        const { value, scope, autosave } = setup<string>('', { save, flushOnStop: true })
+
+        value.value = 'a'
+        await vi.advanceTimersByTimeAsync(1000)
+        value.value = lastValue
+        scope.stop()
+
+        return { save, autosave, reject: () => rejecters[0]!(new Error('failed')) }
+      }
+
+      it('still sends a newer change when that save fails', async () => {
+        const { save, reject } = await leaveDuringSave('ab')
+        reject()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(save).toHaveBeenCalledTimes(2)
+        expect(save).toHaveBeenLastCalledWith('ab')
+      })
+
+      it('sends nothing more when the app calls stop() on its reply', async () => {
+        const { save, autosave, reject } = await leaveDuringSave('ab')
+        autosave.stop()
+        reject()
+        await vi.advanceTimersByTimeAsync(120_000)
+
+        expect(save).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends nothing more when the network dropped meanwhile', async () => {
+        const { save, reject } = await leaveDuringSave('ab')
+        goOffline()
+        reject()
+        await vi.advanceTimersByTimeAsync(120_000)
+
+        expect(save).toHaveBeenCalledTimes(1)
+        expect(copy()).toMatchObject({ value: 'ab', synced: false })
+      })
+
+      it('does not try the same value again when that save fails', async () => {
+        const { save, reject } = await leaveDuringSave('a')
+        reject()
+        await vi.advanceTimersByTimeAsync(120_000)
+
+        expect(save).toHaveBeenCalledTimes(1)
+        expect(copy()).toMatchObject({ value: 'a', synced: false })
+      })
+    })
+
+    it('tries only once, and keeps the copy to send when it fails or offline', async () => {
+      const save = vi.fn().mockRejectedValue(new Error('500'))
+      const failing = setup<string>('', { save, flushOnStop: true })
+      failing.value.value = 'x'
+      failing.scope.stop()
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(copy()).toMatchObject({ value: 'x', synced: false })
+      expect(vi.getTimerCount()).toBe(0)
+
+      goOffline()
+      const offline = setup<string>('', { flushOnStop: true })
+      offline.value.value = 'y'
+      offline.scope.stop()
+      expect(offline.save).not.toHaveBeenCalled()
+      expect(copy()).toMatchObject({ value: 'y', synced: false })
+    })
+
+    it('leaves alone the newer copy of the same screen opened again', async () => {
+      let resolve: () => void = () => {}
+      const first = setup<string>('', { save: vi.fn(() => new Promise<void>((done) => { resolve = done })), flushOnStop: true })
+      first.value.value = 'avant'
+      first.scope.stop()
+
+      await vi.advanceTimersByTimeAsync(100)
+      const second = setup<string>('')
+      second.value.value = 'apres'
+      resolve()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(copy()).toMatchObject({ value: 'apres', synced: false })
+      second.scope.stop()
+    })
+  })
 })
