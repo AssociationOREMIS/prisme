@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { CircleHelp, Users } from '@lucide/vue'
 import { expect, waitFor } from 'storybook/test'
 import { onBeforeUnmount } from 'vue'
-import { PrAppShell, PrButton, PrCard, PrFab, PrInput, PrNavbar, PrReveal, PrSection, PrSidebar, PrSidebarItem } from '../../index'
+import { PrAppShell, PrButton, PrCard, PrCarousel, PrFab, PrInput, PrNavbar, PrReveal, PrSection, PrSidebar, PrSidebarItem } from '../../index'
 
 // A page printed (or saved as a PDF) from the dark theme: dark text on white paper, the content on the
 // whole width, without the menus.
@@ -100,5 +100,36 @@ export const DarkPage: Story = {
     await expect(dark).toBe('rgb(250, 250, 255)')
     await waitFor(() => expect(color('text')).toBe(dark))
     await expect(canvasElement.querySelector('.pr-navbar')).toBeVisible()
+  },
+}
+
+// The arrows and the pause button of the carousels are of no use on paper.
+// noinspection JSUnusedGlobalSymbols
+export const Carousels: Story = {
+  render: () => ({
+    components: { PrCarousel },
+    setup: () => ({
+      items: ['Camille', 'Alex', 'Claire', 'Marc', 'Imane'].map(title => ({ title, description: 'On se sent vraiment accompagnés.' })),
+    }),
+    template: `
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem;">
+        <PrCarousel :items="items" aria-label="Étapes" />
+        <PrCarousel variant="cards" :items="items" aria-label="Actualités" />
+        <PrCarousel variant="testimonials" :items="items" aria-label="Témoignages" />
+      </div>
+    `,
+  }),
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll('button').length).toBeGreaterThanOrEqual(6))
+  const buttons = Array.from(canvasElement.querySelectorAll('button'))
+    const text = canvas.getAllByText('On se sent vraiment accompagnés.')[0]
+    const width = text.parentElement!.offsetWidth
+    await waitFor(() => expect(buttons.filter(button => button.checkVisibility({ visibilityProperty: true })).length).toBeGreaterThanOrEqual(6))
+    await onPaper(async () => {
+      for (const button of buttons) await expect(button).not.toBeVisible()
+      await expect(text).toBeVisible()
+      await expect(text.parentElement!.offsetWidth).toBe(width)
+    })
+    await expect(buttons[0]).toBeVisible()
   },
 }

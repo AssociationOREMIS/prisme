@@ -94,6 +94,50 @@ describe('PrDialog initial focus', () => {
     wrapper.unmount()
   })
 
+  // Opened again by the server after a refusal.
+  it('goes to the first field in error, unless another one is marked autofocus', async () => {
+    let wrapper = await open(() => [h('input'), h(PrTextarea, { label: 'Motif', error: 'Saisissez un motif.' }), h('input', { 'aria-invalid': 'true' })])
+    expect(document.activeElement).toBe(dialog().querySelector('textarea'))
+    wrapper.unmount()
+
+    wrapper = await open(() => [h('input'), h(PrRadioGroup, { label: 'Decision', options: items, error: 'Choisissez.' })])
+    expect(focusedText()).toBe('Accepter')
+    wrapper.unmount()
+
+    wrapper = await open(() => [h(PrTextarea, { label: 'Motif', error: 'Saisissez un motif.' }), h('input', { id: 'chosen', autofocus: true })])
+    expect(document.activeElement?.id).toBe('chosen')
+    wrapper.unmount()
+  })
+
+  it('shows the field in error on a touch screen, without opening the keyboard', async () => {
+    touchScreen()
+    const shown: Element[] = []
+    // jsdom has no layout. The dialog is 600 px tall.
+    let top = 700
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('[role="dialog"], .pr-dialog__body')) return new DOMRect(0, 0, 300, 600)
+      if (this.matches('.pr-textarea__message')) return new DOMRect(0, top + 100, 300, 20)
+
+      return new DOMRect(0, top, 300, 100)
+    })
+    Element.prototype.scrollIntoView = function () { shown.push(this) }
+    try {
+      // Below the screen, then its message only, then all of it on the screen: nothing to scroll.
+      for (const [position, isScrolled] of [[700, true], [490, true], [400, false]] as const) {
+        top = position
+        shown.length = 0
+        const wrapper = await open(() => [h('input'), h(PrTextarea, { label: 'Motif', error: 'Saisissez un motif.' })])
+        expect(document.activeElement).toBe(dialog())
+        expect(shown).toEqual(isScrolled ? [dialog().querySelector('textarea')] : [])
+        wrapper.unmount()
+      }
+    }
+    finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+      vi.restoreAllMocks()
+    }
+  })
+
   // registerPrisme loads the components on demand: at the first opening, the fields come after the dialog.
   const late = (component: object, delay: number) => defineAsyncComponent(() => new Promise<never>(resolve => setTimeout(() => resolve(component as never), delay)))
 

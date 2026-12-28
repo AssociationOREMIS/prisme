@@ -37,7 +37,8 @@ export interface RegisterPrismeOptions {
   preload?: 'idle' | string[] | false
   /**
    * Keeps the navbar and sidebar still and fades the content between two pages (cross-document View
-   * Transitions), once Vue has mounted: a page still hidden by `v-cloak` shows up as usual. Default true.
+   * Transitions), once Vue has mounted: a page still hidden by `v-cloak` shows up as usual.
+   * Off by default: most apps turned it off, a page that simply appears feels faster.
    */
   transitions?: boolean
   /**
@@ -132,7 +133,7 @@ export function registerPrisme(app: App, options: RegisterPrismeOptions = {}): v
     if (options.measure ?? true) measureMount()
     // A swap fetches pages itself: prerendered documents would never be used.
     if (prefetch && !swap) addSpeculationRules(prefetch)
-    if (options.transitions ?? true) addViewTransitions({ betweenDocuments: !swap })
+    if (options.transitions) addViewTransitions({ betweenDocuments: !swap })
     if (preload && !prefersSavingData()) {
       const loaders = preload === 'idle' ? [...lazyLoaders.values()] : preload.flatMap(name => lazyLoaders.get(name) ?? [])
       whenShown(() => preloadWhenIdle(loaders))

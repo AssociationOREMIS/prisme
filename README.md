@@ -836,6 +836,8 @@ Sous 780 px (48.75em : le seuil suit la taille de texte reglee dans le navigateu
 <div class="pr-sk-page__sidebar pr-sk-page__sidebar--drawer" aria-hidden="true">...</div>
 ```
 
+Sans `drawer`, le squelette garde sur telephone la place du bouton « Menu », pour que les icones ne descendent pas quand la page est prete. Un menu avec `:collapsible="false"` n'a pas ce bouton : ajoutez `pr-sk-page__sidebar--no-menu-button` au squelette.
+
 ### Tableaux en cartes sur telephone (`PrTable stacked`)
 
 Un tableau plus large que son cadre s'estompe du cote ou des colonnes sont cachees. Avec `stacked`, il devient une carte par ligne quand il a moins de 48rem de large : les boutons d'une ligne restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte. Pas de lien ni de bouton dans l'en-tete, qui n'est alors lu que par les lecteurs d'ecran.
@@ -1080,7 +1082,9 @@ Storybook, **Modeles / Site public** : des pages completes construites uniquemen
 
 ### Chat
 
-Les briques du widget OREMIS Chat : `PrChatThread` (fil des messages, annonce poliment les nouveaux et descend tout seul sauf si on est remonte lire), `PrChatMessage` (`author="self"`, `other` ou `system`), `PrTypingIndicator`, `PrChatComposer` (`@send`, `multiline` : Entree envoie, Maj+Entree va a la ligne), `PrChatWindow` (le cadre : avatar, nom, disponibilite, actions, puis le fil et la saisie) et `PrFab` (bouton rond flottant qui ouvre la fenetre). `PrStatusDot` affiche une disponibilite (« Des benevoles vous repondent ») et `PrVisuallyHidden` un texte reserve aux lecteurs d'ecran.
+**Experimental** : `PrChatThread`, `PrChatMessage`, `PrChatComposer`, `PrChatWindow` et `PrTypingIndicator` ne servent encore dans aucune app en ligne (OREMIS Chat a ses propres composants). Ils peuvent changer dans une version mineure.
+
+De quoi assembler une discussion : `PrChatThread` (fil des messages, annonce poliment les nouveaux et descend tout seul sauf si on est remonte lire), `PrChatMessage` (`author="self"`, `other` ou `system`), `PrTypingIndicator`, `PrChatComposer` (`@send`, `multiline` : Entree envoie, Maj+Entree va a la ligne), `PrChatWindow` (le cadre : avatar, nom, disponibilite, actions, puis le fil et la saisie) et `PrFab` (bouton rond flottant qui ouvre la fenetre). `PrStatusDot` affiche une disponibilite (« Des benevoles vous repondent ») et `PrVisuallyHidden` un texte reserve aux lecteurs d'ecran.
 
 ## Laravel Blade
 
@@ -1414,7 +1418,7 @@ En Blade, chaque clic recharge toute la page et Vue la recompile avant de l'affi
 
 - **`prefetch`** (`'prerender'` par defaut) : quand le pointeur reste sur un lien, le navigateur charge deja la page, et avec `'prerender'` monte meme Vue en arriere-plan : au clic, elle s'affiche tout de suite. `'prefetch'` telecharge seulement le HTML, `false` desactive. Chrome et Edge uniquement (Speculation Rules), les autres navigateurs l'ignorent. Avec la navigation sans rechargement (par defaut, voir plus bas), le survol precharge la page dans tous les navigateurs, sans Speculation Rules. Desactive avec Save-Data.
 - **`preload`** (`'idle'` par defaut) : quand la page n'a plus rien a faire, les composants charges a la demande sont telecharges un par un, pour que les pages suivantes les trouvent en cache, sans squelette. Une liste (`preload: ['PrSelect', 'PrDialog']`) ne telecharge que ces composants-la, `false` aucun. Desactive avec Save-Data.
-- **`transitions`** (`true` par defaut) : la navbar et la sidebar restent immobiles, seul le contenu fait un fondu (View Transitions entre documents). Uniquement quand la nouvelle page est deja montee, et jamais avec « reduire les animations ».
+- **`transitions`** (`false` par defaut) : avec `true`, la navbar et la sidebar restent immobiles, seul le contenu fait un fondu (View Transitions entre documents). Uniquement quand la nouvelle page est deja montee, et jamais avec « reduire les animations ».
 - **`measure`** (`true` par defaut) : la mesure `prisme:mount` (du debut de la navigation au montage de Vue) apparait dans l'onglet Performance des devtools et en `console.debug` (niveau « Verbose »).
 
 Ne sont jamais precharges : les liens vers un autre site, ceux qui ont `download` ou une `target`, ceux dont l'adresse contient `logout`, ceux qui donnent un fichier (adresse terminee par `/download`, `/telecharger`, `/export`, `/pdf` ou une extension comme `.pdf`, `.zip`, `.csv`), et ceux qui portent `data-no-prefetch`. Le prechargement envoie une vraie requete GET, avec l'en-tete `Purpose: prefetch` pendant la navigation sans rechargement (`$request->prefetch()` dans Laravel) : un lien qui modifie quelque chose en GET (a eviter) doit porter `data-no-prefetch`.
@@ -1673,6 +1677,8 @@ L'API publique, couverte par cette promesse :
 - les chemins `@oremis/prisme/components/<categorie>/<Nom>` (`atoms/Button`, `molecules/Toast`...), stables meme si un composant change de categorie ;
 - les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les [classes stables](#classes-stables).
 
+Les composants annonces « experimentaux » ([Chat](#chat)) ne sont pas couverts : ils peuvent changer dans une version mineure.
+
 Ne sont pas publics : les fichiers sous `dist/internal/`, les classes utilitaires `pr:*`, les autres classes `pr-xxx` et la structure HTML interne d'un composant.
 
 ### Classes stables
@@ -1688,7 +1694,7 @@ Les classes que nos apps utilisent deja. Elles ne changent pas dans une version 
 | `pr-editor-content`, `pr-editor-content--reading` | Un texte de `PrRichTextEditor` affiche en lecture |
 | `pr-editor-sr-only` | Le prefixe cache des encadres (« Attention : »). Il est dans le HTML enregistre : votre nettoyeur doit le garder |
 | `pr-sk`, `pr-sk--text`, `pr-sk--title`, `pr-sk--label`, `pr-sk--field`, `pr-sk--textarea`, `pr-sk--button`, `pr-sk--switch`, `pr-sk--icon`, `pr-sk--block`, `pr-sk--circle`, `pr-sk-stack`, `pr-sk-row`, `pr-sk-sr-only` | Les formes des squelettes de chargement |
-| `pr-sk-page`, `pr-sk-page__navbar`, `pr-sk-page__sidebar`, `pr-sk-page__sidebar--drawer`, `pr-sk-page__content`, `pr-sk-page__content--centered`, `pr-sk-page__card` | Le squelette d'une page entiere |
+| `pr-sk-page`, `pr-sk-page__navbar`, `pr-sk-page__sidebar`, `pr-sk-page__sidebar--drawer`, `pr-sk-page__sidebar--no-menu-button`, `pr-sk-page__content`, `pr-sk-page__content--centered`, `pr-sk-page__card` | Le squelette d'une page entiere |
 
 #### Classes a cibler
 

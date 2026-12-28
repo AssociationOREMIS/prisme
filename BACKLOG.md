@@ -15,6 +15,8 @@ Ce qui reste à faire ou à décider sur Prisme. Voir `TESTING.md` pour la check
 
 Versions installées le 2026-12-28 : forge rc.3, superviseur-new rc.13, ca et chat rc.24, safir rc.26, site et formation rc.28, data rc.29.
 
+Décidé le 2026-12-28 : les composants de chat sont « expérimentaux » dans la 1.0.0, et le fondu entre deux pages est coupé par défaut. Pour une 1.1 : compléter `PrChatComposer` (champ qui grandit, signal de frappe, place pour les émojis et les modèles) et `PrChatThread`, puis les essayer dans l'entraînement de l'Opérateur du chat, jamais dans la bulle, qui doit rester légère. Aussi pour une 1.1 : une confirmation de suppression simple à poser dans une page Blade.
+
 À décider avant la 1.0.0 : les composants les plus récents (`@oremis/prisme/pdf`, `PrWorkspace`) sont-ils stables comme le reste, ou annoncés « expérimentaux » ? Le README promet aujourd'hui la stabilité de toute l'API, `./pdf` compris, et data utilise déjà l'entrée PDF.
 
 ## Audit du 28 décembre 2026 : ce que les lots 1 et 2 laissent ouvert

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
+import { expect, screen, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrInput } from '../../../../components/atoms/Input'
@@ -430,3 +430,67 @@ export const InitialFocusOnChoice: Story = {
     await waitFor(() => expect(within(dialog).getByRole('radio', { name: 'Renvoyer' })).toHaveFocus())
   },
 }
+
+/** Opened again after a refusal of the server: the field to correct, scrolled into view, not the first one. */
+export const InitialFocusOnError: Story = {
+  args: { title: 'Refuser la demande', description: undefined, defaultOpen: true },
+  render: args => ({
+    components: { PrDialog, PrInput, PrTextarea },
+    setup: () => ({ args }),
+    template: `
+      <PrDialog v-bind="args">
+        <PrInput label="Objet" model-value="Demande" />
+        <p v-for="line in 60" :key="line">Le motif sera envoye par courriel.</p>
+        <PrTextarea label="Motif" error="Saisissez un motif." />
+      </PrDialog>
+    `,
+  }),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByRole('textbox', { name: 'Motif' })
+    await waitFor(() => expect(field).toHaveFocus())
+    const body = dialog.querySelector('.pr-dialog__body')!.getBoundingClientRect()
+    await expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(body.top)
+    await expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(body.bottom)
+  },
+}
+
+/** On a touch screen, a dialog whose field in error is under `lines` paragraphs. */
+const errorOnTouchScreen = (lines: number): Story => ({
+  args: InitialFocusOnError.args,
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '700px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  beforeEach: () => {
+    const matchMedia = window.matchMedia.bind(window)
+    const spy = spyOn(window, 'matchMedia').mockImplementation(query => matchMedia(query === '(pointer: coarse)' ? 'all' : query))
+    return () => spy.mockRestore()
+  },
+  render: args => ({
+    components: { PrDialog, PrInput, PrTextarea },
+    setup: () => ({ args, lines }),
+    template: `
+      <PrDialog v-bind="args">
+        <p v-for="line in lines" :key="line">Le motif sera envoye par courriel.</p>
+        <PrInput label="Objet" model-value="Demande" />
+        <PrTextarea label="Motif" error="Saisissez un motif." />
+        <p v-for="line in 20" :key="line">La personne peut repondre au courriel.</p>
+      </PrDialog>
+    `,
+  }),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog).toHaveFocus())
+    const body = dialog.querySelector('.pr-dialog__body')!
+    const message = within(dialog).getByText('Saisissez un motif.')
+    await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight)
+    await expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom)
+    if (lines > 10) await expect(body.scrollTop).toBeGreaterThan(0)
+    else await expect(body.scrollTop).toBe(0)
+  },
+})
+
+/** The field in error is already on the screen: the beginning of the text stays there too. */
+export const ErrorShownOnTouchScreen: Story = errorOnTouchScreen(5)
+
+/** Under a long text, the field in error is brought to the screen with its message. */
+export const ErrorUnderTextOnTouchScreen: Story = errorOnTouchScreen(40)

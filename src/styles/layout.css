@@ -258,8 +258,16 @@ html:has(.pr-navbar--floating[data-static="true"]) {
   .pr-sidebar,
   .pr-sidebar__backdrop,
   .pr-fab,
-  .pr-toast__viewport {
+  .pr-toast__viewport,
+  .pr-carousel__controls,
+  .pr-carousel__arrow,
+  .pr-carousel__pause {
     display: none !important;
+  }
+
+  /* The arrows of the simple carousel hold the columns on each side of its text: hidden in place. */
+  .pr-carousel__button {
+    visibility: hidden;
   }
 
   .pr-shell-grid {

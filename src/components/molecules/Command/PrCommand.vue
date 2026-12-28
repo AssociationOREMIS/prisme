@@ -133,11 +133,12 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div class="pr-command pr:grid pr:w-[min(26rem,100%)] pr:overflow-hidden pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)]">
-    <label class="pr-command__search pr:flex pr:items-center pr:gap-[var(--pr-space-2)] pr:border-b pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text-muted)]">
+    <!-- The frame clips its content: the focus outline is inside, around the whole search row. -->
+    <label class="pr-command__search pr:flex pr:rounded-t-[calc(var(--pr-radius-lg)-1px)] pr:items-center pr:gap-[var(--pr-space-2)] pr:border-b pr:border-[var(--pr-color-border)] pr:px-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text-muted)] pr:focus-within:outline-2 pr:focus-within:-outline-offset-2 pr:focus-within:outline-[var(--pr-color-focus)]">
       <Search :size="16" aria-hidden="true" />
       <input
         v-model="query"
-        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+        class="pr-command__input pr:min-h-11 pr:flex-auto pr:border-0 pr:bg-transparent pr:font-[inherit] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:outline-none"
         :placeholder="placeholder ?? messages.command.placeholder"
         :aria-label="placeholder ?? messages.command.placeholder"
         role="combobox"

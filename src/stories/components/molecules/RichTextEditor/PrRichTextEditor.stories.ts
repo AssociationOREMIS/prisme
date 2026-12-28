@@ -236,7 +236,8 @@ export const ToolbarKeyboard: Story = {
     await waitFor(() => expect(italic).toHaveAttribute('aria-pressed', 'true'))
     await expect(editable.querySelector('em')).not.toBeNull()
 
-    // Tab comes back to the control used last.
+    // Tab comes back to the control used last, once tiptap has given the focus back to the text (next frame).
+    await waitFor(() => expect(editable).toHaveFocus())
     await userEvent.tab({ shift: true })
     await expect(italic).toHaveFocus()
   },
@@ -366,6 +367,30 @@ export const ToolbarOnPhone: Story = {
       await userEvent.keyboard('{ArrowDown}')
       await expectWholeMenu(await canvas.findByRole('menu'))
       await userEvent.keyboard('{Escape}')
+    }
+  },
+}
+
+// At 320 px a button in the middle of the row was brought into view but for its last 3 pixels, and its
+// outline was cut.
+export const ToolbarOnSmallPhone: Story = {
+  parameters: { viewport: { options: { smallPhone: { name: 'Small phone', styles: { width: '320px', height: '568px' } } } } },
+  globals: { viewport: { value: 'smallPhone' } },
+  render: longEditor(),
+  play: async ({ canvasElement }) => {
+    const toolbar = await within(canvasElement).findByRole('toolbar')
+    const buttons = within(toolbar).getAllByRole<HTMLButtonElement>('button').filter(button => !button.disabled)
+    const row = toolbar.getBoundingClientRect()
+    buttons[0].focus()
+    // There and back; 4 px for the outline.
+    for (const [key, order] of [['ArrowRight', buttons], ['ArrowLeft', [buttons[0], ...buttons.slice(1).reverse()]]] as const) {
+      for (const button of order) {
+        await expect(button).toHaveFocus()
+        const box = button.getBoundingClientRect()
+        await expect(box.left - 4).toBeGreaterThanOrEqual(row.left)
+        await expect(box.right + 4).toBeLessThanOrEqual(row.right)
+        await userEvent.keyboard(`{${key}}`)
+      }
     }
   },
 }
@@ -751,6 +776,29 @@ export const BlocksSelectionToolbar: Story = {
   },
 }
 
+// On a small phone, the toolbar over the selected text wraps and stays in the screen, wherever the text is.
+export const BlocksSelectionToolbarOnSmallPhone: Story = {
+  parameters: ToolbarOnSmallPhone.parameters,
+  globals: ToolbarOnSmallPhone.globals,
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup: () => ({ value: ref('<p>Un texte à mettre en forme.</p>') }),
+    template: '<div class="story-column" style="padding-top: 4rem"><PrRichTextEditor v-model="value" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('.tiptap')!)
+    await userEvent.keyboard('{Control>}a{/Control}')
+    const toolbar = await canvas.findByRole('toolbar', { name: 'Mise en forme de la sélection' })
+    // Placed: it is measured, then moved into the screen.
+    await waitFor(() => expect(toolbar.style.left).not.toBe(''))
+    const box = toolbar.getBoundingClientRect()
+    await expect(box.left).toBeGreaterThanOrEqual(0)
+    await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth)
+  },
+}
+
 // An app's own block: a tiptap node (`extensions`) and its entry in the "/" menu (`slashItems`),
 // listed after the editor's blocks under its group.
 const Banner = Node.create({
@@ -851,6 +899,85 @@ export const ImageSentWithTheForm: Story = {
     await userEvent.click(submit)
     await waitFor(() => expect(canvas.getByTestId('sent')).toHaveTextContent('alt="Le planning"'))
     await expect(submit).toHaveFocus()
+  },
+}
+
+// Sent from the bottom of a long text: the browser brings the empty field back, under the toolbar stuck to
+// the top, not behind it.
+export const ImageToDescribeUnderTheToolbar: Story = {
+  parameters: ToolbarOnComputer.parameters,
+  globals: ToolbarOnComputer.globals,
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup: () => ({ text: longText.repeat(3), uploadImage: async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=' }),
+    template: `
+      <form @submit.prevent>
+        <PrRichTextEditor :model-value="text" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+    submit.focus()
+    submit.scrollIntoView({ block: 'end' })
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThan(0)
+
+    await userEvent.click(submit)
+    await waitFor(() => expect(alt).toHaveFocus())
+    // The field and its label.
+    const toolbar = canvas.getByRole('toolbar').getBoundingClientRect()
+    await waitFor(() => expect(alt.closest('.pr-input')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(toolbar.bottom))
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
+  },
+}
+
+// The same when the upload ends on another tab: the toolbar, hidden there, had no height to measure.
+export const ImageUploadedOnAnotherTab: Story = {
+  parameters: ToolbarOnComputer.parameters,
+  globals: ToolbarOnComputer.globals,
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const finish = ref<((url: string) => void) | null>(null)
+      const uploadImage = () => new Promise<string>((resolve) => { finish.value = resolve })
+      return { text: longText.repeat(3), uploadImage, finish }
+    },
+    template: `
+      <form @submit.prevent>
+        <PrButton :disabled="!finish" @click="finish('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')">Terminer l'envoi</PrButton>
+        <PrRichTextEditor :model-value="text" variant="blocks" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const finish = canvas.getByRole('button', { name: 'Terminer l\'envoi' })
+    await waitFor(() => expect(finish).toBeEnabled())
+    await userEvent.click(canvas.getByRole('tab', { name: 'Aperçu' }))
+    await userEvent.click(finish)
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/, hidden: true })
+    await userEvent.click(canvas.getByRole('tab', { name: 'Écrire' }))
+    await waitFor(() => expect(alt).toBeVisible())
+
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+    submit.focus()
+    submit.scrollIntoView({ block: 'end' })
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThan(0)
+    await userEvent.click(submit)
+    await waitFor(() => expect(alt).toHaveFocus())
+    const toolbar = canvas.getByRole('toolbar').getBoundingClientRect()
+    await waitFor(() => expect(alt.closest('.pr-input')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(toolbar.bottom))
+    await expect(alt.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
   },
 }
 

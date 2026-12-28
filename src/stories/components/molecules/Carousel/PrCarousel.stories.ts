@@ -135,8 +135,7 @@ export const TestimonialsOnPhone: Story = {
     // A swipe follows the finger, then the next card settles and is announced.
     touch('pointerdown', 300)
     touch('pointermove', 180)
-    await pause(100)
-    await expect(trackOffset(canvasElement)).toBeCloseTo(tapped - 120, 0)
+    await waitFor(() => expect(trackOffset(canvasElement)).toBeCloseTo(tapped - 120, 0))
     touch('pointerup', 180)
     const [first, second] = canvas.getAllByRole('listitem').map(card => card.offsetLeft)
     await waitFor(() => expect(trackOffset(canvasElement)).toBeCloseTo(first - second, 0))

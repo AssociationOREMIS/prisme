@@ -429,5 +429,13 @@ export const RetryKeepsScroll: Story = {
     await waitFor(() => expect(canvas.getByText('justificatif.pdf')).toHaveFocus())
     await expect(window.scrollY).toBe(1500)
     window.scrollTo({ top: 0, behavior: 'instant' })
+
+    // The outline of the name stays off the text of the size, just under it.
+    const name = canvas.getByText('justificatif.pdf')
+    const { outlineOffset, outlineWidth } = getComputedStyle(name)
+    const size = document.createRange()
+    size.selectNodeContents(name.nextElementSibling!)
+    const outlineBottom = name.getBoundingClientRect().bottom + parseFloat(outlineOffset) + parseFloat(outlineWidth)
+    await expect(outlineBottom - size.getBoundingClientRect().top).toBeLessThanOrEqual(2)
   },
 }

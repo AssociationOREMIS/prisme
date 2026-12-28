@@ -235,12 +235,12 @@ const siteNav = [
 ]
 
 /** The bar of a public site with a volunteer logged in, above a page that scrolls. */
-function siteBar(props = ''): Story['render'] {
+function siteBar(props = '', title = ''): Story['render'] {
   return () => ({
     components: { PrButton, PrNavbar, PrNavbarUserMenu, PrNavigationMenu, PrThemeToggle },
     setup: () => ({ siteNav }),
     template: `
-      <PrNavbar variant="floating" title="" home-href="#" ${props}>
+      <PrNavbar variant="floating" title="${title}" home-href="#" ${props}>
         <template #nav>
           <PrNavigationMenu :items="siteNav" variant="subtle" aria-label="Navigation principale" />
         </template>
@@ -264,10 +264,13 @@ function viewport(name: string, width: number, height: number) {
   }
 }
 
+// A logo of 139 px, the widest that holds beside the account, the theme and the menu at 320 px.
+const wideLogo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 30"><rect y="5" width="116" height="20" rx="4" fill="#0060a1"/></svg>')}`
+
 // A 320 px screen (WCAG 1.4.10): the account used to be drawn over the logo.
 export const FloatingSmallPhone: Story = {
   ...viewport('smallPhone', 320, 640),
-  render: siteBar(),
+  render: siteBar(`logo-src="${wideLogo}" logo-src-dark="${wideLogo}"`),
   play: async ({ canvasElement }) => {
     const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
     // The logo has its width once loaded.
@@ -276,8 +279,67 @@ export const FloatingSmallPhone: Story = {
     const user = box('.pr-navbar__user')
     await expect(user.left >= logo.right || user.top >= logo.bottom).toBe(true)
     await expect(box('.pr-navbar__menu').right).toBeLessThanOrEqual(box('.pr-navbar__inner').right)
+    // The logo, the account, the theme and the menu hold on one line: the bar stays low.
+    await expect(user.top).toBeLessThan(logo.bottom)
   },
 }
+
+// The title counts for its longest word: the account goes under the logo before « Formation » is cut.
+export const FloatingTitleOnPhone: Story = {
+  ...viewport('phone455', 455, 740),
+  render: siteBar('', 'Formation'),
+  play: async ({ canvasElement }) => {
+    const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
+    await waitFor(() => expect(box('.pr-navbar__logo').width).toBeGreaterThan(100))
+    await document.fonts.ready
+    const range = document.createRange()
+    range.selectNodeContents(canvasElement.querySelector('.pr-navbar__title')!)
+    await expect(new Set(Array.from(range.getClientRects(), line => Math.round(line.top))).size).toBe(1)
+    await expect(box('.pr-navbar__user').left >= box('.pr-navbar__title').right || box('.pr-navbar__user').top >= box('.pr-navbar__title').bottom).toBe(true)
+  },
+}
+
+// The brand between two spacers: on a narrow phone, the bar takes two lines rather than cover the logo.
+export const FloatingCenteredBrandOnPhone: Story = {
+  ...viewport('phone360', 360, 740),
+  render: () => ({
+    components: { PrButton, PrNavbar, PrNavigationMenu, PrThemeToggle },
+    setup: () => ({ siteNav }),
+    template: `
+      <PrNavbar variant="floating" title="" home-href="#" :layout="['nav', 'spacer', 'brand', 'spacer', 'user']">
+        <template #nav><PrNavigationMenu :items="siteNav" variant="subtle" aria-label="Navigation principale" /></template>
+        <template #user><PrButton variant="danger" size="sm">Quitter vite</PrButton><PrThemeToggle /></template>
+      </PrNavbar>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
+    await waitFor(() => expect(box('.pr-navbar__logo').width).toBeGreaterThan(100))
+    await expect(box('.pr-navbar__user').left >= box('.pr-navbar__logo').right || box('.pr-navbar__user').top >= box('.pr-navbar__logo').bottom).toBe(true)
+  },
+}
+
+// « Quitter vite » in the bar, on phones of every width: it never covers the logo, and the menu button
+// stays beside it, on the logo's line or under it (it went alone on a second line at 360 and 375 px).
+const quickExitPhone = (width: number): Story => ({
+  ...viewport(`phone${width}`, width, 740),
+  render: Floating.render,
+  play: async ({ canvasElement }) => {
+    const box = (selector: string) => canvasElement.querySelector(selector)!.getBoundingClientRect()
+    await waitFor(() => expect(box('.pr-navbar__logo').width).toBeGreaterThan(100))
+    const logo = box('.pr-navbar__logo')
+    const exit = within(canvasElement).getByRole('button', { name: 'Quitter vite' }).getBoundingClientRect()
+    const menu = box('.pr-navbar__menu')
+    await expect(exit.left >= logo.right || exit.top >= logo.bottom).toBe(true)
+    await expect(Math.abs((menu.top + menu.bottom) / 2 - (exit.top + exit.bottom) / 2)).toBeLessThan(2)
+    await expect(menu.left).toBeGreaterThan(exit.right)
+    await expect(menu.right).toBeLessThanOrEqual(box('.pr-navbar__inner').right)
+  },
+})
+export const FloatingQuickExit360: Story = quickExitPhone(360)
+export const FloatingQuickExit375: Story = quickExitPhone(375)
+export const FloatingQuickExit390: Story = quickExitPhone(390)
+export const FloatingQuickExit412: Story = quickExitPhone(412)
 
 // `menu-until="tablet"`: the menu up to 1024 px, for a bar whose links would take two lines there.
 export const FloatingMenuUntilTablet: Story = {

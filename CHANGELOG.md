@@ -216,6 +216,21 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - README : les tailles en `rem` d'un composant isole suivent toujours la taille de texte de la balise `<html>` de la page hote ; la section « Taille du texte » dit quoi faire. Avec `tokens.css` seul, les reglages de texte de la page entrent aussi : il faut les fixer sur `:host`.
 - `PrDialog` : le premier champ recoit aussi le focus a la toute premiere ouverture dans une page Blade, quand ses composants arrivent juste apres la fenetre.
 - `PrSheet` et `PrPopover` : la croix se touche sur 44 px sur ecran tactile, comme celle de `PrDialog`.
+- **Changement de comportement** - `registerPrisme` : le fondu entre deux pages est coupe par defaut, comme dans cinq des sept apps. `transitions: true` le remet.
+- README : les composants de chat (`PrChatThread`, `PrChatMessage`, `PrChatComposer`, `PrChatWindow`, `PrTypingIndicator`) sont annonces « expérimentaux ». Aucune app en ligne ne s'en sert, ils peuvent encore changer apres la 1.0.0.
+- `PrPageHeader` : a cote de plusieurs boutons, un mot du titre ou une adresse e-mail n'est plus coupe en deux. Les boutons passent sous le titre avant. Seul un mot plus long que tout l'en-tete se coupe encore.
+- `PrHero` : dans une colonne etroite d'un grand ecran, le texte prend toute la largeur du bandeau et l'image passe dessous, au lieu de couper les mots du titre. La mise en page suit maintenant la largeur du bandeau (a partir de 48rem) en plus de celle de l'ecran. Rien ne change pour un bandeau aussi large que la page.
+- `PrNavbar` flottante : sur telephone, le bouton du menu reste toujours a cote de la zone `user` quand elle termine la barre. Quand la place manque, par exemple avec « Quitter vite », les deux passent ensemble sous le logo, sans le recouvrir ni couper un mot du titre.
+- A l'impression, les fleches et le bouton de pause des carrousels ne sont plus imprimes.
+- `PrDialog` : une fenetre rouverte apres un refus du serveur donne le focus au premier champ en erreur, et non plus au premier champ. Il est amene a l'ecran s'il se trouve sous un long texte. Un champ marque `autofocus` par l'app passe toujours avant. Sur un ecran tactile, le champ en erreur est montre sans ouvrir le clavier, et la fenetre ne defile pas s'il est deja visible avec son message.
+- `PrTextarea` : une classe de police de l'app (`font-mono`) s'applique au champ, comme sur `PrInput`. Sans classe, rien ne change.
+- `PrRichTextEditor` : a 320 px, le bouton de la barre d'outils atteint au clavier est amene en entier a l'ecran, avec son contour.
+- `PrRichTextEditor` (variante `blocks`) : sur un petit telephone, la barre affichee au-dessus du texte selectionne reste dans l'ecran et ne fait plus defiler la page de cote.
+- `PrRichTextEditor` : le champ « Texte alternatif » laisse vide a l'envoi du formulaire s'arrete sous la barre d'outils collee en haut, avec son libelle, au lieu d'etre cache derriere, meme si l'image a fini de s'envoyer pendant qu'un autre onglet etait affiche. Il en va de meme pour les autres champs des panneaux de l'image et du tableau.
+- `PrCommand` : le contour de focus de la recherche entoure toute la ligne, il n'est plus coupe en haut.
+- `PrFileUpload` : apres un « Réessayer » reussi, le contour de focus du nom du fichier ne recouvre plus la taille. Chaque ligne de la liste gagne 2 px de hauteur.
+- Squelette de page : sur telephone, la place du bouton « Menu » est gardee en haut du menu lateral, les icones ne descendent plus quand la page est prete. Pour un menu avec `:collapsible="false"`, qui n'a pas ce bouton, ajoutez `pr-sk-page__sidebar--no-menu-button`.
+- Squelettes de `PrRadioGroup`, `PrCheckboxGroup`, `PrSwitch` et `PrCheckbox` : les barres grises retrecissent avec leur colonne au lieu d'en sortir.
 
 ## 1.0.0-rc.29 (2026-12-24)
 

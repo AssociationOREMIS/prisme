@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { PrVisuallyHidden } from '../../atoms/VisuallyHidden'
 import { usePrMessages } from '../../../i18n/context'
 
+/** @experimental No live app uses the chat components yet: they may change in a minor version. */
 export interface PrChatMessageProps {
   /** Who wrote it: `self` the person using the page, `other` the person answering, `system` an automatic message. */
   author: 'self' | 'other' | 'system'

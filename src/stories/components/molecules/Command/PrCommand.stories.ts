@@ -188,3 +188,16 @@ export const KeyboardUnderStillMouse: Story = {
     await expect(under).not.toBe(options[2])
   },
 }
+
+// The frame cuts what sticks out of it: the focus outline goes around the search row, inside the frame.
+export const SearchOutline: Story = {
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByRole('combobox', { name: 'Rechercher une action' })
+    await userEvent.click(input)
+    const outlined = [input, input.closest('.pr-command__search')!].filter(element => getComputedStyle(element).outlineStyle === 'solid')
+    await expect(outlined).toHaveLength(1)
+    const { outlineOffset, outlineWidth } = getComputedStyle(outlined[0])
+    const top = outlined[0].getBoundingClientRect().top - parseFloat(outlineOffset) - parseFloat(outlineWidth)
+    await expect(top).toBeGreaterThanOrEqual(canvasElement.querySelector('.pr-command')!.getBoundingClientRect().top)
+  },
+}

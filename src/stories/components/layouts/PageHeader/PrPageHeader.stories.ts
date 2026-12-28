@@ -84,3 +84,47 @@ export const LongTitle: Story = {
     }
   },
 }
+
+// Several buttons beside a title: they go below before a word of the title is cut. Only a word longer
+// than the whole header breaks.
+export const LongWordBesideActions: Story = {
+  render: () => ({
+    components: { PrButton, PrPageHeader },
+    setup: () => ({
+      rows: [
+        { title: "Conseil d'administration", word: "d'administration", width: 800 },
+        { title: 'Communication locale', word: 'Communication', width: 800 },
+        { title: 'camille.martin@example.org', word: 'camille.martin@example.org', width: 900 },
+        { title: 'camille.martin@example.org', word: '', width: 258 },
+      ],
+    }),
+    template: `
+      <div v-for="row in rows" :key="row.title + row.width" :data-word="row.word" :style="{ width: row.width + 'px', maxWidth: '100%', marginBottom: '2rem' }">
+        <PrPageHeader :title="row.title" description="Antenne de Lyon">
+          <template #actions>
+            <PrButton variant="secondary">Modifier</PrButton>
+            <PrButton variant="secondary">Dupliquer la fiche</PrButton>
+            <PrButton>Ajouter un membre</PrButton>
+          </template>
+        </PrPageHeader>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready
+    for (const row of Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-word]'))) {
+      const title = row.querySelector('h1')!
+      const word = row.dataset.word!
+      if (word) {
+        const text = Array.from(title.childNodes).find(node => node.textContent?.includes(word))!
+        const start = text.textContent!.indexOf(word)
+        const range = document.createRange()
+        range.setStart(text, start)
+        range.setEnd(text, start + word.length)
+        await expect(range.getClientRects()).toHaveLength(1)
+      }
+      await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth)
+      await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+    }
+  },
+}

@@ -2,6 +2,7 @@
 import { PrVisuallyHidden } from '../../atoms/VisuallyHidden'
 import { usePrMessages } from '../../../i18n/context'
 
+/** @experimental No live app uses the chat components yet: they may change in a minor version. */
 export interface PrTypingIndicatorProps {
   /** Who is writing, read to screen readers: « OREMIS écrit ». */
   name?: string

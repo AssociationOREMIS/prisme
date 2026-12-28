@@ -37,6 +37,8 @@ const kindIcon = computed(() => fileKindIcon(props.file))
 // repeating the name would be read twice, an alt that guesses would be wrong (RGAA 1.2, 1.3).
 // The name's box starts from no width: a long name, kept on one line, widened the whole field and
 // pushed the remove button off a phone screen.
+// The name's focus outline is tight and the size, just below, leaves it 2 px: it covered the size; the inline padding
+// (taken back by the margin) keeps it off the first letter.
 // No comment in the template: it would add a node to the list item in development.
 const buttonSize = computed(() => (props.large ? 'pr:size-11' : 'pr:size-6 pr:pointer-coarse:size-11'))
 
@@ -76,10 +78,10 @@ watch(() => props.state.status, (status) => {
     <component :is="kindIcon" v-else class="pr-file-upload__type-icon" :size="28" aria-hidden="true" />
   </span>
   <div class="pr:w-0 pr:min-w-0 pr:grow">
-    <p :id="nameId" ref="nameElement" :tabindex="retried ? -1 : undefined" class="pr:m-0 pr:truncate pr:rounded-[var(--pr-radius-sm)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]">
+    <p :id="nameId" ref="nameElement" :tabindex="retried ? -1 : undefined" class="pr:m-0 pr:-mx-[var(--pr-space-1)] pr:truncate pr:rounded-[var(--pr-radius-sm)] pr:px-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-0 pr:focus-visible:outline-[var(--pr-color-focus)]">
       {{ file.name }}
     </p>
-    <p class="pr:m-0 pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
+    <p class="pr:m-0 pr:mt-[0.125rem] pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
       {{ size }}
     </p>
     <PrProgress

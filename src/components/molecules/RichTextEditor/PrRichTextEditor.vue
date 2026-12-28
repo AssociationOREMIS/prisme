@@ -938,6 +938,10 @@ function onToolbarFocusin(event: FocusEvent) {
   if (index === -1) return
   toolbarActiveIndex.value = index
   syncToolbarTabStops()
+  // On a phone, the browser left the button's last pixels out of the row. Not for a click: the button
+  // would move away before the mouse button is released.
+  const button = event.target as HTMLElement
+  if (button.matches(':focus-visible')) button.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 }
 
 function onToolbarKeydown(event: KeyboardEvent) {
@@ -976,6 +980,19 @@ const imageCaption = ref('')
 const imageWidth = ref<PrImageWidth | null>(null)
 const imageAltError = ref<string | undefined>(undefined)
 let imagePanelReturnFocus: HTMLElement | null = null
+
+/** Height of the bar stuck to the top: the fields of the panels stop under it (rich-text-editor.css). */
+const stickyBarHeight = ref(0)
+
+// Followed all along: an upload may end, and open the panel, while another tab hides the bar, and a phone
+// may be turned. The last height is kept for a form sent from that tab, which shows the bar again.
+watch(toolbarRef, (toolbar, _previous, onCleanup) => {
+  const bar = toolbar?.closest<HTMLElement>('.pr-rich-text-editor__toolbar-bar, .pr-rich-text-editor__topbar')
+  if (!bar || typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(() => { stickyBarHeight.value = bar.offsetHeight || stickyBarHeight.value })
+  observer.observe(bar)
+  onCleanup(() => observer.disconnect())
+})
 
 function focusImageAltInput() {
   imagePanelRef.value?.querySelector<HTMLInputElement>('input[type="text"]')?.focus()
@@ -1920,6 +1937,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
         :role="isBlocks ? 'tabpanel' : undefined"
         :aria-labelledby="isBlocks ? tabId('write') : undefined"
         class="pr-rich-text-editor__write"
+        :style="{ '--pr-rich-text-editor-bar-height': `${stickyBarHeight}px` }"
       >
         <!-- Alternative text (and width) of the image being inserted or of the selected image. -->
         <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- Escape cancels and Enter confirms from the fields inside -->
@@ -2026,14 +2044,16 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           />
         </div>
 
-        <!-- Toolbar over selected text (blocks variant): Tab or Alt+F10 from the text, Escape goes back. -->
+        <!-- Toolbar over selected text (blocks variant): Tab or Alt+F10 from the text, Escape goes back.
+             `w-max` is the width tiptap gives it once placed: narrower until then, it was placed for that
+             width and stuck out of a phone. 2rem: its margins and the scrollbar, which 100vw includes. -->
         <BubbleMenu
           v-if="isBlocks && editor"
           ref="selectionToolbarRef"
           :editor="editor"
           :should-show="shouldShowSelectionToolbar"
           :options="bubbleOptions"
-          class="pr-rich-text-editor__selection-toolbar pr:z-20 pr:flex pr:max-w-[calc(100vw-1rem)] pr:flex-wrap pr:items-center pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
+          class="pr-rich-text-editor__selection-toolbar pr:z-20 pr:flex pr:w-max pr:max-w-[calc(100vw-2rem)] pr:flex-wrap pr:items-center pr:gap-[0.125rem] pr:rounded-[var(--pr-radius-lg)] pr:border! pr:border-[var(--pr-color-border)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-1)] pr:shadow-[var(--pr-shadow-md)]"
           role="toolbar"
           :aria-label="messages.richTextEditor.selectionToolbar"
           @keydown="onSelectionToolbarKeydown"

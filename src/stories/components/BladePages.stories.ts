@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { House } from '@lucide/vue'
 import { h, onBeforeUnmount, onMounted } from 'vue'
 import { expect, waitFor, within } from 'storybook/test'
 import { closeNotice, showNotice } from '../../bladeNotice'
@@ -9,6 +10,7 @@ import { PrCheckboxGroup } from '../../components/molecules/CheckboxGroup'
 import { PrFileUpload } from '../../components/molecules/FileUpload'
 import { PrNumberInput } from '../../components/atoms/NumberInput'
 import { PrRadioGroup } from '../../components/molecules/RadioGroup'
+import { PrSidebar, PrSidebarItem } from '../../components/molecules/Sidebar'
 import { prMessagesFr } from '../../i18n/messages'
 import { getPrSkeletonStyles, prSkeletonFor } from '../../skeleton'
 import './../stories.css'
@@ -139,4 +141,79 @@ export const Placeholders: Story = {
       await expect(missing, `${row.dataset.name}: placeholder of ${height('[data-placeholder]')} px`).toBeLessThan(40)
     }
   },
+}
+
+// noinspection JSUnusedGlobalSymbols
+/** A narrow column (two groups side by side on a phone): the placeholders keep inside it. */
+export const PlaceholdersInNarrowColumn: Story = {
+  render: () => () => h('div', [
+    h('style', getPrSkeletonStyles()),
+    ...['PrRadioGroup', 'PrCheckboxGroup', 'PrSwitch', 'PrCheckbox', 'PrSelect', 'PrDialog'].map(name => (
+      h('div', { 'key': name, 'data-column': name, 'style': 'width: 7rem; margin-bottom: 1.5rem;' }, [h(prSkeletonFor(name)!)])
+    )),
+  ]),
+  play: async ({ canvasElement }) => {
+    for (const column of canvasElement.querySelectorAll<HTMLElement>('[data-column]')) {
+      const right = column.getBoundingClientRect().right
+      const bones = [...column.querySelectorAll('.pr-sk')].map(bone => bone.getBoundingClientRect())
+      await expect(Math.max(...bones.map(bone => bone.right)), column.dataset.column).toBeLessThanOrEqual(right)
+      await expect(Math.min(...bones.map(bone => bone.width)), column.dataset.column).toBeGreaterThan(10)
+    }
+  },
+}
+
+const skeletonIcons = () => Array.from({ length: 3 }, () => h('div', { class: 'pr-sk-row' }, [h('span', { class: 'pr-sk pr-sk--icon' })]))
+
+/** The page skeleton, as Blade writes it after `#app`, then the menu that takes its place. */
+function renderPageSkeleton(modifier: string, sidebar: Record<string, unknown>): Story['render'] {
+  return () => () => h('div', [
+    h('style', getPrSkeletonStyles()),
+    h('div', { 'id': 'app', 'v-cloak': '' }),
+    h('div', { class: 'pr-sk-page' }, [
+      h('div', { class: 'pr-sk-page__navbar' }),
+      h('div', { class: ['pr-sk-page__sidebar', modifier] }, skeletonIcons()),
+      h('div', { class: 'pr-sk-page__content' }, [h('span', { class: 'pr-sk pr-sk--title' })]),
+    ]),
+    h(PrSidebar, sidebar, () => ['Accueil', 'Dossiers', 'Agenda'].map(label => h(PrSidebarItem, { icon: House, label, href: '#' }))),
+  ])
+}
+
+/** How far each icon is from the top of its menu: the same before and after, or the page jumps. */
+const expectSameIcons = (count = 3): Story['play'] => async ({ canvasElement }) => {
+  const tops = (menu: string, icon: string) => {
+    const element = canvasElement.querySelector(menu)!
+    return [...element.querySelectorAll(icon)].map(found => found.getBoundingClientRect().top - element.getBoundingClientRect().top)
+  }
+  await waitFor(() => expect(tops('.pr-sidebar', '.pr-sidebar-item__icon-box')).toHaveLength(3))
+
+  const loaded = tops('.pr-sidebar', '.pr-sidebar-item__icon-box')
+  const drawn = tops('.pr-sk-page__sidebar', '.pr-sk--icon')
+  for (const [index, top] of drawn.slice(0, count).entries()) {
+    await expect(Math.abs(top - loaded[index]!), `icon ${index}: drawn at ${top} px, loaded at ${loaded[index]} px`).toBeLessThanOrEqual(8)
+  }
+}
+
+// noinspection JSUnusedGlobalSymbols
+/** On a phone, the menu starts with its « Menu » button: the skeleton keeps its place. */
+export const PageSkeletonOnPhone: Story = {
+  ...viewport('phone', 390, 844),
+  render: renderPageSkeleton('', {}),
+  play: expectSameIcons(),
+}
+
+// noinspection JSUnusedGlobalSymbols
+/** A menu without that button (`collapsible` off). */
+export const PageSkeletonWithoutMenuButton: Story = {
+  ...viewport('phone', 390, 844),
+  render: renderPageSkeleton('pr-sk-page__sidebar--no-menu-button', { collapsible: false }),
+  play: expectSameIcons(),
+}
+
+// noinspection JSUnusedGlobalSymbols
+/** On a computer, that button is at the bottom of the menu: nothing above the icons. */
+export const PageSkeletonOnComputer: Story = {
+  ...viewport('computer', 1360, 860),
+  render: renderPageSkeleton('', {}),
+  // The first one only: on a computer, the height of an entry depends on its description.
+  play: expectSameIcons(1),
 }

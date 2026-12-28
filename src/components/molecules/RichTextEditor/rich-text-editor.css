@@ -144,6 +144,15 @@
 }
 
 /*
+ * A field of the image and table panels the browser scrolls to (left empty when the form is sent, or
+ * reached with Shift+Tab) stops under the sticky toolbar, not behind it. 2.5rem: its label.
+ */
+.pr-rich-text-editor__image-panel :is(input, button),
+.pr-rich-text-editor__table-panel :is(input, button) {
+  scroll-margin-top: calc(var(--pr-rich-text-editor-sticky-offset, 0px) + var(--pr-rich-text-editor-bar-height, 0px) + 2.5rem);
+}
+
+/*
  * On a phone (or a desktop page zoomed to 400 %), the toolbar wrapped onto five lines and, stuck to the
  * top, hid half of the screen left by the keyboard. It is one row that scrolls sideways; the arrow
  * keys bring each button into view. The color and emoji menus are placed from the bar around the row,

@@ -133,3 +133,52 @@ export const LongWord: Story = {
     }
   },
 }
+
+// A narrow column of a wide window: the text takes the whole hero, whose half was less than a word
+// (« harcèleme / nt »). A hero on the whole page keeps the squares and the two columns.
+export const NarrowColumn: Story = {
+  parameters: { viewport: { options: { desktop: { name: 'Desktop', styles: { width: '1360px', height: '900px' } } } } },
+  globals: { viewport: { value: 'desktop' } },
+  render: args => ({
+    components: { PrHero },
+    setup: () => ({ args, illustration }),
+    template: `
+      <div v-for="width in ['480px', '100%']" :key="width" :data-hero="width" :style="{ width, maxWidth: '100%' }">
+        <PrHero v-bind="args" />
+        <PrHero v-bind="args"><template #media><img :src="illustration" alt="" width="160" height="120"></template></PrHero>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const part = (width: string, selector: string) => Array.from(canvasElement.querySelectorAll<HTMLElement>(`[data-hero="${width}"] ${selector}`))
+    for (const content of part('480px', '.pr-hero__content')) await expect(content.offsetWidth).toBe(480)
+    await expect(part('480px', '.pr-hero__pattern')[0]).not.toBeVisible()
+
+    const [text, besideMedia] = part('100%', '.pr-hero__content')
+    await expect(text.offsetWidth).toBeLessThanOrEqual(text.parentElement!.offsetWidth * 0.55 + 1)
+    await expect(part('100%', '.pr-hero__pattern')[0]).toBeVisible()
+    await expect(part('100%', '.pr-hero__media')[0].getBoundingClientRect().left).toBeGreaterThan(besideMedia.getBoundingClientRect().right)
+  },
+}
+
+// A margin set by the page stays inside it, and a parent that centers its children does not collapse the hero.
+export const MarginAndCenteredParent: Story = {
+  parameters: { viewport: { options: { phone: { name: 'Phone', styles: { width: '390px', height: '844px' } } } } },
+  globals: { viewport: { value: 'phone' } },
+  render: args => ({
+    components: { PrHero },
+    setup: () => ({ args }),
+    template: `
+      <div data-parent><PrHero v-bind="args" style="margin-inline: 24px" /></div>
+      <div data-parent style="display: grid; justify-items: center"><PrHero v-bind="args" /></div>
+      <div data-parent style="display: flex; flex-direction: column; align-items: center"><PrHero v-bind="args" /></div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [margin, ...centered] = Array.from(canvasElement.querySelectorAll<HTMLElement>('[data-parent]'))
+    const width = (parent: HTMLElement) => parent.querySelector<HTMLElement>('.pr-hero')!.offsetWidth
+    await expect(width(margin)).toBe(margin.clientWidth - 48)
+    await expect(margin.scrollWidth).toBeLessThanOrEqual(margin.clientWidth)
+    for (const parent of centered) await expect(width(parent)).toBe(parent.clientWidth)
+  },
+}

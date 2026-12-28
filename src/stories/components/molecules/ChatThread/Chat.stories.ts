@@ -10,7 +10,7 @@ const meta = {
   parameters: {
     docs: {
       description: {
-        component: 'Une fenêtre de discussion entre un visiteur anonyme et les bénévoles, assemblée avec `PrChatThread`, `PrChatMessage`, `PrTypingIndicator`, `PrChatComposer` et `PrStatusDot`. L\'en-tête (avatar, nom, statut) appartient à l\'application.',
+        component: 'Une fenêtre de discussion entre un visiteur anonyme et les bénévoles, assemblée avec `PrChatThread`, `PrChatMessage`, `PrTypingIndicator`, `PrChatComposer` et `PrStatusDot`. L\'en-tête (avatar, nom, statut) appartient à l\'application.\n\n**Expérimental** : aucune app en ligne ne se sert encore de ces composants, ils peuvent changer dans une version mineure.',
       },
     },
   },

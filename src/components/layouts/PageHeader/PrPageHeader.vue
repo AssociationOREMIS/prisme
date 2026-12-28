@@ -41,7 +41,9 @@ const messages = usePrMessages()
       {{ backLabel ?? messages.common.back }}
     </a>
     <div class="pr:flex pr:flex-wrap pr:items-start pr:justify-between pr:gap-[var(--pr-space-4)]">
-      <div class="pr-page-header__heading pr:grid pr:min-w-0 pr:grid-cols-[minmax(0,1fr)] pr:flex-[1_1_20rem] pr:gap-[var(--pr-space-2)]">
+      <!-- A flex column, not a grid whose column may shrink to nothing: it is never narrower than its longest
+           word, so the actions go below before a word is cut. max-w-full: a word longer than the header breaks. -->
+      <div class="pr-page-header__heading pr:flex pr:max-w-full pr:flex-col pr:flex-[1_1_20rem] pr:gap-[var(--pr-space-2)]">
         <PrTypography variant="h1" class="pr-page-header__title pr:max-[30rem]:supports-[hyphenate-limit-chars:14]:hyphens-auto pr:[hyphenate-limit-chars:14_4_4]">
           <slot name="title">{{ title }}</slot>
         </PrTypography>

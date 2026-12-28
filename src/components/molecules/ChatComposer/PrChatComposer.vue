@@ -6,6 +6,7 @@ import { PrInput } from '../../atoms/Input'
 import { PrTextarea } from '../../atoms/Textarea'
 import { usePrMessages } from '../../../i18n/context'
 
+/** @experimental No live app uses the chat components yet: they may change in a minor version. */
 export interface PrChatComposerProps {
   /** The text being written (`v-model`). */
   modelValue?: string

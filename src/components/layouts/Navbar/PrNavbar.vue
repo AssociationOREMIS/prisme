@@ -111,15 +111,21 @@ const hasMenu = computed(() => floating.value && props.mobileMenu)
 const menuClasses = {
   phone: {
     hidden: 'pr:max-[48.75em]:hidden',
-    // On one line, except on the narrowest screens, where the zones would cover the logo.
+    // A brand that does not come first: one line, except on the narrowest screens, where the zones would cover the logo.
     row: 'pr:min-[24em]:max-[48.75em]:flex-nowrap',
-    end: 'pr:max-[48.75em]:ms-auto',
+    brand: 'pr:max-[48.75em]:w-min pr:max-[48.75em]:max-w-full pr:max-[48.75em]:grow pr:max-[48.75em]:me-0.5',
+    logo: 'pr:max-[48.75em]:max-w-[calc(100vw-2*(var(--pr-space-3)+var(--pr-space-4)))]',
+    title: 'pr:max-[48.75em]:me-[var(--pr-space-1)]',
+    end: 'pr:max-[48.75em]:ms-auto pr:max-[48.75em]:max-w-full pr:max-[48.75em]:flex-wrap pr:max-[48.75em]:justify-end',
     button: 'pr:min-[48.75em]:hidden',
   },
   tablet: {
     hidden: 'pr:max-[64.0625em]:hidden',
     row: 'pr:min-[24em]:max-[64.0625em]:flex-nowrap',
-    end: 'pr:max-[64.0625em]:ms-auto pr:max-[48.75em]:ms-auto',
+    brand: 'pr:max-[64.0625em]:w-min pr:max-[64.0625em]:max-w-full pr:max-[64.0625em]:grow pr:max-[64.0625em]:me-0.5',
+    logo: 'pr:max-[64.0625em]:max-w-[calc(100vw-2*(var(--pr-space-3)+var(--pr-space-4)))]',
+    title: 'pr:max-[64.0625em]:me-[var(--pr-space-1)]',
+    end: 'pr:max-[64.0625em]:ms-auto pr:max-[48.75em]:ms-auto pr:max-[64.0625em]:max-w-full pr:max-[64.0625em]:flex-wrap pr:max-[64.0625em]:justify-end',
     button: 'pr:min-[64.0625em]:hidden',
   },
 } as const
@@ -191,7 +197,7 @@ const headerClass = computed(() => `${shortScreenClass} ` + (floating.value
 const innerClass = computed(() => floating.value
   // 90% opaque and blurred: the page shows a little under it while the text stays sharp. Fully
   // opaque for people who ask for less transparency (low vision, visual fatigue).
-  ? ['pr-navbar__inner pr:flex pr:flex-wrap pr:items-center pr:justify-between pr:gap-y-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-xl)] pr:bg-[color-mix(in_srgb,var(--pr-color-surface)_90%,transparent)] pr:px-[2.5rem] pr:py-[var(--pr-space-4)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:backdrop-blur-md pr:transition-shadow pr:duration-[var(--pr-duration-fast)] pr:data-[scrolled=true]:shadow-[0_0.75rem_2rem_rgb(15_23_42/0.18)] pr:[@media(prefers-reduced-transparency:reduce)]:bg-[var(--pr-color-surface)] pr:[@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none pr:max-[48.75em]:px-[var(--pr-space-4)] pr:max-[48.75em]:py-[var(--pr-space-3)]', widthClass[props.width], hasMenu.value && menuClass.value.row]
+  ? ['pr-navbar__inner pr:flex pr:flex-wrap pr:items-center pr:justify-between pr:gap-y-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-xl)] pr:bg-[color-mix(in_srgb,var(--pr-color-surface)_90%,transparent)] pr:px-[2.5rem] pr:py-[var(--pr-space-4)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)] pr:backdrop-blur-md pr:transition-shadow pr:duration-[var(--pr-duration-fast)] pr:data-[scrolled=true]:shadow-[0_0.75rem_2rem_rgb(15_23_42/0.18)] pr:[@media(prefers-reduced-transparency:reduce)]:bg-[var(--pr-color-surface)] pr:[@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none pr:max-[48.75em]:px-[var(--pr-space-4)] pr:max-[48.75em]:py-[var(--pr-space-3)]', widthClass[props.width], hasMenu.value && !brandLeads.value && menuClass.value.row]
   : 'pr-navbar__inner pr:contents')
 
 // The zones to draw, in the order of `layout`: a zone whose slot is empty is left out, and `pushed`
@@ -222,6 +228,21 @@ const zones = computed<PlacedZone[]>(() => {
 })
 // The zones that move into the mobile menu of the floating bar: all but the brand and `user`.
 const menuZones = computed(() => zones.value.filter((zone) => zone.name !== 'brand' && zone.name !== 'user'))
+// With the menu, the brand counts for its logo and the longest word of its title (`w-min`), and grows over the
+// free room: what follows shares its line as long as it covers neither, else goes under them.
+// The logo's own limit is in vw: with the `max-width: 100%` of an app's CSS reset, it would count for nothing.
+const brandLeads = computed(() => hasMenu.value && zones.value[0]?.name === 'brand')
+
+// The menu button: in the user's zone when that one ends the bar on a phone, so that both go under the
+// logo together. Else at the very end, in a place of its own.
+const MENU_PLACE = '(menu)'
+const menuBesideUser = computed(() => zones.value.filter((zone) => zone.name === 'brand' || zone.name === 'user').at(-1)?.name === 'user')
+const places = computed<PlacedZone[]>(() => hasMenu.value && menuZones.value.length > 0 && !menuBesideUser.value
+  ? [...zones.value, { name: MENU_PLACE, pushed: false, first: false }]
+  : zones.value)
+function holdsMenu(zone: PlacedZone): boolean {
+  return zone.name === MENU_PLACE || (hasMenu.value && menuZones.value.length > 0 && menuBesideUser.value)
+}
 
 // The room before a zone: the free room after a spacer, else a fixed gap (wider before the
 // navigation, which follows the brand). Below 780 px, `user` also goes to the end, next to the menu
@@ -250,10 +271,6 @@ const resolvedLogoSrc = computed(() => {
   return props.logoSrc ?? 'https://static.oremis.fr/img/logos/oremis-logo-white.svg'
 })
 const hasMobileLogo = computed(() => !!props.mobileLogoSrc)
-// On the narrowest screens (a small phone, or a large text), a full logo takes a line of its own:
-// next to it, the account, the theme and the menu had no room and covered it. Without a menu button, a
-// lone theme button fits next to it, or wraps when it does not.
-const logoOnOwnLine = computed(() => hasMenu.value && menuZones.value.length > 0 && !hasMobileLogo.value && props.logoVariant !== 'icon-only')
 // The logo's alternative, unless the title next to it, always shown, already says the same:
 // « OREMIS OREMIS » was read otherwise.
 const resolvedLogoAlt = computed(() => {
@@ -275,8 +292,8 @@ const resolvedLogoAlt = computed(() => {
            the app's own slots and the user's zone. -->
       <!-- « Menu » of a `PrSidebar mobile="drawer"`, on a phone: before the logo. -->
       <PrSidebarDrawerButton v-if="!zones.some((zone) => zone.name === 'brand')" />
-      <template v-for="(zone, index) in zones" :key="index">
-        <div v-if="zone.name === 'brand'" class="pr-navbar__brand pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)]" :class="[zoneMargin(zone), { 'pr:max-[19em]:w-full': logoOnOwnLine }]">
+      <template v-for="(zone, index) in places" :key="index">
+        <div v-if="zone.name === 'brand'" class="pr-navbar__brand pr:inline-flex pr:min-w-0 pr:items-center pr:gap-[var(--pr-space-3)]" :class="[zoneMargin(zone), brandLeads && menuClass.brand]">
           <PrSidebarDrawerButton />
           <slot name="brand">
             <component
@@ -289,6 +306,7 @@ const resolvedLogoAlt = computed(() => {
                 :class="[
                   { 'pr-navbar__logo--icon': logoVariant === 'icon-only' },
                   { 'pr:max-[48.75em]:hidden': hasMobileLogo },
+                  brandLeads && menuClass.logo,
                 ]"
                 :src="resolvedLogoSrc"
                 :alt="resolvedLogoAlt"
@@ -314,7 +332,7 @@ const resolvedLogoAlt = computed(() => {
                    large text on a phone, where the words were cut (« Formati on »). -->
               <p
                 v-if="hasTitle"
-                :class="[{ 'pr:max-[48.75em]:hidden': hideTitleOnMobile, 'pr:max-[25em]:sr-only': hasMenu, 'pr:max-[18em]:sr-only': !floating }, floating ? 'pr:text-[length:var(--pr-font-size-xl)] pr:text-[color:var(--pr-color-primary)] pr:max-[48.75em]:text-[length:var(--pr-font-size-lg)]' : 'pr:text-[length:var(--pr-font-size-lg)] pr:text-[color:var(--pr-color-navbar-text)]']"
+                :class="[{ 'pr:max-[48.75em]:hidden': hideTitleOnMobile, 'pr:max-[25em]:sr-only': hasMenu, 'pr:max-[18em]:sr-only': !floating }, brandLeads && menuClass.title, floating ? 'pr:text-[length:var(--pr-font-size-xl)] pr:text-[color:var(--pr-color-primary)] pr:max-[48.75em]:text-[length:var(--pr-font-size-lg)]' : 'pr:text-[length:var(--pr-font-size-lg)] pr:text-[color:var(--pr-color-navbar-text)]']"
                 class="pr-navbar__title pr:font-[family-name:var(--pr-font-heading)] pr:m-0 pr:min-w-0 pr:line-clamp-2 pr:break-words pr:font-semibold pr:leading-[var(--pr-line-height-tight)]"
               >
                 {{ navbarTitle }}
@@ -333,11 +351,31 @@ const resolvedLogoAlt = computed(() => {
         </div>
 
         <div
-          v-else-if="zone.name === 'user'"
-          class="pr-navbar__user pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-2)]"
-          :class="[zoneMargin(zone), floating ? '' : 'pr:border-l pr:border-[var(--pr-color-navbar-border)] pr:pl-[var(--pr-space-3)] pr:max-[48.75em]:pl-[var(--pr-space-2)]', hasMenu && menuClass.end]"
+          v-else-if="zone.name === 'user' || zone.name === MENU_PLACE"
+          :class="zone.name === MENU_PLACE ? 'pr:contents' : ['pr-navbar__user pr:inline-flex pr:shrink-0 pr:items-center pr:gap-[var(--pr-space-2)]', zoneMargin(zone), floating ? '' : 'pr:border-l pr:border-[var(--pr-color-navbar-border)] pr:pl-[var(--pr-space-3)] pr:max-[48.75em]:pl-[var(--pr-space-2)]', hasMenu && menuClass.end]"
         >
-          <slot name="user" />
+          <slot v-if="zone.name === 'user'" name="user" />
+          <!-- Below 780 px, the navigation, the actions and the app's own zones go into the mobile menu,
+               in the order of `layout`, opened by a button at the end of the bar. Its panel only renders
+               them once opened. -->
+          <div
+            v-if="holdsMenu(zone)"
+            class="pr-navbar__menu pr:inline-flex pr:shrink-0"
+            :class="[menuClass.button, zone.name === MENU_PLACE && (zones.some((other) => other.name === 'user') ? 'pr:ms-[var(--pr-space-2)]' : 'pr:ms-auto')]"
+          >
+            <PrNavbarMenu :label="menuLabel">
+              <template v-for="(menuZone, menuIndex) in menuZones" :key="menuIndex">
+                <slot v-if="menuZone.name === 'nav'" name="nav" />
+                <div v-else class="pr-navbar__menu-actions pr:grid pr:justify-items-start pr:gap-[var(--pr-space-3)]">
+                  <template v-if="menuZone.name === 'actions'">
+                    <slot />
+                    <slot name="actions" />
+                  </template>
+                  <slot v-else :name="menuZone.name" />
+                </div>
+              </template>
+            </PrNavbarMenu>
+          </div>
         </div>
 
         <div
@@ -352,28 +390,6 @@ const resolvedLogoAlt = computed(() => {
           <slot v-else :name="zone.name" />
         </div>
       </template>
-
-      <!-- Below 780 px, the navigation, the actions and the app's own zones go into the mobile menu,
-           in the order of `layout`, opened by a button at the end of the bar. Its panel only renders
-           them once opened. -->
-      <div
-        v-if="hasMenu && menuZones.length"
-        class="pr-navbar__menu pr:inline-flex pr:shrink-0"
-        :class="[menuClass.button, zones.some((zone) => zone.name === 'user') ? 'pr:ms-[var(--pr-space-2)]' : 'pr:ms-auto']"
-      >
-        <PrNavbarMenu :label="menuLabel">
-          <template v-for="(zone, index) in menuZones" :key="index">
-            <slot v-if="zone.name === 'nav'" name="nav" />
-            <div v-else class="pr-navbar__menu-actions pr:grid pr:justify-items-start pr:gap-[var(--pr-space-3)]">
-              <template v-if="zone.name === 'actions'">
-                <slot />
-                <slot name="actions" />
-              </template>
-              <slot v-else :name="zone.name" />
-            </div>
-          </template>
-        </PrNavbarMenu>
-      </div>
     </div>
   </header>
 </template>
