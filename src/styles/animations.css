@@ -148,6 +148,9 @@
   .pr-toast[data-state='open'] {
     --pr-toast-enter-y: 100%;
   }
+  .pr-toast__viewport--top .pr-toast[data-state='open'] {
+    --pr-toast-enter-y: -100%;
+  }
 }
 
 @keyframes pr-toast-swipe-out-x {

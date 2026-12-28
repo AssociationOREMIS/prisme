@@ -74,8 +74,8 @@ const describedBy = computed(() => [
 
 const checkboxClass = computed(() => [
   // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
-  // field, so it sits under the box. Elsewhere the page jumped to its top and the message was not seen.
-  'pr:relative pr:[&>[data-hidden]]:top-[1.125rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
+  // field, so it has the place and the height of the box. Elsewhere the page jumped to its top and the message was not seen.
+  'pr:relative pr:[&>[data-hidden]]:top-[0.0625rem]! pr:[&>[data-hidden]]:h-[1.125rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
   'pr-checkbox pr:inline-flex pr:items-start pr:gap-[var(--pr-space-3)] pr:text-[color:var(--pr-color-text)] pr:leading-[var(--pr-line-height-tight)]',
   props.disabled ? 'pr-checkbox--disabled pr:cursor-not-allowed pr:text-[color:var(--pr-color-text-muted)]' : '',
 ])
@@ -118,9 +118,9 @@ const checkboxClass = computed(() => [
         <slot>{{ label }}</slot>
         <span v-if="required" class="pr-label__required pr:ms-[var(--pr-space-1)] pr:text-[color:var(--pr-color-danger)]" aria-hidden="true">*</span>
       </span>
-      <span v-if="description" :id="descriptionId" class="pr-checkbox__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ description }}</span>
+      <span v-if="description" :id="descriptionId" class="pr-checkbox__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ description }}</span>
     </span>
   </label>
-  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
 </template>

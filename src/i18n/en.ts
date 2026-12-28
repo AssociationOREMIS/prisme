@@ -119,6 +119,7 @@ export const prMessagesEn: PrMessages = {
     clear: 'Clear selection',
     selected: (label) => `${label} selected`,
     removed: (label) => `${label} removed`,
+    more: (shown) => `Only the first ${shown} options are shown. Type to find the others.`,
     results: (count) => (count === 0 ? 'No results' : `${count} result${count > 1 ? 's' : ''}`),
   },
   command: {
@@ -193,6 +194,7 @@ export const prMessagesEn: PrMessages = {
     item: (label, message) => `${label}: ${message}`,
   },
   fileUpload: {
+    required: 'Required',
     drop: 'Drag and drop or',
     choose: 'choose a file',
     uploadFailed: 'Upload failed',

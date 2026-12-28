@@ -49,18 +49,40 @@ const lines = computed<Line[]>(() => {
   })
 })
 
-/** Names a field may carry in the page: `email`, and for Laravel's `documents.0` or `address.city` its bracket forms. */
-function namesOf(field: string): string[] {
-  const parts = field.split('.')
-  if (parts.length === 1) return [field, `${field}[]`]
-  const brackets = parts[0] + parts.slice(1).map(part => `[${/^\d+$/.test(part) ? '' : part}]`).join('')
-  return [field, brackets, `${parts[0]}[]`]
+/**
+ * Names a field may carry in the page, and its place among the fields of that name: `email`, and for
+ * Laravel's `address.city`, `sections.1.title`, `rows.1.tags` (a whole `rows[1][tags][]`) or `documents.1`
+ * (the second `documents[]`) their bracket forms.
+ */
+function namesOf(field: string): Array<[name: string, index: number]> {
+  const [first, ...rest] = field.split('.')
+  if (!rest.length) return [[field, 0], [`${field}[]`, 0]]
+  const isIndex = (part: string) => /^\d+$/.test(part)
+  const brackets = (parts: string[]) => first + parts.map(part => `[${part}]`).join('')
+  const last = rest[rest.length - 1]
+  const index = Number(rest.filter(isIndex).at(-1) ?? 0)
+  return [
+    [field, 0],
+    [brackets(rest), 0],
+    [brackets([...rest, '']), 0],
+    ...(isIndex(last) ? [[brackets([...rest.slice(0, -1), '']), index] as [string, number]] : []),
+    [brackets(rest.map(part => (isIndex(part) ? '' : part))), index],
+    [`${first}[]`, index],
+  ]
 }
 
-/** The focusable control of a field: by id, then by name; a hidden input leads to the control around it. */
+/** The field of that name: several files or choices share one field, so past the last one it is the first. */
+function fieldNamed([name, index]: [name: string, index: number]): HTMLElement | undefined {
+  // PrCombobox and PrTagInput post hidden inputs, one per choice and none while empty: they mark their text field.
+  const marked = [...document.querySelectorAll<HTMLElement>('[data-pr-field]')].filter(element => element.dataset.prField === name)
+  const fields = marked.length ? marked : document.getElementsByName(name)
+  return fields[index] ?? fields[0]
+}
+
+/** The focusable control of a field: by id, then by name; a hidden input or native twin leads to the control around it. */
 function controlOf(field: string): HTMLElement | null {
   const found = document.getElementById(field)
-    ?? namesOf(field).map(name => document.getElementsByName(name)[0]).find(Boolean)
+    ?? namesOf(field).map(fieldNamed).find(Boolean)
   let node: HTMLElement | null = found ?? null
   for (let depth = 0; node && depth < 4; depth += 1) {
     const target = focusTarget(node)

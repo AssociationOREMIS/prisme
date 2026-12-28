@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test'
 import { PanelTop } from '@lucide/vue'
-import { Node } from '@tiptap/core'
+import { Extension, Node } from '@tiptap/core'
 import { ref } from 'vue'
 import { PrButton } from '../../../../components/atoms/Button'
 import { PrRichTextEditor, type PrRichTextEditorSlashItem } from '../../../../components/molecules/RichTextEditor'
 import '../../../stories.css'
+import { withMediaRules } from '../../../withMediaRules'
 
 const meta = {
   title: 'Forms/RichTextEditor',
@@ -137,6 +138,29 @@ export const PastedImageAndTypedLink: Story = {
     editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData: copiedImage, bubbles: true, cancelable: true }))
     await expect(await canvas.findByRole('textbox', { name: /Texte alternatif/ })).toBeVisible()
     await expect(editable.querySelector('img[src^="blob:"]')).toBeNull()
+  },
+}
+
+// An app's own extension cleans the pasted text too (the site does): both filters must run.
+export const PasteCleanedByTheApp: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    setup() {
+      const extensions = [Extension.create({
+        name: 'appPaste',
+        transformPastedHTML: (html) => html.replace('Bonjour', 'Bienvenue'),
+      })]
+      return { extensions }
+    },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p></p>" label="Contenu" :extensions="extensions" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const editable = canvasElement.querySelector<HTMLElement>('.tiptap')!
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/html', '<p>Bonjour aux bénévoles</p><img src="file:///C:/photo.png">')
+    editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    await waitFor(() => expect(editable).toHaveTextContent('Bienvenue aux bénévoles'))
+    await expect(editable.querySelector('img[src^="file:"]')).toBeNull()
   },
 }
 
@@ -774,5 +798,92 @@ export const BlocksCustomBlock: Story = {
     // Left open, short enough not to scroll, for the accessibility check.
     await userEvent.keyboard('{Enter}/ban')
     await canvas.findByRole('listbox', { name: 'Insérer un bloc' })
+  },
+}
+
+// iOS zooms into the page when a field under 16 px takes the focus.
+export const SourceTouchFontSize: Story = {
+  render: () => ({
+    components: { PrRichTextEditor },
+    template: '<div class="story-column"><PrRichTextEditor model-value="<p>Bonjour</p>" variant="blocks" label="Article" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('tab', { name: 'Code HTML' }))
+    await withMediaRules('(pointer: coarse)', async () => {
+      const field = canvasElement.querySelector('.pr-rich-text-editor__source-field')!
+      await expect(Number.parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16)
+    })
+  },
+}
+
+// The description is written, the form is sent without « Insérer l'image »: the image goes with the text.
+export const ImageSentWithTheForm: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      const sent = ref('')
+      const submit = (event: Event) => {
+        sent.value = String(new FormData(event.target as HTMLFormElement).get('body'))
+      }
+      return { uploadImage, sent, submit }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="submit">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <output data-testid="sent">{{ sent }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+    const submit = canvas.getByRole('button', { name: 'Enregistrer' })
+
+    await userEvent.click(submit)
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
+
+    await userEvent.type(alt, 'Le planning')
+    await userEvent.click(submit)
+    await waitFor(() => expect(canvas.getByTestId('sent')).toHaveTextContent('alt="Le planning"'))
+    await expect(submit).toHaveFocus()
+  },
+}
+
+// Sent from « Code HTML » with the image not described: the browser cannot point at a field hidden by the tab.
+export const ImageToDescribeFromAnotherTab: Story = {
+  render: () => ({
+    components: { PrButton, PrRichTextEditor },
+    setup() {
+      const uploadImage = async () => 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA='
+      const sent = ref(false)
+      return { uploadImage, sent }
+    },
+    template: `
+      <form class="story-column" @submit.prevent="sent = true">
+        <PrRichTextEditor model-value="<p>Bonjour</p>" variant="blocks" name="body" label="Contenu" :upload-image="uploadImage" />
+        <PrButton type="submit">Enregistrer</PrButton>
+        <output data-testid="sent">{{ sent ? 'Envoyé' : '' }}</output>
+      </form>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const clipboardData = new DataTransfer()
+    clipboardData.items.add(new File(['x'], 'capture.png', { type: 'image/png' }))
+    canvasElement.querySelector('.tiptap')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    const alt = await canvas.findByRole('textbox', { name: /Texte alternatif/ })
+
+    await userEvent.click(canvas.getByRole('tab', { name: 'Code HTML' }))
+    await expect(alt).not.toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Enregistrer' }))
+
+    await waitFor(() => expect(alt).toHaveFocus())
+    await expect(canvas.getByText(/Saisissez un texte alternatif/)).toBeVisible()
+    await expect(canvas.getByTestId('sent')).toBeEmptyDOMElement()
   },
 }

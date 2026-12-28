@@ -29,6 +29,10 @@ export interface PrSheetProps {
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
+// Attributes and listeners (`class`, `@interact-outside`, `@close-auto-focus`...) go to the sheet itself,
+// as in PrDialog: the root is reka-ui's DialogRoot, which renders no element of its own.
+defineOptions({ inheritAttrs: false })
+
 const props = withDefaults(defineProps<PrSheetProps>(), {
   open: undefined,
   defaultOpen: false,
@@ -88,9 +92,11 @@ const sheetSizeClass = computed(() => {
       <!-- Explicit rows: without them a sheet as tall as the screen shared its height between the
            header and the body, leaving a gap under the title. The body takes the rest and scrolls.
            100dvh where supported (100vh otherwise): on a phone, 100vh runs under the address bar. -->
+      <!-- Without a description, no aria-describedby pointing to a missing element (reka-ui warned in the console). -->
       <DialogContent
         class="pr-sheet pr:fixed pr:z-[var(--pr-z-sheet)] pr:grid pr:max-h-screen pr:supports-[height:100dvh]:max-h-dvh pr:max-w-screen pr:overflow-hidden pr:border pr:border-[var(--pr-color-border)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-md)]"
         :class="[sheetSideClass, sheetSizeClass, $slots.footer ? 'pr:grid-rows-[auto_minmax(0,1fr)_auto]' : 'pr:grid-rows-[auto_minmax(0,1fr)]']"
+        v-bind="{ ...(description ? {} : { 'aria-describedby': undefined }), ...$attrs }"
       >
         <div class="pr-sheet__header pr:flex pr:items-start pr:justify-between pr:gap-[var(--pr-space-4)] pr:border-b pr:border-[var(--pr-color-border)] pr:p-[var(--pr-space-5)]">
           <!-- min-w-0: a long title wraps instead of pushing the close button out. -->

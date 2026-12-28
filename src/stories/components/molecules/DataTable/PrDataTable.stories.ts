@@ -116,6 +116,15 @@ export const Loading: Story = {
     loading: true,
   },
   render: Default.render,
+  // Placeholders of the size of what they replace: the table does not shrink when the rows arrive.
+  play: async ({ canvasElement }) => {
+    const [checkbox, ...cells] = Array.from(canvasElement.querySelectorAll('tbody tr:first-child .pr-skeleton')).map(item => item.getBoundingClientRect())
+    const action = cells.pop()!
+    await expect([checkbox.width, checkbox.height]).toEqual([16, 16])
+    await expect(cells.map(cell => cell.height)).toEqual(cells.map(() => 24))
+    await expect([action.width, action.height]).toEqual([32, 32])
+    await expect(canvasElement.querySelector('tbody tr')!.getBoundingClientRect().height).toBeLessThan(70)
+  },
 }
 
 export const Empty: Story = {

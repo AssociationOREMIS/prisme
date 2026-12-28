@@ -81,6 +81,8 @@ jobs:
       - name: Test (one rerun if the browser drops)
         run: timeout 10m npm run test || { echo "::warning::Tests failed or hung, rerunning once"; timeout 10m npm run test; }
       - run: npm run build
+      # The package as an app installs it, before it is published.
+      - run: npm run check:package
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

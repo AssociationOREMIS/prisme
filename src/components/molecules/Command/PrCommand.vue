@@ -135,8 +135,8 @@ function onKeydown(event: KeyboardEvent) {
         v-for="(item, index) in filteredItems"
         :id="itemId(item)"
         :key="item.value"
-        class="pr-command__item pr:grid pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:bg-transparent pr:p-[var(--pr-space-3)] pr:text-left pr:text-[color:var(--pr-color-text)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58]"
-        :class="{ 'pr-command__item--highlighted pr:bg-[var(--pr-color-surface-subtle)] pr:outline-solid pr:outline-2 pr:-outline-offset-2 pr:outline-[var(--pr-color-focus)]': index === highlightedIndex }"
+        class="pr-command__item pr:grid pr:cursor-pointer pr:gap-[var(--pr-space-1)] pr:rounded-[var(--pr-radius-md)] pr:border-0 pr:p-[var(--pr-space-3)] pr:text-left pr:text-[color:var(--pr-color-text)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58]"
+        :class="index === highlightedIndex ? 'pr-command__item--highlighted pr:bg-[var(--pr-color-surface-subtle)] pr:outline-solid pr:outline-2 pr:-outline-offset-2 pr:outline-[var(--pr-color-focus)]' : 'pr:bg-transparent'"
         type="button"
         role="option"
         :aria-selected="index === highlightedIndex ? 'true' : undefined"
@@ -146,7 +146,7 @@ function onKeydown(event: KeyboardEvent) {
         @click="emit('select', item)"
       >
         <span class="pr-command__item-label pr:text-[length:var(--pr-font-size-sm)] pr:font-bold pr:leading-[var(--pr-line-height-tight)]">{{ item.label }}</span>
-        <span v-if="item.description" class="pr-command__item-description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ item.description }}</span>
+        <span v-if="item.description" class="pr-command__item-description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ item.description }}</span>
       </button>
       <p v-if="filteredItems.length === 0" role="status" class="pr-command__empty pr:m-0 pr:p-[var(--pr-space-4)] pr:text-center pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ emptyText ?? messages.common.noResults }}</p>
     </div>

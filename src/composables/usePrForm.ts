@@ -61,8 +61,10 @@ const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disab
 
 /** The element to focus for an invalid field: itself, or for a group (radios, toggles) its focusable item. */
 export function focusTarget(invalid: HTMLElement): HTMLElement | null {
-  if (invalid.matches(FOCUSABLE)) return invalid
-  const candidates = [...invalid.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  // The native twin of a select, a checkbox... only serves the form: nothing would show the focus.
+  const isVisible = (element: HTMLElement) => element.getAttribute('aria-hidden') !== 'true'
+  if (invalid.matches(FOCUSABLE) && isVisible(invalid)) return invalid
+  const candidates = [...invalid.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isVisible)
   // A roving group keeps one item in the tab order (tabindex 0): the selected one.
   return candidates.find(element => element.tabIndex >= 0) ?? candidates[0] ?? null
 }

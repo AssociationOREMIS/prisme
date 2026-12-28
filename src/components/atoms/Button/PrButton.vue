@@ -127,7 +127,7 @@ const buttonBaseClass = [
   // No `relative` here: layout.css sets it through :where(), so an app's class can still place the
   // button (an arrow over a carousel); Prisme's utilities, loaded after the app's styles, would win.
   'pr:inline-flex pr:max-w-full pr:items-center pr:justify-center pr:text-center',
-  'pr:border pr:border-transparent',
+  'pr:border',
   'pr:font-bold pr:leading-[var(--pr-line-height-tight)] pr:no-underline pr:[overflow-wrap:break-word]',
   'pr:cursor-pointer pr:transition-[background-color,border-color,color,box-shadow]',
   'pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]',
@@ -141,16 +141,32 @@ const buttonBaseClass = [
 
 // The vertical padding only shows on a label of several lines: on one line, the minimum height is larger.
 const buttonSizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:min-h-[2rem] pr:px-[var(--pr-space-3)] pr:py-[0.25rem] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
-  md: 'pr:min-h-[2.375rem] pr:px-[var(--pr-space-4)] pr:py-[0.25rem] pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
-  lg: 'pr:min-h-[2.75rem] pr:px-[var(--pr-space-5)] pr:py-[0.375rem] pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
+  sm: 'pr:min-h-[2rem] pr:py-[0.25rem]',
+  md: 'pr:min-h-[2.375rem] pr:py-[0.25rem]',
+  lg: 'pr:min-h-[2.75rem] pr:py-[0.375rem]',
+}
+
+/**
+ * The side padding, apart: with the one of the link or of the call to action on the same element, the
+ * order of the CSS would choose. A link has none, it lines up with the text around it.
+ */
+const buttonPaddingClass: Record<NonNullable<PrButtonProps['size']>, string> = {
+  sm: 'pr:px-[var(--pr-space-3)]',
+  md: 'pr:px-[var(--pr-space-4)]',
+  lg: 'pr:px-[var(--pr-space-5)]',
+}
+
+const buttonTextClass: Record<NonNullable<PrButtonProps['size']>, string> = {
+  sm: 'pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)]',
+  md: 'pr:gap-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-md)]',
+  lg: 'pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-lg)]',
 }
 
 /** Square buttons, the height of each size. */
 const iconOnlySizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:size-8 pr:min-h-0 pr:px-0',
-  md: 'pr:size-[2.375rem] pr:min-h-0 pr:px-0',
-  lg: 'pr:size-[2.75rem] pr:min-h-0 pr:px-0',
+  sm: 'pr:size-8 pr:p-0',
+  md: 'pr:size-[2.375rem] pr:p-0',
+  lg: 'pr:size-[2.75rem] pr:p-0',
 }
 
 const iconSize: Record<NonNullable<PrButtonProps['size']>, number> = { sm: 16, md: 18, lg: 20 }
@@ -159,7 +175,7 @@ const iconSize: Record<NonNullable<PrButtonProps['size']>, number> = { sm: 16, m
 // Tailwind's order). A transparent red tint on hover reads on light and dark surfaces alike.
 const dangerHover = 'pr:[&:not(:disabled):hover]:bg-[color-mix(in_srgb,var(--pr-color-danger)_12%,transparent)] pr:[&:not(:disabled):hover]:text-[color:var(--pr-color-danger-hover)]'
 const dangerToneClass: Partial<Record<NonNullable<PrButtonProps['variant']>, string>> = {
-  secondary: `pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-danger)] pr:shadow-[var(--pr-shadow-xs)] ${dangerHover}`,
+  secondary: `pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-danger)] pr:shadow-[var(--pr-shadow-xs)] ${dangerHover}`,
   ghost: `pr:bg-transparent pr:text-[color:var(--pr-color-danger)] ${dangerHover}`,
   link: 'pr:bg-transparent pr:text-[color:var(--pr-color-danger)] pr:[&:not(:disabled):hover]:text-[color:var(--pr-color-danger-hover)]',
 }
@@ -168,7 +184,7 @@ const buttonVariantClass: Record<NonNullable<PrButtonProps['variant']>, string> 
   primary:
     'pr:bg-[var(--pr-color-primary)] pr:text-[color:var(--pr-color-primary-contrast)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-primary-hover)] pr:[&:not(:disabled):active]:bg-[var(--pr-color-primary-active)]',
   secondary:
-    'pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
+    'pr:bg-[var(--pr-color-surface)] pr:text-[color:var(--pr-color-text)] pr:shadow-[var(--pr-shadow-xs)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
   ghost:
     'pr:bg-transparent pr:text-[color:var(--pr-color-text)] pr:[&:not(:disabled):hover]:bg-[var(--pr-color-surface-subtle)]',
   danger:
@@ -180,14 +196,14 @@ const buttonVariantClass: Record<NonNullable<PrButtonProps['variant']>, string> 
   // pressed, it sinks back. The gradient runs over twice the width (primary, active, primary) so its
   // position can move: a gradient itself cannot be animated.
   cta:
-    'pr-button--cta pr:rounded-[var(--pr-radius-full)] pr:bg-[linear-gradient(90deg,var(--pr-color-primary)_0%,var(--pr-color-primary-active)_50%,var(--pr-color-primary)_100%)] pr:bg-[length:200%_100%] pr:bg-[position:0%_50%] pr:text-[color:var(--pr-color-primary-contrast)] pr:font-[family-name:var(--pr-font-heading)] pr:uppercase pr:tracking-[0.04em] pr:shadow-[0_0.75rem_1.5rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)] pr:transition-[translate,box-shadow,background-position]! pr:duration-[var(--pr-duration-moderate)]! pr:ease-[var(--pr-ease-out)]! pr:[&:not(:disabled):hover]:-translate-y-0.5 pr:[&:not(:disabled):hover]:bg-[position:100%_50%] pr:[&:not(:disabled):hover]:shadow-[0_1.125rem_2.25rem_color-mix(in_srgb,var(--pr-color-primary-active)_45%,transparent)] pr:[&:not(:disabled):active]:translate-y-0 pr:[&:not(:disabled):active]:shadow-[0_0.5rem_1rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)]',
+    'pr-button--cta pr:bg-[linear-gradient(90deg,var(--pr-color-primary)_0%,var(--pr-color-primary-active)_50%,var(--pr-color-primary)_100%)] pr:bg-[length:200%_100%] pr:bg-[position:0%_50%] pr:text-[color:var(--pr-color-primary-contrast)] pr:font-[family-name:var(--pr-font-heading)] pr:uppercase pr:tracking-[0.04em] pr:shadow-[0_0.75rem_1.5rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)] pr:transition-[translate,box-shadow,background-position]! pr:duration-[var(--pr-duration-moderate)]! pr:ease-[var(--pr-ease-out)]! pr:[&:not(:disabled):hover]:-translate-y-0.5 pr:[&:not(:disabled):hover]:bg-[position:100%_50%] pr:[&:not(:disabled):hover]:shadow-[0_1.125rem_2.25rem_color-mix(in_srgb,var(--pr-color-primary-active)_45%,transparent)] pr:[&:not(:disabled):active]:translate-y-0 pr:[&:not(:disabled):active]:shadow-[0_0.5rem_1rem_color-mix(in_srgb,var(--pr-color-primary-active)_35%,transparent)]',
 }
 
-/** The call to action is roomier than a button of the same size. */
+/** The call to action is roomier than a button of the same size. Complete: it replaces the two tables above. */
 const ctaSizeClass: Record<NonNullable<PrButtonProps['size']>, string> = {
-  sm: 'pr:px-[var(--pr-space-5)]',
-  md: 'pr:min-h-[3rem] pr:px-[var(--pr-space-6)]',
-  lg: 'pr:min-h-[3.5rem] pr:px-[var(--pr-space-8)]',
+  sm: 'pr:min-h-[2rem] pr:py-[0.25rem] pr:px-[var(--pr-space-5)]',
+  md: 'pr:min-h-[3rem] pr:py-[0.25rem] pr:px-[var(--pr-space-6)]',
+  lg: 'pr:min-h-[3.5rem] pr:py-[0.375rem] pr:px-[var(--pr-space-8)]',
 }
 
 // The halo: a soft glow drawn by ::after, hugging the button, that breathes in and out every 3 s
@@ -200,13 +216,22 @@ const pulseClass = "pr-button--pulse pr:after:pointer-events-none pr:after:absol
 // `w-fit`: in a column (a stack, an aside) it keeps the width of its text instead of stretching.
 const linkClass = 'pr-button--link pr:w-fit pr:px-0 pr:font-semibold pr:[&:not(:disabled):hover]:underline pr:underline-offset-4'
 
+// One height and one side padding only.
+const shapeClass = computed(() => {
+  if (isIconOnly.value) return [iconOnlySizeClass[props.size]]
+  if (variant.value === 'cta') return [ctaSizeClass[props.size]]
+  return [buttonSizeClass[props.size], variant.value === 'link' ? linkClass : buttonPaddingClass[props.size]]
+})
+
 const buttonClass = computed(() => [
   buttonBaseClass,
-  buttonSizeClass[props.size],
-  isIconOnly.value && iconOnlySizeClass[props.size],
-  variant.value === 'link' && !isIconOnly.value && linkClass,
+  buttonTextClass[props.size],
+  ...shapeClass.value,
+  // One border color only, for the same reason as the radius below: next to a transparent one, the outline of
+  // the secondary button was lost, and on a card it read as plain text.
+  variant.value === 'secondary' ? 'pr:border-[var(--pr-color-border-strong)]' : 'pr:border-transparent',
   // One radius class only: two on the same element leave the winner to the order of the CSS.
-  variant.value === 'cta' ? ctaSizeClass[props.size] : props.shape === 'round' ? 'pr:rounded-[var(--pr-radius-full)]' : 'pr:rounded-[var(--pr-radius-md)]',
+  variant.value === 'cta' || props.shape === 'round' ? 'pr:rounded-[var(--pr-radius-full)]' : 'pr:rounded-[var(--pr-radius-md)]',
   props.pulse && pulseClass,
   (tone.value === 'danger' && dangerToneClass[variant.value]) || buttonVariantClass[variant.value],
 ])

@@ -9,8 +9,9 @@ import {
   StepperTitle,
   StepperTrigger,
 } from 'reka-ui'
-import { useId } from 'vue'
+import { nextTick, onMounted, ref, useId, watch, type ComponentPublicInstance } from 'vue'
 import { usePrMessages } from '../../../i18n/context'
+import { showInScroller } from '../../showInScroller'
 
 export interface PrStep {
   label: string
@@ -28,7 +29,7 @@ export interface PrStepperProps {
   ariaLabel?: string
 }
 
-withDefaults(defineProps<PrStepperProps>(), {
+const props = withDefaults(defineProps<PrStepperProps>(), {
   modelValue: undefined,
   defaultValue: 1,
   steps: () => [],
@@ -44,6 +45,24 @@ const emit = defineEmits<{
 const messages = usePrMessages()
 const generatedId = useId()
 const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
+
+// On a phone the row of steps may scroll sideways: the last ones, the current one included, start out of sight.
+const root = ref<ComponentPublicInstance | null>(null)
+function showActiveStep() {
+  const row: HTMLElement | undefined = root.value?.$el
+  showInScroller(row, row?.querySelector('.pr-stepper__item[data-state="active"]'))
+}
+onMounted(showActiveStep)
+// Two getters, not one returning an array: a new array of the same steps must not undo a scroll made by hand.
+watch([() => props.modelValue, () => props.steps.length], showActiveStep, { flush: 'post' })
+
+async function onChange(value: number | undefined) {
+  if (value === undefined) return
+  emit('update:modelValue', value)
+  // Without `v-model`, no prop changes.
+  await nextTick()
+  showActiveStep()
+}
 </script>
 
 <template>
@@ -52,7 +71,10 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
        (absolutely positioned) stay inside that scroll area instead of widening the page. -->
   <!-- reka names the group « progress » and reads « Step 2 of 4 », in English: the name is replaced
        and its status hidden, a French one (messages.stepper.status) takes its place. -->
+  <!-- Horizontal: the steps share the width, and the line of each one stretches to the next circle. The
+       texts start under their circle, whatever the length of the line. -->
   <StepperRoot
+    ref="root"
     v-slot="{ modelValue: currentStep }"
     class="pr-stepper pr:relative pr:flex pr:max-w-full pr:[&>[role=status]:not([data-pr-stepper-status])]:hidden"
     :aria-label="ariaLabel ?? messages.stepper.label"
@@ -61,13 +83,15 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
     :default-value="defaultValue"
     :linear="linear"
     :orientation="orientation"
-    @update:model-value="(v) => v !== undefined && emit('update:modelValue', v)"
+    @update:model-value="onChange"
   >
     <StepperItem
       v-for="(step, index) in steps"
       :key="index"
-      class="pr-stepper__item pr:group/item pr:flex pr:items-center"
-      :class="orientation === 'vertical' ? 'pr:flex-row pr:gap-[var(--pr-space-3)]' : 'pr:flex-col'"
+      class="pr-stepper__item pr:group/item pr:flex"
+      :class="orientation === 'vertical'
+        ? 'pr:flex-row pr:items-center pr:gap-[var(--pr-space-3)]'
+        : ['pr:flex-col', index < steps.length - 1 ? 'pr:flex-auto' : 'pr:flex-initial']"
       :step="index + 1"
       :disabled="step.disabled"
     >
@@ -94,24 +118,25 @@ const stepId = (index: number): string => `pr-stepper-${generatedId}-${index}`
         <StepperSeparator
           v-if="index < steps.length - 1"
           class="pr-stepper__separator pr:block pr:bg-[var(--pr-color-border)] pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:group-data-[state=completed]/item:bg-[var(--pr-color-primary)]"
-          :class="orientation === 'vertical' ? 'pr:ms-[calc(1rem-1px)] pr:mt-1 pr:h-8 pr:w-0.5' : 'pr:ms-1 pr:h-0.5 pr:w-12'"
+          :class="orientation === 'vertical' ? 'pr:ms-[calc(1rem-1px)] pr:mt-1 pr:h-8 pr:w-0.5' : 'pr:mx-1 pr:h-0.5 pr:min-w-8 pr:flex-1'"
         />
       </div>
       <div
         class="pr-stepper__content"
-        :class="orientation === 'vertical' ? 'pr:py-[var(--pr-space-2)]' : 'pr:mt-[var(--pr-space-2)] pr:text-center'"
+        :class="orientation === 'vertical' ? 'pr:py-[var(--pr-space-2)]' : ['pr:mt-[var(--pr-space-2)]', index < steps.length - 1 && 'pr:pe-[var(--pr-space-3)]']"
       >
-        <!-- A span, not reka's <h4>: steps are not sections of the page. Block, with the h4's margins, so the layout stays the same. -->
+        <!-- A span, not reka's <h4>: steps are not sections of the page. Vertical, it keeps the margins of the h4, which space the steps. -->
         <StepperTitle
           :id="`${stepId(index)}-title`"
           as="span"
-          class="pr-stepper__title pr:block pr:my-[1.33em] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:group-data-[state=inactive]/item:text-[color:var(--pr-color-text-muted)]"
+          class="pr-stepper__title pr:block pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:group-data-[state=inactive]/item:text-[color:var(--pr-color-text-muted)]"
+          :class="{ 'pr:my-[1.33em]': orientation === 'vertical' }"
         >
           {{ step.label }}
         </StepperTitle>
         <StepperDescription
           v-if="step.description"
-          class="pr-stepper__description pr:mt-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]"
+          class="pr-stepper__description pr:mt-0.5 pr:text-[length:var(--pr-font-size-xs)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]"
         >
           {{ step.description }}
         </StepperDescription>

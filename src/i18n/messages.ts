@@ -143,6 +143,8 @@ export interface PrMessages {
     /** Read to screen readers once a value is picked or removed in a multiple combobox. */
     selected: (label: string) => string
     removed: (label: string) => string
+    /** Under a very long list, of which only the first options are shown. */
+    more: (shown: number) => string
     /** Read to screen readers as the list of options changes. */
     results: (count: number) => string
   }
@@ -223,6 +225,8 @@ export interface PrMessages {
     item: (label: string, message: string) => string
   }
   fileUpload: {
+    /** Read to screen readers in the description of a required field. */
+    required: string
     drop: string
     choose: string
     uploadFailed: string
@@ -973,6 +977,7 @@ export const prMessagesFr: PrMessages = {
     clear: 'Effacer la sélection',
     selected: (label) => `${label} sélectionné`,
     removed: (label) => `${label} retiré`,
+    more: (shown) => `Seuls les ${shown} premiers choix sont affichés. Tapez pour trouver les autres.`,
     results: (count) => (count === 0 ? 'Aucun résultat' : `${count} résultat${count > 1 ? 's' : ''}`),
   },
   command: {
@@ -1052,6 +1057,7 @@ export const prMessagesFr: PrMessages = {
     item: (label, message) => `${label} : ${message}`,
   },
   fileUpload: {
+    required: 'Obligatoire',
     drop: 'Glisser-déposer ou',
     choose: 'choisir un fichier',
     uploadFailed: 'Échec de l\'envoi',

@@ -204,7 +204,8 @@ defineOptions({ inheritAttrs: false })
         v-model="inputValue"
         enterkeyhint="enter"
         v-bind="$attrs"
-        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)] pr:pointer-coarse:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
+        :data-pr-field="name"
+        class="pr-tag-input__input pr:min-w-[6rem] pr:grow pr:border-0 pr:bg-transparent pr:py-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:pointer-coarse:leading-[var(--pr-line-height-tight)] pr:w-0 pr:text-[color:var(--pr-color-text)] pr:outline-none pr:placeholder:text-[color:var(--pr-color-text-subtle)] pr:disabled:cursor-not-allowed"
         type="text"
         :placeholder="tags.length === 0 ? (placeholder ?? messages.tagInput.placeholder) : undefined"
         :disabled="disabled"
@@ -224,9 +225,9 @@ defineOptions({ inheritAttrs: false })
       <input v-for="(tag, index) in tags" :key="`${inputId}-${index}`" type="hidden" :name="name" :value="tag">
     </template>
     <!-- Once the limit is reached the field stays focusable (read only), and says why it no longer takes tags. -->
-    <p v-if="!canAddMore" :id="limitId" class="pr-tag-input__message pr-tag-input__limit pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ messages.tagInput.limit(maxTags ?? 0) }}</p>
+    <p v-if="!canAddMore" :id="limitId" class="pr-tag-input__message pr-tag-input__limit pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ messages.tagInput.limit(maxTags ?? 0) }}</p>
     <p class="pr:sr-only" role="status">{{ liveMessage }}</p>
-    <p v-if="hint" :id="hintId" class="pr-tag-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-tag-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-tag-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-tag-input__message pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

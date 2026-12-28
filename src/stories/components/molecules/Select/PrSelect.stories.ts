@@ -2,8 +2,11 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrCheckbox } from '../../../../components/atoms/Checkbox'
+import { PrSwitch } from '../../../../components/atoms/Switch'
 import { PrDataTable } from '../../../../components/molecules/DataTable'
 import { PrDialog } from '../../../../components/molecules/Dialog'
+import { PrFileUpload } from '../../../../components/molecules/FileUpload'
+import { PrRadioGroup } from '../../../../components/molecules/RadioGroup'
 import { PrScrollArea } from '../../../../components/molecules/ScrollArea'
 import { PrSelect } from '../../../../components/molecules/Select'
 import { PrTable } from '../../../../components/atoms/Table'
@@ -235,5 +238,104 @@ export const RequiredLeftEmptyInContainers: Story = {
       ;(document.activeElement as HTMLElement).blur()
     }
     window.scrollTo(0, 0)
+  },
+}
+
+/**
+ * The same refusal with the fields above the screen, under a sticky navbar: the page scrolls up to the first
+ * one, which must be seen with its label.
+ */
+export const RequiredLeftEmptyAbove: Story = {
+  render: () => ({
+    components: { PrCheckbox, PrFileUpload, PrRadioGroup, PrSelect, PrSwitch },
+    setup: () => ({ options }),
+    template: `
+      <div style="position: sticky; top: 0; z-index: 1; height: 64px; background: var(--pr-color-surface-subtle);">Barre du site</div>
+      <div style="display: grid; gap: 1500px; padding: 600px 0 1500px;">
+        <form data-testid="select" @submit.prevent><PrSelect name="field" required label="Antenne" :options="options" /></form>
+        <form data-testid="radio-group" @submit.prevent><PrRadioGroup name="field" required label="Permis" :options="options" /></form>
+        <form data-testid="file-upload" @submit.prevent><PrFileUpload name="field" required label="Pièce" /></form>
+        <form data-testid="checkbox" @submit.prevent><PrCheckbox name="field" required label="Accord" /></form>
+        <form data-testid="switch" @submit.prevent><PrSwitch name="field" required label="Disponible" /></form>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    document.documentElement.style.scrollPaddingTop = '72px'
+    try {
+      for (const testId of ['select', 'radio-group', 'file-upload', 'checkbox', 'switch']) {
+        const form = canvas.getByTestId<HTMLFormElement>(testId)
+        window.scrollTo(0, form.getBoundingClientRect().bottom + window.scrollY + 400)
+
+        form.requestSubmit()
+
+        await expect(document.activeElement).toHaveAttribute('name', 'field')
+        // The form starts with the label.
+        await waitFor(() => expect(form.getBoundingClientRect().top).toBeLessThan(window.innerHeight))
+        await expect(form.getBoundingClientRect().top, testId).toBeGreaterThanOrEqual(64)
+      }
+    } finally {
+      document.documentElement.style.scrollPaddingTop = ''
+      ;(document.activeElement as HTMLElement).blur()
+      window.scrollTo(0, 0)
+    }
+  },
+}
+
+/** A value on two lines keeps some room above and below; on one line the field is as high as before. */
+export const ValueOnTwoLines: Story = {
+  render: () => ({
+    components: { PrSelect },
+    setup: () => ({ options: [{ label: 'Collège Jean Moulin, Saint-Étienne-du-Rouvray', value: 'long' }, { label: 'Lyon', value: 'short' }] }),
+    template: `
+      <div style="display: grid; gap: 1rem; width: 240px;">
+        <PrSelect label="Établissement" default-value="long" :options="options" />
+        <PrSelect label="Antenne" default-value="short" :options="options" />
+        <PrSelect label="Antenne (grand)" size="lg" default-value="short" :options="options" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [two, one, large] = [...canvasElement.querySelectorAll('.pr-select__trigger')]
+    const box = two.getBoundingClientRect()
+    const text = two.querySelector('.pr-select__value')!.getBoundingClientRect()
+    await expect(text.top - box.top).toBeGreaterThanOrEqual(4)
+    await expect(box.bottom - text.bottom).toBeGreaterThanOrEqual(4)
+    await expect(one.getBoundingClientRect().height).toBe(38)
+    await expect(large.getBoundingClientRect().height).toBe(50)
+  },
+}
+
+/** Options on several lines keep some room between them. */
+export const LongOptions: Story = {
+  render: () => ({
+    components: { PrSelect },
+    setup: () => ({
+      options: [
+        { label: 'Collège Jean Moulin, 12 rue de la République, Saint-Étienne-du-Rouvray', value: '1' },
+        { label: 'Lycée professionnel Marie Curie, 4 avenue des Droits de l\'Homme', value: '2' },
+        { label: 'École Pasteur', value: '3' },
+      ],
+    }),
+    // The list as wide as a phone leaves it.
+    template: `
+      <component :is="'style'">.pr-select__content { max-width: 280px !important; }</component>
+      <div style="width: 280px;"><PrSelect label="Établissement" :options="options" /></div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('combobox'))
+    const items = await within(document.body).findAllByRole('option')
+    const [long, , short] = items.map(item => ({
+      above: item.querySelector('span')!.getBoundingClientRect().top - item.getBoundingClientRect().top,
+      height: item.offsetHeight,
+    }))
+    await expect(long.height).toBeGreaterThan(40)
+    // 8 px, a little less while the list grows in.
+    await expect(long.above).toBeGreaterThan(5)
+    if (matchMedia('(pointer: fine)').matches) await expect(short.height).toBe(36)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(canvasElement.closest('[aria-hidden="true"]')).toBeNull())
   },
 }

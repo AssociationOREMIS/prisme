@@ -4,6 +4,15 @@
  * of the stylesheet (prisme.css and prisme-scoped.css differ).
  */
 
+/* In the base layer and without weight: a class of the app on a cell (`text-right`, `py-6`) wins. As
+   utilities of Prisme, outside any layer, these won over it and the class did nothing. */
+@layer base {
+  :where(.pr-table) :is(td, th) {
+    padding: var(--pr-space-3);
+    text-align: left;
+  }
+}
+
 /* More columns on this side: the edge fades out (useScrollHint). A mask covers the header band and
    catches no click. On screen only: on paper the width is no longer the one that was measured. */
 @media screen {

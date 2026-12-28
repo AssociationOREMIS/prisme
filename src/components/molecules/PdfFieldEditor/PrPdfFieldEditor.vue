@@ -499,7 +499,7 @@ const fieldStyle = (field: PrPdfField) => ({
             :key="field.id"
             type="button"
             :data-pdf-field="field.id"
-            class="pr-pdf-field-editor__field pr:[--pr-handle:1rem] pr:pointer-coarse:[--pr-handle:2rem] pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:block pr:select-none pr:[container-type:size] pr:rounded-[2px] pr:border-2 pr:border-solid pr:border-[var(--pr-pdf-field-color)] pr:bg-[color-mix(in_srgb,var(--pr-pdf-field-color)_16%,white)] pr:p-0 pr:text-[#1b1c3a] pr:opacity-90 pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
+            class="pr-pdf-field-editor__field pr:[--pr-handle:1rem] pr:pointer-coarse:[--pr-handle:2rem] pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:block pr:select-none pr:[container-type:size] pr:rounded-[2px] pr:border-2 pr:border-[var(--pr-pdf-field-color)] pr:bg-[color-mix(in_srgb,var(--pr-pdf-field-color)_16%,white)] pr:p-0 pr:text-[#1b1c3a] pr:opacity-90 pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
             :class="[
               field.required === false ? 'pr:border-dashed' : '',
               readonly ? 'pr:cursor-default' : (selectedId === field.id ? 'pr-pdf-field-editor__field--selected pr:z-[3] pr:touch-none pr:shadow-[0_0_0_3px_color-mix(in_srgb,var(--pr-pdf-field-color)_35%,transparent)]' : ''),

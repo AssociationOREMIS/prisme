@@ -4,19 +4,79 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Prisme
 
-Prisme est la bibliothèque UI Vue 3 des applications web OREMIS.
+Prisme est la bibliothèque de composants Vue 3 des applications et des sites d'OREMIS : boutons, champs, tableaux, fenêtres, menus, éditeur de texte, lecture et signature de PDF. Tout est pensé pour l'accessibilité (RGAA, WCAG 2.2 AA), le téléphone et le thème sombre.
 
-La première version fournit une fondation compacte pour les interfaces métier :
-tokens CSS, thème clair, composants accessibles et API publique préfixée `Pr`.
+Chaque composant a sa page dans le menu de gauche, avec des exemples à essayer. Le [guide complet](https://github.com/AssociationOREMIS/prisme#readme) explique les réglages, et le [journal des versions](https://github.com/AssociationOREMIS/prisme/blob/main/CHANGELOG.md) ce qui a changé.
+
+## Installer
+
+```bash
+npm install @oremis/prisme@next
+```
+
+Gardez `@next` tant que la version 1.0.0 n'est pas sortie : sans lui, npm installe une ancienne version.
+
+Importez les polices et les styles une seule fois, dans le script de l'app :
 
 ```ts
-import { PrButton, PrCard, PrInput } from '@oremis/prisme'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 ```
 
+Sans `fonts.css`, le texte s'affiche avec la police de l'ordinateur.
+
+## Dans une app Vue
+
 ```vue
-<PrCard>
-  <PrInput v-model="name" label="Nom" />
-  <PrButton>Enregistrer</PrButton>
-</PrCard>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PrButton, PrCard, PrInput } from '@oremis/prisme'
+
+const name = ref('')
+</script>
+
+<template>
+  <PrCard>
+    <PrInput v-model="name" label="Nom" />
+    <PrButton>Enregistrer</PrButton>
+  </PrCard>
+</template>
 ```
+
+## Dans une page Laravel Blade
+
+Les composants s'écrivent directement dans la page. Vue doit alors savoir lire ces balises : ajoutez cet alias dans la configuration Vite de l'app (`vite.config.js` ou `vite.config.ts`, celui qui existe déjà), sinon la page reste vide.
+
+```ts
+resolve: {
+  alias: { vue: 'vue/dist/vue.esm-bundler.js' },
+},
+```
+
+```ts
+import { createApp } from 'vue'
+import { registerPrisme } from '@oremis/prisme/blade'
+
+const app = createApp({})
+
+// Chaque composant est chargé seulement sur les pages qui l'utilisent.
+registerPrisme(app)
+app.mount('#app')
+```
+
+```blade
+<div id="app">
+    <pr-input name="name" label="Nom"></pr-input>
+    <pr-button type="submit">Enregistrer</pr-button>
+</div>
+```
+
+## Les entrées à part
+
+- `@oremis/prisme/editor` : l'éditeur de texte `PrRichTextEditor`, qui demande les paquets tiptap.
+- `@oremis/prisme/pdf` : lire, préparer et signer un PDF, qui demande `pdfjs-dist`.
+- `@oremis/prisme/styles-scoped.css` : les styles pour une page qui a déjà un autre framework CSS, comme Bootstrap.
+
+## Pour un site public
+
+Ajoutez `data-pr-brand="charte"` sur la balise `<html>` pour les couleurs de la charte OREMIS. La page « Modèles / Site public » montre des pages complètes à reprendre.

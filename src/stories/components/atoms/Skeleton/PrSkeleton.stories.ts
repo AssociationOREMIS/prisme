@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, within } from 'storybook/test'
 import { PrSkeleton } from '../../../../components/atoms/Skeleton'
 import '../../../stories.css'
 
@@ -36,4 +37,25 @@ export const CardLoading: Story = {
       </div>
     `,
   }),
+}
+
+// A class gives the placeholder another size: one of Prisme, or one of the app, whose Tailwind utilities are in a layer.
+export const SizedByClass: Story = {
+  render: () => ({
+    components: { PrSkeleton },
+    template: `
+      <component is="style">@layer utilities { .app-h-10 { height: 2.5rem; } }</component>
+      <PrSkeleton data-testid="default" />
+      <PrSkeleton data-testid="prisme" class="pr:size-8 pr:rounded-[var(--pr-radius-sm)]" />
+      <PrSkeleton data-testid="app" class="app-h-10" />
+      <PrSkeleton data-testid="circle" variant="circle" />
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const styleOf = (id: string) => getComputedStyle(within(canvasElement).getByTestId(id))
+    await expect(styleOf('default').height).toBe('64px')
+    await expect([styleOf('prisme').width, styleOf('prisme').height]).toEqual(['32px', '32px'])
+    await expect(styleOf('app').height).toBe('40px')
+    await expect([styleOf('circle').width, styleOf('circle').height]).toEqual(['32px', '32px'])
+  },
 }

@@ -46,6 +46,14 @@ function mountUpload(props: Record<string, unknown>, template = '') {
 }
 
 describe('PrFileUpload', () => {
+  it('shows that a required file is required, and says it in the description of the drop zone', () => {
+    const wrapper = mount(PrFileUpload, { props: { label: 'Pièce', required: true } })
+    const describedBy = wrapper.find('.pr-file-upload__dropzone').attributes('aria-describedby') ?? ''
+
+    expect(wrapper.find('.pr-label__required').exists()).toBe(true)
+    expect(describedBy.split(' ').map(id => wrapper.find(`[id="${id}"]`).text())).toContain('Obligatoire')
+  })
+
   it('without the new props, shows no thumbnail, no grip and keeps its small remove buttons', () => {
     const { wrapper } = mountUpload({ files: [image('plan.png'), pdf('note.pdf')], attrs: {} })
 

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
+import { PrInput } from '../../../../components/atoms/Input'
 import { PrCombobox } from '../../../../components/molecules/Combobox'
 import '../../../stories.css'
 
@@ -360,5 +361,186 @@ export const EmptiedByHand: Story = {
     await waitFor(() => expect(country).toHaveValue('Belgique'))
     await expect(filter).toHaveValue('')
     await expect(data()).toEqual({ filter: '', country: 'be' })
+  },
+}
+
+/** In a narrow column the first choice does not make the field grow, and the arrow stays at its end. */
+export const TagsInNarrowColumn: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({
+      options: [...options, { label: 'camille.martin.antenne-de-lyon@oremis.example', value: 'long' }],
+      value: ref(['fr']),
+      several: ref(['fr', 'be', 'long']),
+    }),
+    template: `
+      <div style="display: grid; gap: 1rem; width: 281px;">
+        <PrCombobox label="Vide" multiple :options="options" />
+        <PrCombobox v-model="value" label="Une ville" multiple :options="options" />
+        <PrCombobox v-model="several" label="Plusieurs" multiple :options="options" />
+        <PrCombobox v-model="several" label="Verrouillé" multiple disabled :options="options" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const boxes = [...canvasElement.querySelectorAll<HTMLElement>('.pr-combobox__anchor')]
+    const [empty, one, several] = boxes.map(box => box.getBoundingClientRect())
+    await expect(Math.abs(one.height - empty.height)).toBeLessThanOrEqual(1)
+    await expect(several.height).toBeGreaterThan(one.height)
+    for (const box of boxes) {
+      const { right } = box.getBoundingClientRect()
+      await expect(right - box.querySelector('.pr-combobox__trigger')!.getBoundingClientRect().right).toBeLessThan(12)
+      for (const tag of box.querySelectorAll('.pr-combobox__tag')) {
+        await expect(tag.getBoundingClientRect().right).toBeLessThan(right)
+      }
+    }
+  },
+}
+
+/** Locked, the field looks like a locked text field. */
+export const Disabled: Story = {
+  render: () => ({
+    components: { PrCombobox, PrInput },
+    setup: () => ({ options }),
+    template: `
+      <div class="story-column">
+        <PrInput label="Ville" model-value="Bruxelles" disabled />
+        <PrCombobox label="Pays" model-value="be" disabled :options="options" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const text = getComputedStyle(canvas.getByLabelText('Ville'))
+    const combobox = canvas.getByLabelText('Pays')
+    await expect(getComputedStyle(combobox).color).toBe(text.color)
+    await expect(getComputedStyle(combobox.closest('.pr-combobox__anchor')!).backgroundColor).toBe(text.backgroundColor)
+  },
+}
+
+/** Options on several lines keep some room between them. */
+export const LongOptions: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({
+      options: [
+        { label: 'Collège Jean Moulin, 12 rue de la République, Saint-Étienne-du-Rouvray', value: '1' },
+        { label: 'Lycée professionnel Marie Curie, 4 avenue des Droits de l\'Homme', value: '2' },
+        { label: 'École Pasteur', value: '3' },
+      ],
+    }),
+    template: '<div style="width: 280px;"><PrCombobox label="Établissement" :options="options" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('combobox'))
+    const items = await within(document.body).findAllByRole('option')
+    const heights = items.map((item) => {
+      const range = document.createRange()
+      range.selectNodeContents(item)
+      const text = range.getBoundingClientRect()
+      return { above: text.top - item.getBoundingClientRect().top, box: item.offsetHeight }
+    })
+    await expect(heights[0].box).toBeGreaterThan(40)
+    // 8 px, a little less while the list grows in.
+    await expect(heights[0].above).toBeGreaterThan(5)
+    // One line: as high as before.
+    if (matchMedia('(pointer: fine)').matches) await expect(heights[2].box).toBe(36)
+  },
+}
+
+const people = Array.from({ length: 1500 }, (_, index) => ({ label: `Bénévole ${index + 1}`, value: `v${index + 1}` }))
+
+/** A very long list: its first options only, the choice always among them, and every option found by typing. */
+export const LongList: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({ people, value: ref('v1200') }),
+    template: '<div class="story-column"><PrCombobox v-model="value" label="Bénévole" :options="people" /><p data-testid="value">{{ value }}</p></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole<HTMLInputElement>('combobox', { name: 'Bénévole' })
+    const shown = () => [...document.querySelectorAll('[role="option"]')].map(option => option.textContent?.trim())
+
+    await userEvent.click(input)
+    await waitFor(() => expect(shown()).toHaveLength(201))
+    await expect(shown()[0]).toBe('Bénévole 1200')
+    await expect(document.querySelector('.pr-combobox__more')).toHaveTextContent('Seuls les 200 premiers choix sont affichés')
+    await waitFor(() => expect(canvas.getAllByRole('status')[0]).toHaveTextContent('Seuls les 200 premiers choix'))
+
+    await userEvent.keyboard('benevole 149')
+    // « Bénévole 149 », then 1490 to 1499, without the accents.
+    await waitFor(() => expect(shown()).toHaveLength(11))
+    await expect(document.querySelector('.pr-combobox__more')).toBeNull()
+    await waitFor(() => expect(canvas.getAllByRole('status')[0]).toHaveTextContent('11 résultats'), { timeout: 2000 })
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect(canvas.getByTestId('value')).toHaveTextContent('v1490')
+    await waitFor(() => expect(input).toHaveValue('Bénévole 1490'))
+    await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull())
+
+    // Closed, the first letter opens the list and already counts.
+    input.setSelectionRange(0, input.value.length)
+    await userEvent.keyboard('7')
+    await waitFor(() => expect(shown()[0]).toBe('Bénévole 7'))
+    await userEvent.keyboard('77{Enter}')
+    await expect(canvas.getByTestId('value')).toHaveTextContent('v777')
+  },
+}
+
+/** Several choices in a long list: typing and unticking act on the option the person sees. */
+export const LongListMultiple: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => ({ people, value: ref(['v1200']) }),
+    template: '<div class="story-column"><PrCombobox v-model="value" multiple label="Bénévoles" :options="people" /><p data-testid="value">{{ value.join(",") }}</p></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const input = canvas.getByRole<HTMLInputElement>('combobox', { name: 'Bénévoles' })
+    const value = canvas.getByTestId('value')
+    const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+    const firstOption = () => options()[0]?.textContent?.trim()
+    const highlighted = () => document.querySelector('[role="option"][data-highlighted]')?.textContent?.trim()
+
+    // The choice comes first on opening, and stays there once unticked: a second click ticks it again.
+    await userEvent.click(input)
+    await waitFor(() => expect(firstOption()).toBe('Bénévole 1200'))
+    await userEvent.click(options()[0])
+    await waitFor(() => expect(value).toBeEmptyDOMElement())
+    await expect(firstOption()).toBe('Bénévole 1200')
+    await expect(highlighted()).toBe('Bénévole 1200')
+    await userEvent.click(options()[0])
+    await waitFor(() => expect(value).toHaveTextContent(/^v1200$/))
+
+    // A broad search shows its results only: Enter adds the first one, the choice stays.
+    input.focus()
+    await userEvent.keyboard('bene')
+    await waitFor(() => expect(firstOption()).toBe('Bénévole 1'))
+    await expect(options()).toHaveLength(200)
+    await waitFor(() => expect(highlighted()).toBe('Bénévole 1'))
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(value).toHaveTextContent(/^v1200,v1$/))
+  },
+}
+
+/** The options arrive while the person types: what they typed still filters them. */
+export const LongListLoadedLate: Story = {
+  render: () => ({
+    components: { PrCombobox },
+    setup: () => {
+      const options = ref<typeof people>([])
+      return { options, value: ref(''), load: () => { options.value = people } }
+    },
+    template: '<div class="story-column"><PrCombobox v-model="value" label="Bénévole" :options="options" /><button type="button" data-testid="load" @click="load">Charger</button><p data-testid="value">{{ value }}</p></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Bénévole' }))
+    await userEvent.keyboard('149')
+    canvas.getByTestId<HTMLButtonElement>('load').click()
+    await waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(12))
+    await waitFor(() => expect(document.querySelector('[role="option"][data-highlighted]')).toHaveTextContent('Bénévole 149'))
+    await userEvent.keyboard('{Enter}')
+    await expect(canvas.getByTestId('value')).toHaveTextContent('v149')
   },
 }

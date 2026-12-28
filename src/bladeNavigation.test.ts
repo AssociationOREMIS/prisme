@@ -2,7 +2,9 @@
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type MockInstance } from 'vitest'
 import { registerPrisme } from './blade'
+import PrButton from './components/atoms/Button/PrButton.vue'
 import PrLink from './components/atoms/Link/PrLink.vue'
+import PrCheckboxGroup from './components/molecules/CheckboxGroup/PrCheckboxGroup.vue'
 import { documentLoader } from './bladeNavigation'
 
 // navigation: 'swap' (the default) replaces the page's #app without reloading: the shell keeps its components
@@ -79,6 +81,7 @@ afterEach(() => {
   mountedApp?.unmount()
   mountedApp = null
   document.body.innerHTML = ''
+  sessionStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -1021,5 +1024,295 @@ describe("registerPrisme navigation: 'swap', feedback and touch", () => {
     await settle()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(document.querySelector('main h1')?.textContent).toBe('Regions')
+  })
+})
+
+describe("registerPrisme navigation: 'swap', a session that has ended", () => {
+  const signInPage = pageHtml('Connexion', '<div data-prisme-signed-out><h1>Connectez-vous</h1><form method="POST" action="/login"><input name="email"><button id="sign-in">Entrer</button></form></div>')
+
+  it('keeps the filled form when it leads to the sign-in page, and renews it once signed in', async () => {
+    // Laravel 13 takes a same-origin POST without a CSRF error: a redirect to the login, no 419.
+    const routes: Record<string, Answer> = {
+      'POST /regions': { redirectTo: '/login' },
+      'GET /': { html: signInPage },
+      'GET /login': { html: signInPage },
+    }
+    const fetchMock = stubFormServer(routes)
+    mountFirstPage(regionForm)
+    nameField().value = 'mon long texte'
+    const failed = vi.fn()
+    document.addEventListener('prisme:submit-failed', failed, { once: true })
+
+    submit('#save')
+    await settle()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(nameField().value).toBe('mon long texte')
+    expect(location.pathname).toBe('/')
+    expect(notice()?.querySelector('a')?.textContent).toBe('Se reconnecter dans un nouvel onglet')
+    expect(failed.mock.calls[0][0].detail).toMatchObject({ status: 419, redirected: false })
+
+    // Back without signing in: the page of the form still answers with the sign-in page.
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(notice()?.textContent).toContain('Votre session a pris fin')
+
+    routes['GET /'] = { html: pageHtml('Nouvelle region', regionForm.replace('csrf-1', 'csrf-2')) }
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(notice()?.textContent).toContain('vous pouvez renvoyer')
+    expect(document.querySelector<HTMLInputElement>('input[name="_token"]')!.value).toBe('csrf-2')
+  })
+
+  it('shows the sign-in page again after a refused sign-in, and any page without the mark', async () => {
+    const routes: Record<string, Answer> = { 'POST /login': { redirectTo: '/login' }, 'GET /login': { html: signInPage } }
+    stubFormServer(routes)
+    history.replaceState(null, '', '/login')
+    mountFirstPage('<div data-prisme-signed-out><form method="POST" action="/login"><button id="sign-in">Entrer</button></form></div>')
+
+    submit('#sign-in')
+    await settle()
+
+    expect(notice()).toBeNull()
+    expect(document.querySelector('main h1')?.textContent).toBe('Connectez-vous')
+
+    mountedApp?.unmount()
+    routes['POST /regions'] = { redirectTo: '/login' }
+    routes['GET /login'] = { html: signInPage.replace('data-prisme-signed-out', '') }
+    mountFirstPage(regionForm)
+    submit('#save')
+    await settle()
+    expect(notice()).toBeNull()
+    expect(document.querySelector('main h1')?.textContent).toBe('Connectez-vous')
+  })
+
+  it('keeps the filled form when the session ended on an SSO of another site, without sending it again', async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit = {}) => {
+      if (init.redirect !== 'manual') throw new TypeError('Failed to fetch')
+      return Object.defineProperty(new Response(null), 'type', { value: 'opaqueredirect' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const native = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+    nameField().value = 'mon long texte'
+
+    submit('#save')
+    await settle()
+
+    expect(native).not.toHaveBeenCalled()
+    expect(nameField().value).toBe('mon long texte')
+    expect(notice()?.textContent).toContain('Votre session a pris fin')
+  })
+
+  it('leaves to the browser a form that leads to another site while its own page still opens', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit = {}) => {
+      if (init.method === 'POST') throw new TypeError('Failed to fetch')
+      return new Response(pageHtml('Nouvelle region', regionForm), { headers: { 'content-type': 'text/html' } })
+    }))
+    const native = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(native).toHaveBeenCalledOnce()
+    expect(notice()).toBeNull()
+  })
+})
+
+describe("registerPrisme navigation: 'swap', the button of the app", () => {
+  it('never puts back the aria-disabled of a loading state the app has released', async () => {
+    stubFormServer({ 'POST /regions': { status: 409, html: laravelError(409, 'Deja pris.') } })
+    const sending = ref(false)
+    const release = () => { sending.value = false }
+    document.addEventListener('prisme:submit-failed', release)
+    onTestFinished(() => document.removeEventListener('prisme:submit-failed', release))
+    document.body.innerHTML = '<div id="app"><main><app-form></app-form></main></div>'
+    const app = createApp({})
+    app.component('AppForm', defineComponent({
+      setup: () => () => h('form', { method: 'POST', action: '/regions' }, h(PrButton, { id: 'send', type: 'submit', loading: sending.value }, () => 'Envoyer')),
+    }))
+    registerPrisme(app, { prefetch: false, preload: false, transitions: false, measure: false })
+    app.mount('#app')
+    mountedApp = app
+    const button = document.getElementById('send') as HTMLButtonElement
+
+    // A real click lets Vue render between the handler of the form and the one of Prisme.
+    sending.value = true
+    await nextTick()
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    button.form!.requestSubmit()
+    await settle()
+
+    expect(notice()).not.toBeNull()
+    expect(button.hasAttribute('aria-disabled')).toBe(false)
+  })
+})
+
+describe("registerPrisme navigation: 'swap', where the page is after a form", () => {
+  const sendForm = async (answer: string, path = '/create') => {
+    stubFormServer({ 'POST /regions': { redirectTo: path }, [`GET ${path}`]: { html: pageHtml('Nouvelle region', answer) } })
+    history.replaceState(null, '', '/create')
+    mountFirstPage(regionForm)
+    mountedApp!.component('PrCheckboxGroup', PrCheckboxGroup)
+    submit('#save')
+    await settle()
+  }
+
+  it('goes to the message marked data-prisme-focus, unless a field is in error', async () => {
+    await sendForm('<p id="done" data-prisme-focus>Bien envoye</p><input id="name">')
+    expect(document.activeElement?.id).toBe('done')
+    mountedApp!.unmount()
+
+    await sendForm('<p id="done" data-prisme-focus>Bien envoye</p><input id="name" aria-invalid="true">')
+    expect(document.activeElement?.id).toBe('name')
+  })
+
+  it('stays where it is without the mark', async () => {
+    await sendForm('<p id="done">Bien envoye</p>')
+    expect(document.activeElement?.tagName).toBe('MAIN')
+  })
+
+  it('focuses the first control of a group in error', async () => {
+    await sendForm('<pr-checkbox-group label="Jours" error="Choisissez un jour" :options="[{ label: \'Lundi\', value: \'1\' }]"></pr-checkbox-group><input id="name" aria-invalid="true">')
+    const group = document.querySelector('[aria-invalid="true"]')!
+    expect(group.id).not.toBe('name')
+    expect(group.contains(document.activeElement)).toBe(true)
+  })
+})
+
+describe("registerPrisme navigation: 'swap', scroll positions", () => {
+  let scrollY = 0
+  const read = (position: number) => {
+    scrollY = position
+    window.dispatchEvent(new Event('scroll'))
+  }
+
+  beforeEach(() => {
+    scrollY = 0
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollY)
+    scrollTo.mockImplementation(((x: number | ScrollToOptions, y?: number) => { read(typeof x === 'object' ? x.top! : y!) }) as typeof window.scrollTo)
+  })
+
+  it('opens a reloaded page where it was read, once it is tall enough', async () => {
+    let grow!: () => void
+    vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { grow = callback } observe() {} disconnect() {} })
+    mountFirstPage('<h1>Accueil</h1>')
+    read(900)
+    window.dispatchEvent(new Event('pagehide'))
+    mountedApp!.unmount()
+
+    let height = 300
+    scrollY = 0
+    scrollTo.mockImplementation(((options: ScrollToOptions) => { scrollY = Math.min(options.top!, height) }) as typeof window.scrollTo)
+    mountFirstPage('<h1>Accueil</h1>')
+    await settle()
+    expect(scrollY).toBe(300)
+    height = 2000
+    grow()
+    expect(scrollY).toBe(900)
+  })
+
+  it('keeps the reading position when the page is reloaded again before it is tall enough', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    mountFirstPage('<h1>Accueil</h1>')
+    read(900)
+    window.dispatchEvent(new Event('pagehide'))
+    mountedApp!.unmount()
+
+    let height = 300
+    scrollTo.mockImplementation(((options: ScrollToOptions) => read(Math.min(options.top!, height))) as typeof window.scrollTo)
+    scrollY = 0
+    mountFirstPage('<h1>Accueil</h1>')
+    await settle()
+    expect(scrollY).toBe(300)
+    window.dispatchEvent(new Event('pagehide'))
+    mountedApp!.unmount()
+
+    height = 2000
+    scrollY = 0
+    mountFirstPage('<h1>Accueil</h1>')
+    await settle()
+    expect(scrollY).toBe(900)
+
+    // Back where it was, the page records what is read again.
+    read(1200)
+    window.dispatchEvent(new Event('pagehide'))
+    mountedApp!.unmount()
+    scrollY = 0
+    mountFirstPage('<h1>Accueil</h1>')
+    await settle()
+    expect(scrollY).toBe(1200)
+  })
+
+  it('goes back to the top after an anchor followed without scrolling first', async () => {
+    stubServer({ '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') } })
+    // The browser only tells about a scroll that moves the page.
+    scrollTo.mockImplementation(((x: number | ScrollToOptions, y?: number) => {
+      const top = typeof x === 'object' ? x.top! : y!
+      if (top !== scrollY) read(top)
+    }) as typeof window.scrollTo)
+    const followAnchorAndGoBack = async () => {
+      location.hash = '#sec'
+      read(2323)
+      await settle()
+      history.back()
+      await settle()
+    }
+
+    mountFirstPage('<h1>Accueil</h1><a id="to-users" href="/users">Benevoles</a>')
+    await followAnchorAndGoBack()
+    expect(scrollY).toBe(0)
+
+    click('#to-users')
+    await settle()
+    expect(document.title).toBe('Benevoles')
+    await followAnchorAndGoBack()
+    expect(scrollY).toBe(0)
+  })
+
+  it('opens a new page at the top, not where another was read', async () => {
+    mountFirstPage('<h1>Accueil</h1>')
+    read(900)
+    window.dispatchEvent(new Event('pagehide'))
+    mountedApp!.unmount()
+
+    history.pushState(null, '', '/other')
+    scrollY = 0
+    mountFirstPage('<h1>Autre</h1>')
+    await settle()
+    expect(scrollY).toBe(0)
+  })
+
+  it('finds each page again with Back then Forward, and each side of an anchor', async () => {
+    stubServer({
+      '/': { html: pageHtml('Accueil', '<h1>Accueil</h1>') },
+      '/users': { html: pageHtml('Benevoles', '<h1>Liste</h1>') },
+    })
+    mountFirstPage('<h1>Accueil</h1><a id="to-users" href="/users">Benevoles</a>')
+    read(900)
+    click('#to-users')
+    await settle()
+    expect(scrollY).toBe(0)
+    read(700)
+
+    history.back()
+    await settle()
+    expect(document.title).toBe('Accueil')
+    expect(scrollY).toBe(900)
+    history.forward()
+    await settle()
+    expect(document.title).toBe('Benevoles')
+    expect(scrollY).toBe(700)
+
+    location.hash = '#sec'
+    read(2323)
+    await settle()
+    history.back()
+    await settle()
+    expect(scrollY).toBe(700)
+    history.forward()
+    await settle()
+    expect(scrollY).toBe(2323)
   })
 })

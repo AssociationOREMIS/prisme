@@ -14,9 +14,12 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - **Nouvelle option `menu-until="tablet"`** (`PrNavbar variant="floating"`) : garde le menu mobile jusqu'a 1024 px, pour une barre dont les liens passent sur deux lignes sur une tablette. Par defaut (`phone`), le menu s'arrete toujours a 780 px.
 - Nouveaux textes `carousel.pause` et `carousel.resume` dans les messages, en francais et en anglais.
 - Nouvelle option `stacked` de `PrTable` (desactivee par defaut) : dans moins de 48rem de large, chaque ligne devient une carte, et ses boutons restent toujours visibles. `data-label` sur une cellule affiche le nom de sa colonne dans la carte.
+- Nouveaux textes `combobox.more` et `fileUpload.required` dans les messages, en francais et en anglais.
+- **Nouvelle option `position="top-right"`** (`PrToastProvider`, `bottom-right` par defaut) : place les toasts en haut a droite, sous la navbar, quand le coin du bas est deja pris, par exemple par le bouton d'envoi d'un chat. Les variables CSS `--pr-toast-offset-top` et `--pr-toast-offset-bottom` reglent la distance au bord.
 
 ### Corrections
 
+- Le bouton `secondary` a de nouveau son contour, en clair et en sombre : sur une carte, il se lisait comme un simple texte.
 - **Changement de comportement** - Navigation sans rechargement : quand le serveur repond a un formulaire par une erreur (403, 409, 413, 429, 500...), la page et le formulaire rempli restent en place, avec un message, au lieu d'etre remplaces par la page d'erreur. Le texte du serveur (`abort(403, '...')`) est repris, sauf les textes par defaut de Laravel, remplaces par une phrase plus claire ; apres une erreur 500, le message invite a verifier avant de renvoyer et un lien ouvre la page d'erreur dans un nouvel onglet.
 - **A faire en passant a cette version** - Un composant qui bloque lui-meme son bouton a l'envoi (`@submit="sending = true"` avec `:loading="sending"`) doit retirer cet etat, ou le remettre a `false` sur l'evenement `prisme:submit-failed` : la page n'etant plus remplacee apres une erreur, le bouton resterait bloque. Prisme montre deja le bouton occupe pendant l'envoi.
 - Quand un formulaire est accepte mais que la page suivante repond par une erreur (404 apres une suppression, par exemple), le message dit que l'envoi est parti et invite a verifier avant de recommencer, avec un lien vers cette page.
@@ -90,6 +93,62 @@ Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement 
 - `PrWorkspace` : si l'ecran s'elargit pendant que le dossier est ouvert, le focus n'est plus perdu quand il etait sur le bouton de fermeture : il passe au volet du dossier.
 - `PrWorkspace` : le dossier rouvert sur telephone reprend la ou la lecture s'etait arretee, au lieu de revenir tout en haut.
 - `PrWorkspace` : le seuil `breakpoint` grandit avec la taille de texte choisie dans le navigateur (1080 px a 150 % au lieu de 720). Le deuxieme volet ne sort plus de l'ecran avec un texte agrandi. Rien ne change a la taille normale.
+- La remise a zero des boutons et des champs natifs (`button`, `input`, `textarea`, `select`) est maintenant dans `@layer base` : les classes Tailwind d'une app (bordure, fond, taille du texte) s'appliquent de nouveau a ses propres boutons et champs. Les composants Prisme ne changent pas, sauf un champ qui porte une classe de l'app : `font-mono` sur un `<pr-input>` s'applique maintenant. `styles-scoped.css` ne change pas.
+- En theme sombre, les ombres (`--pr-shadow-xs`, `--pr-shadow-sm`, `--pr-shadow-md`) sont noires et plus marquees : un menu ou une fenetre se detache mieux de ce qu'il recouvre. Le theme clair ne change pas.
+- Les aides, les erreurs et les descriptions des champs, des choix, des etapes, des listes et de la grille d'evaluation ont un interligne de 1,5 au lieu de 1,25, plus facile a suivre pour un lecteur dyslexique. Les libelles, badges et boutons ne changent pas.
+- `PrPagination` : la page courante est enfin remplie en bleu avec un texte blanc, au lieu d'un simple contour.
+- `PrButton` : le variant `link` n'a plus de marge sur les cotes et s'aligne avec le texte autour de lui. Un bouton a icone seule prend bien la taille de 44 px demandee dans `PrImageAnnotator` et `PrPdfFieldEditor`.
+- `PrToggleGroup` : le bloc bleu est exactement derriere l'element choisi, il ne touche plus son voisin.
+- `PrListItem` (actif) et `PrCommand` (ligne active au clavier) : le fond colore prevu s'affiche.
+- `PrNavigationMenu` vertical : chaque lien fait au moins 44 px de haut, avec un texte de taille normale.
+- `PrFileUpload` desactive : le curseur montre que la zone est indisponible. `PrRubric` : les points du niveau choisi ne restent plus gris. `PrPdfFieldEditor` et `PrPdfFieldFiller` : les champs facultatifs ont bien un contour en pointilles.
+- `PrTabs` et `PrStepper` : quand la barre defile (telephone), elle s'ouvre sur l'onglet ou l'etape en cours, et le suit a chaque changement, sans faire bouger la page.
+- `PrStepper` horizontal : les etapes se partagent la largeur, le trait va jusqu'au rond suivant, les descriptions ne se collent plus, et les textes commencent sous leur rond.
+- `PrTabs` : le cadre de focus au clavier est complet, il n'est plus coupe en haut et en bas.
+- `PrSkeleton` : une classe de taille (`h-10`, `pr:h-6`...) l'emporte sur la taille par defaut. Les lignes de chargement de `PrDataTable` ont presque la hauteur des vraies lignes.
+- `PrNavbar` flottante : le menu de l'utilisateur (`PrNavbarUserMenu`) est lisible sans CSS dans l'app, il etait blanc sur blanc.
+- `PrTable` : une classe de l'app sur une cellule (`text-right`, `text-center`, `py-6`) l'emporte sur l'alignement et la marge par defaut, sans `!`.
+- Un test verifie, sur toutes les stories et tous les composants, qu'une classe ajoutee a un element n'est pas annulee par une autre classe `pr:` du meme element.
+- `PrFileUpload` : un champ obligatoire affiche l'asterisque rouge, et les lecteurs d'ecran annoncent « Obligatoire ».
+- `PrErrorSummary` : les liens menent au champ visible (liste, radios, cases, fichier, etiquettes), jamais a un champ cache, et trouvent aussi les lignes repetees (`sections.1.title`, `docs.1`, `rows.1.tags`). `usePrForm` ne place plus le focus sur un champ cache non plus.
+- `PrSelect`, `PrCheckbox`, `PrSwitch`, `PrRadioGroup` et `PrFileUpload` : quand le navigateur refuse un champ obligatoire oublie plus haut dans la page, le champ et son libelle restent visibles sous la barre de navigation collante.
+- `PrSelect` : une valeur sur deux lignes ne touche plus le cadre. La hauteur sur une ligne ne change pas.
+- `PrSelect` et `PrCombobox` : les options sur plusieurs lignes sont mieux separees, et chaque option fait au moins 44 px de haut sur ecran tactile.
+- `PrCombobox` : un champ desactive est grise comme un `PrInput` desactive.
+- `PrCombobox` multiple et `PrTagInput` : le champ ne grandit plus des le premier choix dans une colonne etroite ; dans `PrCombobox`, la croix et la fleche restent a droite.
+- **Changement de comportement** - `PrCombobox` : au-dela de 200 options chargees dans la page, seuls les 200 premiers resultats sont affiches, avec une phrase qui invite a taper pour trouver les autres. A l'ouverture, les choix deja faits sont toujours dans la liste. Les listes plus courtes et `search-url` ne changent pas.
+- Navigation sans rechargement : recharger une page, ou y revenir depuis une page chargee en entier, la rouvre la ou elle etait lue, meme si ses composants arrivent un peu apres ou si on la recharge deux fois de suite. Avant, elle s'ouvrait tout en haut.
+- Navigation sans rechargement : « Suivant » retrouve la position de lecture, et « Précédent » apres une ancre de la page (un sommaire par exemple) revient a l'endroit d'avant, meme si la page n'avait pas encore defile.
+- Navigation sans rechargement : apres l'envoi d'un formulaire, un message marque `data-prisme-focus` est amene a l'ecran et recoit le focus, sauf si un champ est en erreur. Sans l'attribut, rien ne change.
+- Navigation sans rechargement : apres un formulaire refuse, le focus va au premier controle d'un groupe en erreur (`PrCheckboxGroup`) au lieu de rester en haut du contenu.
+- Navigation sans rechargement : un bouton que l'app bloque elle-meme a l'envoi (`:loading="sending"`) et libere sur `prisme:submit-failed` redevient utilisable. Prisme lui remettait `aria-disabled="true"`, et il ne repondait plus a la souris ni au doigt.
+- Navigation sans rechargement : une session finie ne fait plus perdre la saisie quand Laravel 13 redirige vers la connexion au lieu de repondre 419. Marquez la page de connexion de l'app `data-prisme-signed-out` : le formulaire reste rempli, avec un lien pour se reconnecter. Pour une redirection directe vers un SSO d'un autre site, c'est automatique, et le formulaire n'est plus envoye une deuxieme fois.
+- **Un toast affiche pendant qu'une fenetre est ouverte n'est plus cache aux lecteurs d'ecran**, et la touche F8 mene a ses boutons depuis la fenetre. Une fois le toast ferme, on reprend la ou on en etait : le champ garde le focus apres un clic sur le toast, et le retrouve apres une fermeture au clavier.
+- **Les toasts ne se recouvrent plus** : les messages de la page (`<pr-toast>`) et ceux de `usePrToast` s'empilent dans le meme coin, le plus recent pres du bord.
+- Les toasts se decalent tout seuls pour ne pas recouvrir `PrFab` et `PrQuickExit` quand ils apparaissent.
+- **Changement de comportement** - `PrDialog` : a l'ouverture, le focus va sur le champ marque `autofocus`, sinon sur le premier champ, au lieu de la croix. Dans un `PrRadioGroup` ou un `PrToggleGroup`, il va sur le choix coche, sinon sur le premier. Il ne va jamais sur un bouton comme « Supprimer ». Sur un ecran tactile, c'est la fenetre qui le recoit, pour que le clavier ne s'ouvre pas tout seul. Sans champ, ou si le premier est plus bas que la partie visible, il reste sur la croix. Un champ marque `autofocus` est, lui, amene a l'ecran. Une app qui ecoute `@open-auto-focus` et appelle `preventDefault()` decide elle-meme.
+- `PrPdfFieldFiller` : sur ordinateur, on peut taper des l'ouverture d'un champ texte. Pour une signature, le focus va sur l'onglet choisi (« Dessiner » par defaut) au lieu de la croix.
+- `PrSheet` et `PrAlertDialog` transmettent enfin `class`, les attributs et les evenements (`@interact-outside`, `@escape-key-down`, `@close-auto-focus`...) a leur panneau, comme `PrDialog`. `PrSheet` sans `description` n'affiche plus d'avertissement dans la console.
+- `PrHoverCard` : une carte plus haute que l'ecran s'arrete au bord et son contenu defile.
+- `PrRichTextEditor` : une image dont le texte alternatif est ecrit part avec le formulaire, meme sans avoir presse « Insérer l'image ». Elle etait perdue sans un mot. Elle se place apres le texte selectionne, sans le remplacer. Sans texte alternatif, l'envoi attend et le message s'affiche, meme dans un formulaire `novalidate` ou depuis les onglets « Aperçu » et « Code HTML ».
+- `PrRichTextEditor` : la description d'une image s'enregistre sur la bonne image, meme si le texte a change pendant que le panneau etait ouvert. Le panneau se ferme si l'image est supprimee.
+- `PrRichTextEditor` : le message d'un lien ou d'une video refuses disparait des que le texte est modifie.
+- `PrRichTextEditor` et `PrMediaPlayer` : le champ « Code HTML » et les listes de vitesse et de sous-titres passent a 16 px au doigt, l'iPhone ne zoome plus dans la page.
+- `PrPdfViewer` : la page affichee est annoncee aux lecteurs d'ecran quand on la change avec les boutons, le champ ou une miniature, et une fois le document ouvert. Rien n'est annonce pendant un defilement a la main.
+- `PrSignaturePad` : en contraste eleve, la zone de dessin et l'apercu gardent leur papier blanc, la signature reste visible.
+- `PrTabs` : en contraste eleve, l'onglet actif de la variante `pills` se distingue des autres.
+- `PrColorPicker` : sur un petit telephone (320 px), la palette et le bouton « Appliquer » ne depassent plus de l'ecran. Les couleurs retrecissent un peu, toujours 11 par ligne. Rien ne change quand la place suffit.
+- Tests : chaque story est aussi affichee sur un ecran de 320 et de 390 px, et la page ne doit pas defiler de cote.
+- Tests : le paquet construit est essaye comme dans une app avant chaque publication et sur chaque PR (page Blade construite et ouverte, tous les chemins importes, aucun type perdu dans les declarations) avec `npm run check:package`.
+- Tests : la CI refuse une dependance installee avec Prisme qui a une faille grave (`npm audit --omit=dev --audit-level=high`).
+- Outils : `npm run compare:stories -- main` montre les differences d'apparence d'une vingtaine de stories entre `main` et le dossier de travail, en clair et en sombre, a 390 et 1280 px.
+- Outils : `npm run test:firefox` et `npm run test:webkit` jouent les stories dans un autre navigateur. Un workflow a lancer a la main fait de meme sur GitHub.
+- README : nouvelle section « Classes stables », la liste des classes `pr-*` que les apps peuvent ecrire dans leur HTML ou cibler dans leur CSS et leurs tests. Un test echoue si l'une disparait. Les autres classes `pr-*` ne font plus partie de l'API promise et peuvent changer dans une version mineure.
+- README : nouvelle section « Changer une couleur de Prisme », avec le selecteur qui marche dans les apps (`html[data-pr-theme]`) et le cas de la charte. Un simple `:root` ne suffit pas quand le CSS de Prisme est charge apres celui de l'app.
+- README : l'installation demande `@oremis/prisme@next` tant que la 1.0.0 n'est pas sortie (sans `@next`, npm installe la 0.23.0).
+- README : le guide Laravel Blade donne l'alias de Vue a ajouter dans la configuration Vite de l'app (`vite.config.js` ou `vite.config.ts`), sans lequel la page reste vide, et ses exemples chargent aussi les polices (`fonts.css`).
+- README : ajout d'un sommaire, et correction de ce que `styles.css` change dans toute la page et de ce que verifie la CI.
+- Storybook : la page d'introduction est reecrite (installation avec les polices, app Vue, page Blade, entrees a part, sites publics).
 
 ## 1.0.0-rc.29 (2026-12-24)
 

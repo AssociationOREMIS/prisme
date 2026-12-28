@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { inject } from 'vue'
 import { usePrMessages } from '../../../i18n/context'
-import { ToastProvider, ToastViewport } from 'reka-ui'
+import { ToastProvider } from 'reka-ui'
 import { prToastProviderKey } from './context'
 import PrToastTimerVisibility from './PrToastTimerVisibility.vue'
 import PrToastContent from './PrToastContent.vue'
+import PrToastViewport from './PrToastViewport.vue'
 
 export interface PrToastProps {
   open?: boolean
@@ -71,7 +72,6 @@ const messages = usePrMessages()
     >
       <slot />
     </PrToastContent>
-    <!-- max-h-dvh where supported: 100vh is the tallest viewport of mobile browsers, a toolbar can hide the last toast. -->
-    <ToastViewport :label="messages.toast.region" class="pr-toast__viewport pr:fixed pr:left-0 pr:right-0 pr:top-0 pr:z-[var(--pr-z-toast)] pr:m-0 pr:flex pr:max-h-screen pr:supports-[height:100dvh]:max-h-dvh pr:w-full pr:list-none pr:flex-col-reverse pr:gap-[var(--pr-space-3)] pr:p-[var(--pr-space-4)] pr:sm:bottom-0 pr:sm:left-auto pr:sm:right-0 pr:sm:top-auto pr:sm:w-[min(26.25rem,calc(100vw-var(--pr-space-8)))] pr:sm:flex-col" />
+    <PrToastViewport />
   </ToastProvider>
 </template>

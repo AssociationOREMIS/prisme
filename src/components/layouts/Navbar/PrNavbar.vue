@@ -181,9 +181,10 @@ const widthClass = {
 const shortScreenClass = 'pr:[@media(max-height:31.25em)]:relative pr:[@media(max-height:31.25em)]:top-auto!'
 
 // Focus rings on the dark bar: a light blue (8:1) instead of the default blue-500 (2.35:1).
-// The floating bar is light: the theme's own focus color.
+// The floating bar has the background of the page: the theme's own focus color, and the page's text
+// colors for what is made for the dark bar (PrNavbarUserMenu, white on white otherwise).
 const headerClass = computed(() => `${shortScreenClass} ` + (floating.value
-  ? 'pr-navbar pr-navbar--floating pr:sticky pr:top-0 pr:data-[static=true]:relative pr:data-[static=true]:top-auto! pr:z-[50] pr:w-full pr:px-[2.5rem] pr:py-[var(--pr-space-6)] pr:max-[48.75em]:px-[var(--pr-space-3)] pr:max-[48.75em]:py-[var(--pr-space-3)]'
+  ? 'pr-navbar pr-navbar--floating pr:[--pr-color-navbar-text:var(--pr-color-text)] pr:[--pr-color-navbar-muted:var(--pr-color-surface-subtle)] pr:sticky pr:top-0 pr:data-[static=true]:relative pr:data-[static=true]:top-auto! pr:z-[50] pr:w-full pr:px-[2.5rem] pr:py-[var(--pr-space-6)] pr:max-[48.75em]:px-[var(--pr-space-3)] pr:max-[48.75em]:py-[var(--pr-space-3)]'
   : 'pr-navbar pr:[--pr-color-focus:var(--pr-blue-200)] pr:sticky pr:top-0 pr:col-[1/-1] pr:row-[1] pr:z-[50] pr:flex pr:h-[var(--pr-navbar-height)] pr:w-full pr:items-center pr:justify-between pr:bg-[var(--pr-color-navbar)] pr:px-[var(--pr-space-4)] pr:py-[var(--pr-space-3)] pr:text-[color:var(--pr-color-navbar-text)] pr:max-[48.75em]:px-[var(--pr-space-3)]'))
 
 // The default bar lays its children out itself: the inner box is transparent to the layout.
@@ -286,7 +287,7 @@ const resolvedLogoAlt = computed(() => {
               <img
                 class="pr-navbar__logo pr:block pr:h-9 pr:w-auto pr:shrink-0 pr:object-contain pr:object-center"
                 :class="[
-                  { 'pr-navbar__logo--icon pr:w-9': logoVariant === 'icon-only' },
+                  { 'pr-navbar__logo--icon': logoVariant === 'icon-only' },
                   { 'pr:max-[48.75em]:hidden': hasMobileLogo },
                 ]"
                 :src="resolvedLogoSrc"

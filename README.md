@@ -4,6 +4,21 @@ Prisme est la bibliotheque UI Vue 3 officielle des applications web OREMIS.
 
 Elle fournit des composants, des styles et des tokens de design pour construire des interfaces coherentes dans l'ecosysteme OREMIS.
 
+## Sommaire
+
+- **Commencer** : [Requirements](#requirements), [Typographie](#typographie), [Changer une couleur de Prisme](#changer-une-couleur-de-prisme), [Usage](#usage), [Composants controles](#composants-controles-v-model), [Textes et langue](#textes-et-langue)
+- **Formulaires** : [usePrForm](#formulaires-useprform), [Un bouton a cote d'un champ](#un-bouton-a-cote-dun-champ-slot-append), [Plusieurs reponses a une question](#plusieurs-reponses-a-une-question-prcheckboxgroup), [Grille d'evaluation](#grille-devaluation-prrubric), [Recherche cote serveur](#recherche-cote-serveur-prcombobox), [Tableau a remplir](#tableau-a-remplir-preditabletable), [Fichiers](#fichiers--apercus-ordre-et-champs-par-fichier-prfileupload), [Enregistrement automatique](#enregistrement-automatique-useprautosave-prsavestatus), [Epreuves chronometrees](#epreuves-chronometrees-prcountdown), [Modifications non enregistrees](#modifications-non-enregistrees-useprunsavedguard)
+- **Texte riche** : [PrRichTextEditor](#prrichtexteditor), [Variante blocs](#variante-blocs-variantblocks), [Accessibilite de l'editeur](#accessibilite-de-lediteur-et-du-contenu-produit), [Lire et annoter un texte](#lire-et-annoter-un-texte-prannotatedtext)
+- **Images, videos et PDF** : [Images a agrandir](#images-a-agrandir-primageviewer), [Zones sur une image](#zones-sur-une-image-primageannotator), [Texte pas encore enregistre](#texte-pas-encore-enregistre-draft-keep-draft), [Video et audio](#video-et-audio-avec-reperes-prmediaplayer), [PDF](#lire-preparer-et-signer-un-pdf-oremisprismepdf), [Signer](#signer-prsignaturepad)
+- **Affichage** : [Boutons d'action](#boutons-daction-action), [En-tetes de page et de carte, fiches](#en-tetes-de-page-et-de-carte-fiches), [Listes a reordonner](#listes-a-reordonner-prsortablelist), [Tableaux sans cadre](#tableaux-sans-cadre-prtable-variantborderless), [Tableaux en cartes sur telephone](#tableaux-en-cartes-sur-telephone-prtable-stacked), [Journal d'evenements](#journal-devenements-prtimeline), [Toasts depuis le code](#toasts-depuis-le-code-useprtoast)
+- **Mise en page** : [Sidebar sur telephone](#sidebar-sur-telephone-mobile), [Groupes d'entrees dans la sidebar](#groupes-dentrees-dans-la-sidebar-prsidebarsection), [Largeur des fenetres et des volets](#largeur-des-fenetres-et-des-volets-size), [Fermer une fenetre en cliquant a cote](#fermer-une-fenetre-en-cliquant-a-cote), [Superposition des couches](#superposition-des-couches---pr-z-), [Un dossier a cote du travail](#un-dossier-a-cote-du-travail-prworkspace), [Empiler plusieurs composants Prisme verticalement](#empiler-plusieurs-composants-prisme-verticalement)
+- **Accessibilite** : [Ce que Prisme fait, ce que l'app doit fournir](#accessibilite-rgaa-412-wcag-22-aa)
+- **Sites publics** : [Vue d'ensemble](#sites-publics), [Charte](#charte-oremis-data-pr-brandcharte), [En-tete et pied de page](#en-tete-et-pied-de-page), [Mise en page](#mise-en-page), [Liens et Vue Router](#liens-et-vue-router), [Services tiers](#services-tiers), [Securite des personnes aidees](#securite-des-personnes-aidees), [Chat](#chat)
+- **Laravel Blade** : [Installation](#laravel-blade), [app.use(Prisme)](#enregistrement-global-avec-appuseprisme), [registerPrisme](#chargement-a-la-demande-avec-registerprisme-recommande-pour-blade), [Squelettes de chargement](#squelettes-de-chargement), [Quand un fichier ne se charge pas](#quand-un-fichier-ne-se-charge-pas), [HTML lisible sans JavaScript](#html-lisible-sans-javascript-pr-crawlable), [Navigation sans rechargement](#navigation-sans-rechargement-navigation-swap-par-defaut), [Pagination d'une liste Laravel](#pagination-dune-liste-laravel), [Eviter le flash de theme](#eviter-le-flash-de-theme-fouc-en-blade), [Isoler Prisme dans une autre page](#isoler-prisme-dans-une-page-qui-utilise-un-autre-framework-css-bootstrap-etc)
+- **Versions** : [Versions et compatibilite](#versions-et-compatibilite), [Classes stables](#classes-stables), [Passer de 0.x a 1.0](#passer-de-0x-a-10), [Publier une version](#publier-une-version)
+
+La documentation de chaque composant, avec des exemples : [Storybook](https://associationoremis.github.io/prisme/).
+
 ## Requirements
 
 1. Node 24 ou plus recent.
@@ -28,17 +43,41 @@ import '@oremis/prisme/styles.css'
 
 Avec `mountPrismeIsolated()`, chargez la police dans le document hote (import ci-dessus dans l'entree JS de la page), pas dans l'option `styles` : les navigateurs Chromium ignorent les `@font-face` declares a l'interieur d'un shadow root. Une fois declaree dans la page, la police est utilisable dans le shadow DOM.
 
-## Usage
+## Changer une couleur de Prisme
 
-1. Installez le package.
+Les couleurs, les espacements et les coins sont des variables CSS (`--pr-*`). Pour en changer une dans une app, visez `html[data-pr-theme]` dans votre CSS :
 
-```bash
-npm install @oremis/prisme
+```css
+/* resources/css/app.css */
+/* La meme valeur dans les deux themes. */
+html[data-pr-theme] {
+  --pr-radius-lg: 1rem;
+}
+
+/* Une couleur differente dans chaque theme. */
+html[data-pr-theme="light"] { --pr-color-navbar: #0b3b6f; }
+html[data-pr-theme="dark"] { --pr-color-navbar: #071f3b; }
 ```
 
-2. Importez les styles.
+- **Un simple `:root` ne suffit pas** : il ne marche que si le CSS de l'app est charge apres celui de Prisme. Dans nos apps c'est l'inverse, `styles.css` est importe par `app.ts`, apres `app.css`.
+- **Avec la charte** (`data-pr-brand="charte"`), les couleurs qu'elle redefinit demandent `html[data-pr-brand="charte"][data-pr-theme]`.
+- **Un bloc qui a son propre theme** (`PrSection` avec `background`, toujours sombre) reprend les couleurs de Prisme. Pour le changer aussi, ajoutez `html [data-pr-theme]` (avec l'espace) a la regle.
+- L'attribut `data-pr-theme` est pose sur `<html>` par `getPrThemeInitScript()` ou `usePrTheme()`.
+- Verifiez le contraste de la nouvelle couleur, en clair et en sombre : les tests de Prisme ne portent que sur ses propres couleurs.
+- Dans un shadow root, voir [Theme](#theme).
+
+## Usage
+
+1. Installez le package. Tant que la 1.0.0 n'est pas sortie, gardez `@next` : sans lui, npm installe la 0.23, une ancienne version ou il manque une grande partie de ce qui suit.
+
+```bash
+npm install @oremis/prisme@next
+```
+
+2. Importez les polices et les styles.
 
 ```ts
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 ```
 
@@ -130,6 +169,10 @@ toast({ title: 'Connexion perdue', variant: 'danger', actionLabel: 'Reessayer', 
 ```
 
 Un toast `danger` reste affiche jusqu'a ce qu'on le ferme, les autres disparaissent apres 5 s (`duration`). Au-dela de quatre toasts, les plus anciens se ferment. Avec plusieurs `PrToastProvider` sur la page, seul le premier affiche ces toasts.
+
+Les messages de la page (`<pr-toast>`) et les toasts de `usePrToast` s'empilent dans le meme coin, et ils evitent tout seuls `PrFab` et `PrQuickExit`. Si le coin en bas a droite est deja pris (le bouton d'envoi d'un chat), `position="top-right"` sur le `PrToastProvider` les place en haut, sous la navbar. Deux variables CSS reglent la distance au bord : `--pr-toast-offset-top` et `--pr-toast-offset-bottom`, par exemple pour une barre fixe de votre app.
+
+Un toast montre pendant qu'une fenetre est ouverte est lu par les lecteurs d'ecran, et la touche F8 y mene. Une fois le toast ferme, on reprend la ou on en etait dans la fenetre. Pour une erreur a corriger dans la fenetre, preferez quand meme un `PrAlert` dans la fenetre.
 
 ### Epreuves chronometrees (`PrCountdown`)
 
@@ -826,6 +869,10 @@ Prisme rend la plupart des criteres conformes par defaut. Ce qui reste a la char
 
 Un clic ou un appui a cote d'un `PrDialog` le ferme tant que rien n'y a ete modifie. Des que la personne a change un champ (texte, case, liste, signature..., aussi dans un `PrPopover` ouvert depuis la fenetre), il reste ouvert : la croix, Echap et vos boutons le ferment toujours. Une app qui ecoute `@interact-outside` sur le `PrDialog` decide elle-meme : `event.preventDefault()` garde la fenetre ouverte, un ecouteur vide (`@interact-outside="() => {}"`) la laisse se fermer comme avant, par exemple pour demander une confirmation dans `@update:open`. Une fois le `<form>` envoye et remplace par un message sans champ (« Copie envoyee »), le clic a cote ferme de nouveau ; sans `<form>`, ajoutez l'ecouteur vide. Ne comptent pas comme une modification : l'ordre d'un `PrSortableList`, une mise en forme seule dans `PrRichTextEditor` sans `name`, les zones de `PrImageAnnotator` et les champs poses dans `PrPdfFieldEditor`. `PrSheet` se ferme toujours au clic a cote.
 
+### Focus a l'ouverture d'une fenetre
+
+Un `PrDialog` place le focus sur le champ marque `autofocus`, sinon sur son premier champ, jamais sur un bouton comme « Supprimer ». Dans un `PrRadioGroup` ou un `PrToggleGroup`, il va sur le choix coche, sinon sur le premier. Sur un ecran tactile, c'est la fenetre elle-meme qui le recoit, pour que le clavier ne s'ouvre pas tout seul. Sans champ, ou si le premier est plus bas que la partie visible, il va sur la croix (un champ marque `autofocus`, lui, est amene a l'ecran). Pour choisir vous-meme, ecoutez `@open-auto-focus` et appelez `event.preventDefault()`. `PrSheet` et `PrAlertDialog` transmettent aussi `class` et les evenements (`@interact-outside`, `@escape-key-down`, `@close-auto-focus`...).
+
 ### Superposition des couches (`--pr-z-*`)
 
 Chaque couche a son niveau, quel que soit l'ordre d'ouverture ou l'ordre du DOM : un volet (`PrSheet`, le menu de `PrNavbarMenu`, le dossier de `PrWorkspace` sur petit ecran) passe sous une fenetre (`PrDialog`), qui passe sous une confirmation (`PrAlertDialog`) ; les menus d'un `PrSelect` ou d'un `PrCombobox`, les `PrDropdownMenu`, `PrPopover`, `PrTooltip` et `PrHoverCard` passent au-dessus de tout ce qui les ouvre, et les toasts au-dessus de tout. La navbar (50), la sidebar (40) et `PrFab` (60) restent dessous.
@@ -965,17 +1012,30 @@ Les briques du widget OREMIS Chat : `PrChatThread` (fil des messages, annonce po
 
 Dans une application Laravel avec Vite, Prisme peut etre monte dans une vue Blade via une petite application Vue.
 
-1. Installez le package dans l'application Laravel.
+1. Installez le package dans l'application Laravel (`@next` : voir [Usage](#usage)).
 
 ```bash
-npm install @oremis/prisme
+npm install @oremis/prisme@next
 ```
 
-2. Importez les styles et montez Vue dans `resources/js/app.ts`.
+2. Dans la configuration Vite que l'app a deja (`vite.config.js` ou `vite.config.ts`), ajoutez cet alias et gardez le reste. Ne creez pas un second fichier : Vite lit `vite.config.js` en premier et ignore l'autre.
+
+```ts
+resolve: {
+  alias: { vue: 'vue/dist/vue.esm-bundler.js' },
+},
+```
+
+Sans cet alias, la page reste vide : par defaut, Vite prend une version de Vue qui ne sait pas lire les balises `<pr-button>` d'une page Blade, ni un `template` ecrit en texte. La console ne le dit qu'en developpement (`npm run dev`) : « runtime compilation is not supported ». Une SPA faite seulement de fichiers `.vue` n'en a pas besoin.
+
+Pour ecrire vos propres fichiers `.vue`, lancez `npm install -D @vitejs/plugin-vue`, puis ajoutez `vue()` aux `plugins` deja presents.
+
+3. Importez les polices et les styles, puis montez Vue dans `resources/js/app.ts`.
 
 ```ts
 import { createApp } from 'vue'
 import { PrButton } from '@oremis/prisme'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const element = document.getElementById('prisme-app')
@@ -991,7 +1051,7 @@ if (element) {
 }
 ```
 
-3. Ajoutez le point de montage dans une vue Blade.
+4. Ajoutez le point de montage dans une vue Blade.
 
 ```blade
 @vite('resources/js/app.ts')
@@ -1008,6 +1068,7 @@ Vous pouvez aussi ecrire les composants Prisme directement dans le Blade, tant q
 ```ts
 import { createApp } from 'vue'
 import Prisme from '@oremis/prisme'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const app = createApp({})
@@ -1045,6 +1106,7 @@ app.use(Prisme).use(PrismeEditor)
 import { createApp } from 'vue'
 import { PrButton, PrNavbar, PrSidebar } from '@oremis/prisme'
 import { prSkeletonFor, registerPrisme } from '@oremis/prisme/blade'
+import '@oremis/prisme/fonts.css'
 import '@oremis/prisme/styles.css'
 
 const app = createApp({})
@@ -1273,7 +1335,7 @@ Ne sont jamais precharges : les liens vers un autre site, ceux qui ont `download
 
 #### Navigation sans rechargement (`navigation: 'swap'`, par defaut)
 
-Par defaut, un clic sur un lien ou l'envoi d'un formulaire ne recharge plus la page, dans tous les navigateurs. Prisme recupere la page suivante (le serveur renvoie toujours sa page Blade complete) et remplace seulement le contenu de `#app` : la navbar et la sidebar restent en place avec leur etat (sidebar repliee, defilement), leurs props sont mises a jour (element actif, badges), et le contenu (`.pr-shell-grid__content`, sinon tout `#app`) est reconstruit. Le titre, l'adresse, le token CSRF, les boutons Precedent/Suivant et le defilement suivent ; le focus passe au contenu et les lecteurs d'ecran entendent le titre de la nouvelle page. Le survol d'un lien precharge la page (sans Speculation Rules, inutiles ici), et sur un ecran tactile, le simple contact du doigt sur le lien, juste avant le clic.
+Par defaut, un clic sur un lien ou l'envoi d'un formulaire ne recharge plus la page, dans tous les navigateurs. Prisme recupere la page suivante (le serveur renvoie toujours sa page Blade complete) et remplace seulement le contenu de `#app` : la navbar et la sidebar restent en place avec leur etat (sidebar repliee, defilement), leurs props sont mises a jour (element actif, badges), et le contenu (`.pr-shell-grid__content`, sinon tout `#app`) est reconstruit. Le titre, l'adresse, le token CSRF, les boutons Precedent/Suivant et le defilement suivent (chaque page se rouvre la ou elle etait lue, aussi apres un rechargement ou au retour d'une page chargee en entier) ; le focus passe au contenu et les lecteurs d'ecran entendent le titre de la nouvelle page. Le survol d'un lien precharge la page (sans Speculation Rules, inutiles ici), et sur un ecran tactile, le simple contact du doigt sur le lien, juste avant le clic.
 
 Sur un site public, le `<head>` suit aussi : la description, l'adresse canonique, la regle `robots`, les cartes de partage (`og:*`, `twitter:*`, `article:*`) et les donnees structurees (`<script type="application/ld+json">`) de la nouvelle page remplacent celles de l'ancienne. Ces blocs de donnees, differents sur chaque page, et le contenu des `<noscript>` n'empechent pas la navigation sans rechargement.
 
@@ -1285,12 +1347,20 @@ Rien a changer dans les controleurs ni dans les vues. La page se recharge normal
 
 Un lien dans un texte en cours d'edition (`contenteditable`) n'est jamais suivi : le clic place le curseur.
 
-Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois, meme quand le navigateur met du temps a charger la page suivante. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
+Les formulaires sont envoyes de la meme facon, sans rechargement : Prisme envoie les memes champs que le navigateur (bouton clique, token CSRF, fichiers, `@method('DELETE')` compris) et affiche la page vers laquelle le serveur redirige. Apres un succes, la page suivante avec son message flash ; apres une validation ratee, la meme page avec les erreurs et les anciennes valeurs, sans nouvelle entree dans l'historique, le defilement garde et le focus sur le premier champ en erreur (`aria-invalid`, ou le premier controle d'un groupe en erreur). Un formulaire `GET` (recherche, filtres) se comporte comme un lien vers son adresse. Un double clic n'envoie le formulaire qu'une fois, meme quand le navigateur met du temps a charger la page suivante. Pendant l'envoi, le formulaire porte `aria-busy` et le bouton clique `aria-disabled` et `data-prisme-submitting` : au-dela de 150 ms, un `PrButton` affiche le meme indicateur qu'avec `loading` (un autre bouton, seulement le curseur d'attente).
+
+**Message de succes hors de l'ecran** : quand le serveur revient sur la meme page, le defilement est garde, donc un message affiche en haut ne se voit pas depuis le bas d'un long formulaire. Marquez-le `data-prisme-focus` : apres un envoi, Prisme l'amene a l'ecran et lui donne le focus (sauf si un champ est en erreur, qui passe avant). Mettez l'attribut sur un element HTML autour du composant, qui peut etre encore en chargement. Inutile avec un toast. L'ancre d'une redirection (`->withFragment('...')`) n'est pas suivie apres un envoi : le navigateur ne la donne pas a Prisme.
+
+```blade
+@if (session('status'))
+    <div data-prisme-focus><pr-alert variant="success"><x-text :value="session('status')" /></pr-alert></div>
+@endif
+```
 
 Un formulaire n'est jamais envoye deux fois. Quand sa reponse ne peut pas remplacer le contenu :
 
 - un fichier (un export) est telecharge, la page reste en place ;
-- une redirection vers un autre site (SSO) ou vers une page d'une autre mise en page est suivie normalement ;
+- une redirection vers une page d'une autre mise en page est suivie normalement (vers un autre site : voir plus bas) ;
 - une page d'une autre mise en page, renvoyee par le formulaire lui-meme, est affichee telle quelle.
 
 **Apres une erreur, la page et le formulaire rempli restent en place**, avec un message au-dessus (`role="alert"`) au lieu de la page d'erreur :
@@ -1300,6 +1370,21 @@ Un formulaire n'est jamais envoye deux fois. Quand sa reponse ne peut pas rempla
 - 419 : Prisme redemande la page et donne un nouveau token CSRF au formulaire, la personne n'a plus qu'a renvoyer. Si sa session est finie, un lien ouvre la connexion dans un nouvel onglet, et le token est renouvele a son retour ;
 - le formulaire est accepte mais la page vers laquelle le serveur redirige repond par une erreur (404 apres une suppression suivie de `back()`) : le message dit que l'envoi est parti, invite a verifier avant de recommencer, et un lien ouvre cette page dans un nouvel onglet ;
 - hors ligne (`navigator.onLine`) : rien n'est envoye, le message le dit.
+
+**Session finie sans 419** : Laravel 13 accepte un envoi du meme site sans verifier le token (`Sec-Fetch-Site`). Une session finie ne donne donc pas de 419, mais une redirection vers la connexion, que rien ne distingue d'un envoi reussi.
+
+- Page de connexion **dans l'app** (`/login`, « Vous etes deconnecte ») : marquez-la `data-prisme-signed-out`, sur un element HTML de son contenu. Un formulaire qui y mene est alors traite comme une session finie : il reste rempli, avec le lien de connexion. Sans la marque, la page de connexion s'affiche et la saisie est perdue. Le formulaire de connexion lui-meme n'est pas concerne, ni ceux dont l'adresse contient `logout`. Un autre formulaire qui deconnecte volontairement (supprimer son compte) doit porter `data-prisme-reload`.
+- Redirection **directe vers un SSO d'un autre site** : rien a faire. Prisme redemande la page du formulaire ; si elle redirige elle aussi, la session est finie et le formulaire reste rempli.
+
+```blade
+@section('content')
+    <div data-prisme-signed-out>
+        ...
+    </div>
+@endsection
+```
+
+`prisme:submit-failed` donne alors `status: 419`, comme pour une page expiree.
 
 Une 422 qui rend le formulaire avec ses erreurs s'affiche comme une validation ratee. `data-prisme-reload` garde la page d'erreur du navigateur. Les textes sont dans `messages.navigation`.
 
@@ -1311,7 +1396,7 @@ onMounted(() => document.addEventListener('prisme:submit-failed', release))
 onBeforeUnmount(() => document.removeEventListener('prisme:submit-failed', release))
 ```
 
-Seule exception a l'envoi unique : si la reponse n'arrive pas alors que le reseau est la (le plus souvent une redirection vers un autre site, que le navigateur refuse de lire), le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
+Seule exception a l'envoi unique : si la reponse n'arrive pas alors que le reseau est la (le plus souvent une redirection vers un autre site, que le navigateur refuse de lire) et que la page du formulaire s'ouvre toujours, le navigateur renvoie lui-meme le formulaire. Un formulaire qui redirige vers un autre site (connexion OAuth, paiement) doit donc porter `data-prisme-reload`, sinon son action s'execute deux fois.
 
 Le navigateur garde l'envoi des formulaires deja geres par l'app (`@submit.prevent`, un `onsubmit="return confirm(...)"` refuse), de ceux qui ont une `target`, qui vont vers un autre site ou vers une adresse contenant `logout`, et de ceux marques `data-prisme-reload` (sur le formulaire, un parent ou le bouton).
 
@@ -1397,7 +1482,7 @@ Sans cette etape, `getPrThemeInitScript()` — bien que fournie a cet effet — 
 
 ### Isoler Prisme dans une page qui utilise un autre framework CSS (Bootstrap, etc.)
 
-`@oremis/prisme/styles.css` inclut un reset Tailwind non prefixe (`.flex`, `.p-4`, `.hidden`, `.grid`, etc. sans espace de nom). Importe normalement (import global ou `@vite(...)`) dans une page Blade qui charge deja un autre framework CSS non-Tailwind (Bootstrap par exemple), ce reset s'applique a toute la page, pas seulement au composant monte : il peut silencieusement casser l'apparence ou le comportement d'elements totalement sans rapport ailleurs sur la meme page. Incident reel : la sidebar d'une app consommatrice s'est retrouvee bloquee en position repliee des qu'un composant Prisme etait monte sur la meme page.
+`@oremis/prisme/styles.css` est prevue pour une page entierement en Prisme. Ses classes ne genent personne (utilitaires prefixes `pr:` depuis la 0.18, classes `pr-*`), mais quelques regles touchent toute la page : le fond, la couleur, la police et la marge du `body`, `box-sizing`, la forme des coins et, quand rien d'autre ne les regle, la police des champs, la bordure et le fond des boutons. Dans une page Blade qui a deja un autre framework CSS (Bootstrap par exemple), elles changent des elements sans rapport avec Prisme.
 
 Deux solutions, selon le besoin.
 
@@ -1473,9 +1558,40 @@ Une montee de version mineure ne demande donc rien aux apps ; il suffit de lire 
 L'API publique, couverte par cette promesse :
 - ce qu'exportent `@oremis/prisme`, `@oremis/prisme/blade`, `@oremis/prisme/editor`, `@oremis/prisme/pdf` et `@oremis/prisme/registry` ;
 - les chemins `@oremis/prisme/components/<categorie>/<Nom>` (`atoms/Button`, `molecules/Toast`...), stables meme si un composant change de categorie ;
-- les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les classes `pr-xxx` des composants.
+- les props, evenements, slots et balises Blade (`<pr-xxx>`) documentes, les variables CSS `--pr-*` et les [classes stables](#classes-stables).
 
-Ne sont pas publics : les fichiers sous `dist/internal/`, les classes utilitaires `pr:*` et la structure HTML interne d'un composant.
+Ne sont pas publics : les fichiers sous `dist/internal/`, les classes utilitaires `pr:*`, les autres classes `pr-xxx` et la structure HTML interne d'un composant.
+
+### Classes stables
+
+Les classes que nos apps utilisent deja. Elles ne changent pas dans une version 1.x : si l'une doit changer de nom, l'ancien reste a cote du nouveau jusqu'a la majeure suivante. `src/stableClasses.test.ts` echoue si l'une disparait.
+
+#### Classes a ecrire dans votre HTML
+
+| Classe | Role |
+| --- | --- |
+| `pr-shell-grid`, `pr-shell-grid__content` | La mise en page d'une app ecrite en Blade : la grille, puis le `<main>` |
+| `pr-skip-link` | Le lien « Aller au contenu » |
+| `pr-editor-content`, `pr-editor-content--reading` | Un texte de `PrRichTextEditor` affiche en lecture |
+| `pr-editor-sr-only` | Le prefixe cache des encadres (« Attention : »). Il est dans le HTML enregistre : votre nettoyeur doit le garder |
+| `pr-sk`, `pr-sk--text`, `pr-sk--title`, `pr-sk--label`, `pr-sk--field`, `pr-sk--textarea`, `pr-sk--button`, `pr-sk--switch`, `pr-sk--icon`, `pr-sk--block`, `pr-sk--circle`, `pr-sk-stack`, `pr-sk-row`, `pr-sk-sr-only` | Les formes des squelettes de chargement |
+| `pr-sk-page`, `pr-sk-page__navbar`, `pr-sk-page__sidebar`, `pr-sk-page__sidebar--drawer`, `pr-sk-page__content`, `pr-sk-page__content--centered`, `pr-sk-page__card` | Le squelette d'une page entiere |
+
+#### Classes a cibler
+
+Dans votre CSS ou vos tests :
+
+| Classe | Role |
+| --- | --- |
+| `pr-navbar`, `pr-navbar--floating`, `pr-navbar-user-menu__trigger` | La barre du haut, sa variante flottante, le bouton du compte |
+| `pr-sidebar`, `pr-sidebar__footer` | Le menu lateral (`data-collapsed="true"` quand il est reduit) et son pied |
+| `pr-container`, `pr-footer`, `pr-footer__grid`, `pr-footer__bottom` | La largeur des pages publiques, le pied de page et ses deux parties |
+| `pr-input`, `pr-textarea`, `pr-select`, `pr-select__trigger`, `pr-combobox`, `pr-combobox__anchor` | Les champs, et la boite des deux listes |
+| `pr-table-wrap` | Le cadre d'un `PrTable` (sans `stacked`) |
+| `pr-workspace--columns`, `pr-workspace__pane`, `pr-workspace__reference`, `pr-workspace__separator`, `pr-workspace__sheet-content` | `PrWorkspace` : ses deux volets, le dossier, le separateur, et le dossier ouvert sur telephone |
+| `pr-toast`, `pr-toast__action` | Un toast et son bouton |
+
+Une autre classe peut changer dans une version mineure. Pour un nouveau besoin, demandez plutot une prop ou une variable CSS. Et ne commencez pas vos propres classes par `pr-` : gardez ce prefixe a Prisme.
 
 ## Passer de 0.x a 1.0
 
@@ -1519,6 +1635,13 @@ Build du Storybook statique :
 npm run build-storybook
 ```
 
+### Verifier un changement
+
+- `npm run test` montre aussi chaque story sur un ecran de 320 et de 390 px : la page ne doit pas defiler de cote (`src/stories/phoneWidth.browser.ts`, avec ses exceptions).
+- `npm run compare:stories -- main` compare l'apparence d'une vingtaine de stories entre `main` et le dossier de travail (clair et sombre, 390 et 1280 px), puis ecrit les images differentes et une page `index.html` dans `.cache/compare-stories`. A lancer apres un changement de token ou de style partage.
+- `npm run check:package`, apres `npm run build`, essaie le paquet construit comme le ferait une app.
+- `npm run test:firefox` et `npm run test:webkit` jouent les stories dans un autre navigateur, a installer avant (`npx playwright install firefox`). Le workflow « Stories in Firefox or Safari » fait de meme, a la main.
+
 ### Classes Tailwind des composants : prefixe `pr:`
 
 Depuis la 0.18, les classes Tailwind des composants portent le prefixe `pr:` (`pr:flex`, `pr:sm:top-auto`, `pr:data-[state=open]:bg-[...]`), configure par `prefix(pr)` dans `src/styles/prisme.css`. Prisme ne genere donc aucune classe du meme nom que celles d'une app (`.hidden`, `.top-0`...) : aucune ne peut ecraser l'autre. Les classes BEM (`pr-button`, `pr-data-table__filter`) restent sans prefixe. Une classe sans `pr:` dans un composant n'est pas generee : `node scripts/prefix-classes.mjs` liste celles qui auraient ete oubliees (`--write` les corrige).
@@ -1531,7 +1654,7 @@ On travaille sur `develop`. Pour publier :
 2. PR de `develop` vers `main`, puis merge.
 3. Le workflow `npm-publish.yml` teste, construit et publie `X.Y.Z` sur npm, puis cree le tag `vX.Y.Z` et une release GitHub avec la section du changelog.
 
-Un merge qui ne change pas la version ne publie rien. Ne creez pas le tag a la main : le workflow s'en charge. Une version de test (`1.0.0-beta.1`) est publiee sous le tag npm `next`, pas `latest`. Le workflow `ci.yml` lance les memes verifications sur chaque PR et sur `develop`.
+Un merge qui ne change pas la version ne publie rien. Ne creez pas le tag a la main : le workflow s'en charge. Une version de test (`1.0.0-beta.1`) est publiee sous le tag npm `next`, pas `latest`. Le workflow `ci.yml` verifie chaque PR (lint, types, tests, build), mais pas les commits pousses directement sur `develop`. `npm-publish.yml` refait les types, les tests et le build, pas le lint.
 
 ## License
 

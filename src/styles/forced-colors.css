@@ -55,6 +55,19 @@
     background: Highlight;
   }
 
+  /* PrTabs variant="pills": the active tab has no line, only its background. */
+  .pr-tabs__list--pills .pr-tabs__trigger[data-state="active"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* PrSignaturePad: the paper stays white, the ink of the signature is dark. */
+  .pr-signature-pad__canvas,
+  .pr-signature-pad__paper {
+    forced-color-adjust: none;
+  }
+
   /* PrPagination: the current page. */
   .pr-pagination__button--active {
     forced-color-adjust: none;

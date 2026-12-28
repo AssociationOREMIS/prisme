@@ -59,7 +59,9 @@ export const Interaction: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Fonction, à remplir, obligatoire' })).toHaveFocus())
     await userEvent.keyboard('{Enter}')
     let dialog = await screen.findByRole('dialog', { name: 'Fonction' })
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Fonction/ }), 'Trésorerie{Enter}')
+    // Typed at once: the field has the focus, not the cross.
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: /Fonction/ })).toHaveFocus())
+    await userEvent.keyboard('Trésorerie{Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Fonction, rempli : Trésorerie, modifier' })).toHaveFocus())
 
@@ -69,6 +71,7 @@ export const Interaction: Story = {
     // The signature, typed; the second field takes the same with one click.
     await userEvent.click(canvas.getAllByRole('button', { name: 'Signature, à remplir, obligatoire' })[0])
     dialog = await screen.findByRole('dialog', { name: 'Signature' })
+    await waitFor(() => expect(within(dialog).getByRole('tab', { name: 'Dessiner' })).toHaveFocus())
     await userEvent.click(within(dialog).getByRole('tab', { name: 'Écrire' }))
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Valider' })).toBeEnabled(), { timeout: 5000 })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Valider' }))

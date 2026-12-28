@@ -171,3 +171,27 @@ export const Stacked: Story = {
     await expect(getComputedStyle(cells[2], '::before').content).toBe('none')
   },
 }
+
+// A class of the app on a cell wins over the default alignment and padding (its Tailwind utilities are in a layer).
+export const AlignedByClass: Story = {
+  render: () => ({
+    components: { PrTable },
+    template: `
+      <component is="style">@layer utilities { .app-right { text-align: right; } .app-center { text-align: center; } .app-py-6 { padding-block: 1.5rem; } }</component>
+      <PrTable caption="Heures par antenne">
+        <thead><tr><th>Antenne</th><th class="app-right">Heures</th></tr></thead>
+        <tbody>
+          <tr><td>Lyon</td><td class="app-right">128</td></tr>
+          <tr><td class="app-center app-py-6" colspan="2">Aucune autre antenne</td></tr>
+        </tbody>
+      </PrTable>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [name, hours, empty] = Array.from(canvasElement.querySelectorAll('td')).map(cell => getComputedStyle(cell))
+    const [first, second] = Array.from(canvasElement.querySelectorAll('th')).map(cell => getComputedStyle(cell))
+    await expect([first.textAlign, second.textAlign]).toEqual(['left', 'right'])
+    await expect([name.textAlign, hours.textAlign, empty.textAlign]).toEqual(['left', 'right', 'center'])
+    await expect([name.paddingTop, empty.paddingTop, empty.paddingLeft]).toEqual(['12px', '24px', '12px'])
+  },
+}

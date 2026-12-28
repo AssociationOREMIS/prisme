@@ -157,3 +157,91 @@ export const Pills: Story = {
     await expect(canvas.getByRole('tab', { name: 'Articles' }).getAttribute('data-state')).toBe('active')
   },
 }
+
+const manyTabs = ['Identité', 'Coordonnées', 'Formations', 'Missions', 'Documents', 'Historique'].map(label => ({ value: label, label }))
+
+/** Whether the whole `item` shows in the row that scrolls. */
+function isInView(item: HTMLElement, row: HTMLElement): boolean {
+  const box = row.getBoundingClientRect()
+  const { left, right } = item.getBoundingClientRect()
+  return left >= box.left - 1 && right <= box.right + 1
+}
+
+// On a phone, the page may open on a tab at the end of the row: the row scrolls to it, the page does not move.
+export const ActiveTabInView: Story = {
+  render: () => ({
+    components: { PrTabs },
+    setup: () => ({ active: ref('Historique'), manyTabs }),
+    template: `
+      <div style="width: 20rem; max-width: 100%;">
+        <button type="button" @click="active = 'Identité'">Revenir au début</button>
+        <PrTabs v-model="active" :tabs="manyTabs" aria-label="Fiche du bénévole" />
+        <PrTabs default-value="Identité" :tabs="manyTabs" aria-label="Sans v-model" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement)
+    const [list, uncontrolled] = canvas.getAllByRole('tablist')
+
+    await step('The last tab, active at first, is visible', async () => {
+      await document.fonts.ready
+      await expect(list.scrollWidth).toBeGreaterThan(list.clientWidth)
+      await expect(isInView(within(list).getByRole('tab', { name: 'Historique' }), list)).toBe(true)
+      await expect(window.scrollY).toBe(0)
+      // Already visible: nothing moves.
+      await expect(uncontrolled.scrollLeft).toBe(0)
+    })
+
+    await step('It follows a change made by the page', async () => {
+      await userEvent.click(canvas.getByRole('button', { name: 'Revenir au début' }))
+      await waitFor(() => expect(isInView(within(list).getByRole('tab', { name: 'Identité' }), list)).toBe(true))
+    })
+
+    await step('A tab cut by the edge shows whole once chosen, without v-model too', async () => {
+      const cut = within(uncontrolled).getAllByRole('tab').find(tab => !isInView(tab, uncontrolled))!
+      await userEvent.click(cut)
+      await waitFor(() => expect(isInView(cut, uncontrolled)).toBe(true))
+    })
+  },
+}
+
+// The row scrolls sideways, which cuts what sticks out of it: the focus ring is drawn inside the tab.
+export const FocusRing: Story = {
+  render: () => ({
+    components: { PrTabs },
+    setup: () => ({ tabs }),
+    template: '<PrTabs :tabs="tabs" default-value="overview" aria-label="Sections du dossier" />',
+  }),
+  play: async ({ canvasElement }) => {
+    await userEvent.tab()
+    const tab = within(canvasElement).getByRole('tab', { name: 'Vue d\'ensemble' })
+    await expect(tab).toHaveFocus()
+    const { outlineOffset, outlineWidth } = getComputedStyle(tab)
+    await expect(parseFloat(outlineOffset) + parseFloat(outlineWidth)).toBeLessThanOrEqual(0)
+  },
+}
+
+// The page re-renders with a new array of the same tabs: the row stays where the person scrolled it.
+export const KeepsManualScroll: Story = {
+  render: () => ({
+    components: { PrTabs },
+    setup: () => ({ count: ref(0), labels: ['Informations', 'Coordonnées', 'Documents', 'Disponibilités', 'Validation', 'Confirmation'] }),
+    template: `
+      <div style="width: 18rem; max-width: 100%;">
+        <button type="button" @click="count++">Compteur {{ count }}</button>
+        <PrTabs model-value="Informations" :tabs="labels.map(label => ({ value: label, label }))" aria-label="Fiche" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = canvas.getByRole('tablist', { name: 'Fiche' })
+    await document.fonts.ready
+    row.scrollLeft = 80
+    await expect(row.scrollLeft).toBe(80)
+    await userEvent.click(canvas.getByRole('button', { name: 'Compteur 0' }))
+    await expect(canvas.getByRole('button', { name: 'Compteur 1' })).toBeVisible()
+    await expect(row.scrollLeft).toBe(80)
+  },
+}

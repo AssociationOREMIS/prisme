@@ -7,6 +7,7 @@ import { PrSlider } from '../../../../components/atoms/Slider'
 import { PrTextarea } from '../../../../components/atoms/Textarea'
 import { PrColorPicker } from '../../../../components/molecules/ColorPicker'
 import { PrCombobox } from '../../../../components/molecules/Combobox'
+import { PrRadioGroup } from '../../../../components/molecules/RadioGroup'
 import { PrPopover } from '../../../../components/molecules/Popover'
 import { PrSelect } from '../../../../components/molecules/Select'
 import { PrDialog } from '../../../../components/molecules/Dialog'
@@ -364,5 +365,68 @@ export const ShortContent: Story = {
     await expect(body.clientHeight).toBeLessThan(100)
     await expect(body.scrollHeight).toBe(body.clientHeight)
     await expect(dialog.scrollHeight).toBe(dialog.clientHeight)
+  },
+}
+
+// The focus goes to the first field, except when a long text comes before it: the field is then out of
+// sight, and a key pressed would change it unseen.
+// noinspection JSUnusedGlobalSymbols
+export const InitialFocus: Story = {
+  args: { title: 'Refuser la demande', description: undefined },
+  render: args => ({
+    components: { PrButton, PrDialog, PrTextarea },
+    setup: () => ({ args }),
+    template: `
+      <div>
+        <PrDialog v-for="[name, lines, autofocus] in [['court', 1], ['long', 60], ['choisi', 60, true]]" :key="name" v-bind="args">
+          <template #trigger><PrButton>Ouvrir {{ name }}</PrButton></template>
+          <p v-for="line in lines" :key="line">Le motif sera envoye par courriel.</p>
+          <PrTextarea label="Motif" :autofocus="autofocus" />
+          <template #footer><PrButton variant="danger">Refuser</PrButton></template>
+        </PrDialog>
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Ouvrir court' }))
+    let dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Motif' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Ouvrir long' }))
+    dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Fermer' })).toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // The app chose this field: it is scrolled into view.
+    await userEvent.click(canvas.getByRole('button', { name: 'Ouvrir choisi' }))
+    dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByRole('textbox', { name: 'Motif' })
+    await waitFor(() => expect(field).toHaveFocus())
+    const body = dialog.querySelector('.pr-dialog__body')!.getBoundingClientRect()
+    await expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(body.top)
+    await expect(field.getBoundingClientRect().top).toBeLessThan(body.bottom)
+  },
+}
+
+/** A choice to make first: the focus is on it, not on the field after it. */
+export const InitialFocusOnChoice: Story = {
+  args: { title: 'Reviser le rapport', description: undefined, defaultOpen: true },
+  render: args => ({
+    components: { PrDialog, PrRadioGroup, PrTextarea },
+    setup: () => ({ args, options: [{ label: 'Valider', value: 'yes' }, { label: 'Renvoyer', value: 'no' }] }),
+    template: `
+      <PrDialog v-bind="args">
+        <PrRadioGroup label="Decision" :options="options" model-value="no" />
+        <PrTextarea label="Commentaire" />
+      </PrDialog>
+    `,
+  }),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByRole('radio', { name: 'Renvoyer' })).toHaveFocus())
   },
 }

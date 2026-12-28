@@ -86,7 +86,7 @@ const inputControlClass = computed(() => [
   errorText.value ? 'pr:border-[var(--pr-color-danger)]' : '',
 ])
 
-const inputMessageClassBase = 'pr-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const inputMessageClassBase = 'pr-input__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const hintMessageClass = `${inputMessageClassBase} pr:text-[color:var(--pr-color-text-muted)]`
 const errorMessageClass = `${inputMessageClassBase} pr-input__message--error pr-field-message--error pr:text-[color:var(--pr-color-danger)]`
 

@@ -69,8 +69,9 @@ const describedBy = computed(() => [
 const radioRootClass = computed(() => [
   'pr-radio-group__root',
   // The native input of the form is hidden in here: the browser focuses it when it refuses an empty required
-  // field, so it sits under the first radio. Elsewhere the page jumped to its top and the message was not seen.
-  'pr:relative pr:[&>[data-hidden]]:top-[1.125rem]! pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
+  // field, so it has the place and the height of the first radio. Elsewhere the page jumped to its top and the
+  // message was not seen. The scroll margin keeps the group's label in view too, under a sticky navbar.
+  'pr:relative pr:[&>[data-hidden]]:top-0! pr:[&>[data-hidden]]:h-[1.125rem]! pr:[&>[data-hidden]]:scroll-mt-14 pr:[&>[data-hidden]]:m-0! pr:[&>[data-hidden]]:[inset-inline:0.5rem_auto]!',
   props.orientation === 'horizontal'
     ? 'pr-radio-group__root--horizontal pr:flex pr:flex-wrap pr:gap-[var(--pr-space-4)]'
     : 'pr:grid pr:gap-[var(--pr-space-3)]',
@@ -122,13 +123,13 @@ function updateValue(value: unknown) {
         <span class="pr-radio-group__text pr:grid pr:min-w-0 pr:gap-[var(--pr-space-1)]">
           <!-- The label names the radio, the description describes it (both made up its name). -->
           <span :id="`${generatedId}-${option.value}-label`" class="pr-radio-group__label pr:inline-flex pr:items-baseline pr:gap-[var(--pr-space-1)] pr:font-[650] pr:leading-[var(--pr-line-height-tight)]" :class="fieldLabelSizeClass[size]">{{ option.label }}</span>
-          <span v-if="option.description" :id="`${generatedId}-${option.value}-description`" class="pr-radio-group__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
+          <span v-if="option.description" :id="`${generatedId}-${option.value}-description`" class="pr-radio-group__description pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">
             {{ option.description }}
           </span>
         </span>
       </label>
     </RadioGroupRoot>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

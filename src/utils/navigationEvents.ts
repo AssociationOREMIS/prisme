@@ -22,7 +22,7 @@ export interface PrNavigatedDetail {
 
 export interface PrSubmitFailedDetail {
   form: HTMLFormElement
-  /** HTTP status of the answer, `null` when none came. */
+  /** HTTP status of the answer, `null` when none came. 419 too when the form led to the sign-in page: the session has ended. */
   status: number | null
   /** The server took the form and redirected: the status is the one of the page after it, the form was probably saved. */
   redirected: boolean

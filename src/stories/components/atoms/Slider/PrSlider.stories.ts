@@ -21,6 +21,18 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/**
+ * The slider captures the pointer that presses it. A simulated press has no real pointer behind it:
+ * Firefox refuses to capture it ("Invalid pointer id"), Chromium accepts the mouse's. The capture is
+ * noted on the element instead, as the browser would, so the slider reads it back.
+ */
+function withoutRealPointer(root: HTMLElement) {
+  const captured = new Set<number>()
+  root.setPointerCapture = id => void captured.add(id)
+  root.releasePointerCapture = id => void captured.delete(id)
+  root.hasPointerCapture = id => captured.has(id)
+}
+
 export const Default: Story = {
   render: (args) => ({
     components: { PrSlider },
@@ -77,11 +89,10 @@ export const Default: Story = {
 
     // A press on the track moves the thumb there: at 30 % of a 0 to 10 track, the value is 3.
     const track = canvasElement.querySelector('.pr-slider__track')!.getBoundingClientRect()
-    await userEvent.pointer({
-      keys: '[MouseLeft]',
-      target: canvasElement.querySelector('.pr-slider__root')!,
-      coords: { clientX: track.left + track.width * 0.3, clientY: track.top + track.height / 2 },
-    })
+    const press = { clientX: track.left + track.width * 0.3, clientY: track.top + track.height / 2 }
+    const root = canvasElement.querySelector<HTMLElement>('.pr-slider__root')!
+    withoutRealPointer(root)
+    await userEvent.pointer({ keys: '[MouseLeft]', target: root, coords: press })
     await expectValue(3)
 
     // The thumb is a span, not a labelable element: the label's click must still focus it.
@@ -131,7 +142,7 @@ export const ScrolledOver: Story = {
     const root = canvasElement.querySelector<HTMLElement>('.pr-slider__root')!
     const thumb = within(canvasElement).getByRole('slider', { name: 'Urgence' })
     const box = root.getBoundingClientRect()
-    // Pointer 1 is the mouse, the only one a page can capture without a real finger.
+    withoutRealPointer(root)
     const press = { pointerId: 1, isPrimary: true, clientX: box.left + box.width * 0.9, clientY: box.top + box.height / 2 }
     await expect(getComputedStyle(root).touchAction).toBe('pan-y')
 

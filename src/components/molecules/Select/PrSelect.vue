@@ -112,8 +112,9 @@ const describedBy = computed(() => [
 
 // reka-ui adds a native <select> for the form, hidden at the top left corner of the nearest positioned
 // ancestor. When the browser refuses an empty required field it focuses that <select>: without one
-// the page jumped to its top and the message was not seen. The row holds it, at the bottom of the trigger.
-const rowClass = 'pr:relative pr:min-w-0 pr:[&>select]:top-auto! pr:[&>select]:bottom-0! pr:[&>select]:m-0! pr:[&>select]:[inset-inline:0.5rem_auto]!'
+// the page jumped to its top and the message was not seen. The row holds it, as high as the trigger, so its
+// message shows below it; the scroll margin keeps the label in view too, under a sticky navbar.
+const rowClass = 'pr:relative pr:min-w-0 pr:[&>select]:top-0! pr:[&>select]:h-full! pr:[&>select]:m-0! pr:[&>select]:[inset-inline:0.5rem_auto]! pr:[&>select]:scroll-mt-14'
 
 // `aria-*`, `data-*`... reach the trigger (and `autocomplete` the select reka posts), class and
 // style stay on the wrapper.
@@ -141,7 +142,7 @@ function triggerAttrs() {
           v-bind="triggerAttrs()"
           :id="triggerId"
           :aria-label="label ? undefined : ariaLabel"
-          class="pr-select__trigger pr:inline-flex pr:w-full pr:min-w-0 pr:flex-1 pr:cursor-pointer pr:items-center pr:justify-between pr:text-start pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:data-[placeholder]:text-[color:var(--pr-color-text-subtle)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
+          class="pr-select__trigger pr:inline-flex pr:w-full pr:min-w-0 pr:flex-1 pr:cursor-pointer pr:items-center pr:justify-between pr:text-start pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:py-[var(--pr-space-1)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:data-[placeholder]:text-[color:var(--pr-color-text-subtle)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:opacity-60"
           :class="[fieldControlSizeClass[size], fieldControlPaddingClass[size], { 'pr:border-[var(--pr-color-danger)]': Boolean(errorText) }]"
           :aria-invalid="errorText ? 'true' : undefined"
           :aria-describedby="describedBy"
@@ -168,7 +169,7 @@ function triggerAttrs() {
               <SelectItem
                 v-for="option in options"
                 :key="option.value"
-                class="pr-select__item pr:relative pr:flex pr:min-h-9 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-0 pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:outline-none pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:text-[color:var(--pr-color-text-subtle)]"
+                class="pr-select__item pr:relative pr:flex pr:min-h-9 pr:pointer-coarse:min-h-11 pr:cursor-pointer pr:items-center pr:rounded-[var(--pr-radius-md)] pr:py-[var(--pr-space-2)] pr:pr-[var(--pr-space-8)] pr:pl-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)] pr:font-semibold pr:leading-[var(--pr-line-height-tight)] pr:data-[highlighted]:bg-[var(--pr-color-surface-subtle)] pr:outline-none pr:data-[highlighted]:outline-solid pr:data-[highlighted]:outline-2 pr:data-[highlighted]:-outline-offset-2 pr:data-[highlighted]:outline-[var(--pr-color-focus)] pr:data-[disabled]:cursor-not-allowed pr:data-[disabled]:text-[color:var(--pr-color-text-subtle)]"
                 :value="itemValue(option.value)"
                 :disabled="option.disabled"
               >
@@ -187,7 +188,7 @@ function triggerAttrs() {
       <input v-if="name && hasEmptyOption" type="hidden" :name="name" :value="currentValue ?? ''">
       <slot name="append" />
     </div>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

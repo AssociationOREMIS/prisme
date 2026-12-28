@@ -241,6 +241,20 @@ describe('prRichTextEditor typed addresses', () => {
     expect(alertText(wrapper)).toBe('')
   })
 
+  it('drops the message of a refused address once the text is edited', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('javascript:alert(1)')
+    const { wrapper, editor } = await mountEditor({ modelValue: '<p>notre site</p>' })
+    await clickLink(wrapper)
+
+    editor.commands.setTextSelection(1)
+    await flushPromises()
+    expect(alertText(wrapper)).toContain('Le lien n\'a pas pu être ajouté')
+
+    editor.commands.insertContent('Voici ')
+    await flushPromises()
+    expect(alertText(wrapper)).toBe('')
+  })
+
   it.each([
     ['inline code', '<p><code>npm run dev</code></p>', (editor: Editor) => editor.commands.setTextSelection(4)],
     ['an image', '<img src="/a.png" alt="Logo"><p>Texte</p>', (editor: Editor) => editor.commands.setNodeSelection(0)],

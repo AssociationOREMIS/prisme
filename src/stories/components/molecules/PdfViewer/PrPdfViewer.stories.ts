@@ -69,3 +69,46 @@ export const Unreadable: Story = {
     await waitFor(() => expect(canvasElement).toHaveTextContent('Ce document ne peut pas être affiché'), { timeout: 20000 })
   },
 }
+
+// Turning the page leaves the focus on the button: the page is said, but not while scrolling by hand.
+export const PageAnnouncements: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // Not the one of the spinner shown while the document loads.
+    const status = canvasElement.querySelector('.pr-pdf-viewer > [role="status"]')!
+    await waitFor(() => expect(status).toHaveTextContent('Convention de partenariat, Page 1 sur 4'), { timeout: 20000 })
+
+    const next = canvas.getByRole('button', { name: 'Page suivante' })
+    await userEvent.click(next)
+    await waitFor(() => expect(status).toHaveTextContent(/^Page 2 sur 4$/))
+    await expect(next).toHaveFocus()
+
+    const scroller = canvas.getByRole('region', { name: 'Convention de partenariat' })
+    scroller.scrollTop = 0
+    await waitFor(() => expect(canvas.getByRole('textbox', { name: 'Page' })).toHaveValue('1'))
+    await new Promise(resolve => setTimeout(resolve, 200))
+    await expect(status).toHaveTextContent(/^Page 2 sur 4$/)
+
+    const field = canvas.getByRole('textbox', { name: 'Page' })
+    await userEvent.clear(field)
+    await userEvent.type(field, '9{Enter}')
+    await waitFor(() => expect(status).toHaveTextContent(/^Page 4 sur 4$/))
+  },
+}
+
+// The hidden status text stays in the viewer: the page around a scrolling container does not get longer.
+export const InScrollingContainer: Story = {
+  render: args => ({
+    components: { PrPdfViewer },
+    setup: () => ({ args }),
+    template: '<div data-testid="scroller" style="height: 100vh; overflow: auto"><div style="height: 1500px">Contenu</div><PrPdfViewer v-bind="args" /></div>',
+  }),
+  play: async ({ canvasElement }) => {
+    const status = canvasElement.querySelector('.pr-pdf-viewer > [role="status"]')!
+    await waitFor(() => expect(status).toHaveTextContent('Page 1 sur 4'), { timeout: 20000 })
+    const scroller = within(canvasElement).getByTestId('scroller')
+    await expect(scroller.scrollHeight).toBeGreaterThan(1500)
+    // The page ends with the container (and the story's own padding).
+    await expect(document.documentElement.scrollHeight).toBeLessThan(window.innerHeight + 200)
+  },
+}

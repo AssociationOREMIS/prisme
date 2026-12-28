@@ -55,12 +55,12 @@ const { scrollAttrs } = useScrollHint(wrap, () => props.caption ?? props.ariaLab
   >
     <table
       :aria-label="caption ? undefined : ariaLabel"
-      class="pr-table pr:w-full pr:min-w-[min(36rem,100%)] pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:[&_td]:border-b pr:[&_td]:border-[var(--pr-color-border)] pr:[&_td]:p-[var(--pr-space-3)] pr:[&_td]:text-left pr:[&_th]:border-b pr:[&_th]:border-[var(--pr-color-border)] pr:[&_th]:p-[var(--pr-space-3)] pr:[&_th]:text-left"
+      class="pr-table pr:w-full pr:min-w-[min(36rem,100%)] pr:border-collapse pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:[&_td]:border-b pr:[&_td]:border-[var(--pr-color-border)] pr:[&_th]:border-b pr:[&_th]:border-[var(--pr-color-border)]"
       :class="borderless
         ? 'pr:[&_th]:font-bold pr:[&_th]:text-[color:var(--pr-color-text-muted)] pr:[&_td]:align-middle pr:[&_tbody_tr:last-child_td]:border-b-0 pr:[&_tbody_tr:hover_td]:bg-[var(--pr-color-surface-subtle)]'
         : 'pr:[&_th]:bg-[var(--pr-color-surface-subtle)] pr:[&_th]:font-[750]'"
     >
-      <caption v-if="caption" class="pr-table__caption pr:p-[var(--pr-space-3)] pr:text-left pr:text-[color:var(--pr-color-text-muted)]" :class="{ 'pr:sr-only': captionHidden }">{{ caption }}</caption>
+      <caption v-if="caption" class="pr-table__caption pr:text-left pr:text-[color:var(--pr-color-text-muted)]" :class="captionHidden ? 'pr:sr-only' : 'pr:p-[var(--pr-space-3)]'">{{ caption }}</caption>
       <slot />
     </table>
   </div>

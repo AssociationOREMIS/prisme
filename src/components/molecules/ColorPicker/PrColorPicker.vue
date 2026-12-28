@@ -203,7 +203,7 @@ function onGroupKeydown(event: KeyboardEvent, columns: number) {
 </script>
 
 <template>
-  <div class="pr-color-picker pr:grid pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)]" role="group" :aria-label="label">
+  <div class="pr-color-picker pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-3)] pr:text-[length:var(--pr-font-size-sm)]" role="group" :aria-label="label">
     <!-- The sample's « Aa » is generated content: it shows a pale color on purpose, a contrast checker
          would report it as a fault of the page. -->
     <div class="pr-color-picker__sample pr:flex pr:items-center pr:gap-[var(--pr-space-3)]">
@@ -219,12 +219,14 @@ function onGroupKeydown(event: KeyboardEvent, columns: number) {
       {{ noneLabel ?? messages.colorPicker.none }}
     </PrButton>
 
-    <div v-for="group in groups" :key="group.key" class="pr-color-picker__group pr:grid pr:gap-[var(--pr-space-1)]">
+    <div v-for="group in groups" :key="group.key" class="pr-color-picker__group pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-1)]">
       <p :id="`${id}-${group.key}`" class="pr-color-picker__heading pr:m-0 pr:font-semibold pr:text-[color:var(--pr-color-text-muted)]">{{ group.title }}</p>
+      <!-- The columns shrink together on a narrow phone: wrapped, the hues would no longer line up and
+           the arrow keys would move to the wrong shade. -->
       <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- roving focus: the swatches take the focus and the keys -->
       <div
-        class="pr-color-picker__swatches pr:grid pr:w-max pr:gap-[0.25rem]"
-        :style="{ gridTemplateColumns: `repeat(${group.columns}, 1.5rem)` }"
+        class="pr-color-picker__swatches pr:grid pr:w-max pr:max-w-full pr:gap-[0.25rem]"
+        :style="{ gridTemplateColumns: `repeat(${group.columns}, minmax(0, 1.5rem))` }"
         role="group"
         :aria-labelledby="`${id}-${group.key}`"
         @keydown="onGroupKeydown($event, group.columns)"
@@ -235,7 +237,7 @@ function onGroupKeydown(event: KeyboardEvent, columns: number) {
           v-for="(swatch, index) in group.swatches"
           :key="swatch.value + index"
           type="button"
-          class="pr-color-picker__swatch pr:relative pr:inline-grid pr:size-6 pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[color:rgb(0_0_0/0.2)] pr:p-0 pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+          class="pr-color-picker__swatch pr:relative pr:inline-grid pr:aspect-square pr:w-full pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-sm)] pr:border pr:border-[color:rgb(0_0_0/0.2)] pr:p-0 pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
           :class="swatch.value === current ? 'pr:ring-2 pr:ring-offset-1 pr:ring-[var(--pr-color-focus)]' : ''"
           :style="{ backgroundColor: swatch.value }"
           :tabindex="tabStop(group.swatches, index)"

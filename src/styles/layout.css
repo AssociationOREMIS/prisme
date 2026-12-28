@@ -179,6 +179,28 @@ html:has(.pr-navbar--floating[data-static="true"]) {
 }
 
 /*
+ * The default size of a placeholder: in the base layer, so that `pr:h-6` in Prisme as `h-10` in an app
+ * (a Tailwind utility, itself in a layer) gives it another one.
+ */
+@layer base {
+  :where(.pr-skeleton) {
+    width: 100%;
+    height: 4rem;
+    border-radius: var(--pr-radius-md);
+  }
+
+  :where(.pr-skeleton--text) {
+    height: 0.875rem;
+  }
+
+  :where(.pr-skeleton--circle) {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--pr-radius-full);
+  }
+}
+
+/*
  * The button of a form Prisme is sending (navigation: 'swap' of registerPrisme), set by
  * bladeNavigation.ts: after 150 ms, like the progress bar, a spinner replaces its content, as with
  * PrButton's `loading`. A quick answer never shows it. Any other button only gets the waiting cursor.

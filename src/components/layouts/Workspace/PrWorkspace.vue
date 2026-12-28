@@ -280,12 +280,7 @@ watch(sheetTarget, (target, _previous, onCleanup) => {
     sheetScrollTop = body.scrollTop
   }
   body.addEventListener('scroll', onScroll, { passive: true })
-  const sheet = body.closest<HTMLElement>('.pr-sheet')
-  sheet?.addEventListener('focusScope.autoFocusOnUnmount', onSheetCloseAutoFocus)
-  onCleanup(() => {
-    body.removeEventListener('scroll', onScroll)
-    sheet?.removeEventListener('focusScope.autoFocusOnUnmount', onSheetCloseAutoFocus)
-  })
+  onCleanup(() => body.removeEventListener('scroll', onScroll))
 }, { flush: 'post' })
 
 // A function ref: in a v-for, a plain template ref would collect an array.
@@ -304,15 +299,14 @@ function toggleButton() {
 }
 
 // The button sits in a sticky bar: a plain focus() scrolls the page to the bar's place in the flow, at the
-// very end, and the reader loses the question being answered. Reka's own event, listened to on the sheet's
-// element: PrSheet does not pass `close-auto-focus` on. Opened from elsewhere, or closed by the wide layout
-// that removes the button, Reka does as usual.
+// very end, and the reader loses the question being answered. Opened from elsewhere, or closed by the wide
+// layout that removes the button, Reka does as usual.
 function onSheetCloseAutoFocus(event: Event) {
   if (isWide.value || openedFrom?.isConnected) return
   const button = toggleButton()
   const active = activeElement()
   // Focus already taken elsewhere (another layer): Reka leaves it there.
-  if (!button || (active && active !== document.body && !(event.currentTarget as HTMLElement).contains(active))) return
+  if (!button || (active && active !== document.body && !(event.target as HTMLElement).contains(active))) return
   event.preventDefault()
   button.focus({ preventScroll: true })
 }
@@ -389,6 +383,7 @@ const widePaneClass = 'pr:min-h-0 pr:overflow-y-auto pr:overscroll-contain pr:fo
             :size="sheetSize"
             :title="referenceName"
             @update:open="setOpen"
+            @close-auto-focus="onSheetCloseAutoFocus"
           >
             <template #trigger>
               <PrButton class="pr-workspace__toggle pr:w-full pr:max-w-[24rem]" variant="secondary" :icon="FolderOpen">

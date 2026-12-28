@@ -1,6 +1,7 @@
 import { compile, nextTick, shallowRef, type App, type RenderFunction, type VNode } from 'vue'
 import { closeNotice, readServerMessage, showNotice, type NoticeOptions } from './bladeNotice'
 import { refreshCurrentAddress } from './components/atoms/Link/currentAddress'
+import { focusTarget } from './composables/usePrForm'
 import { prMessagesFr, type PrMessages } from './i18n/messages'
 import { PR_BEFORE_NAVIGATE, PR_NAVIGATED, PR_SUBMIT_FAILED, type PrBeforeNavigateDetail } from './utils/navigationEvents'
 
@@ -22,7 +23,8 @@ import { PR_BEFORE_NAVIGATE, PR_NAVIGATED, PR_SUBMIT_FAILED, type PrBeforeNaviga
  * errors and old values after a failed validation. A form is not sent again when its answer cannot be
  * swapped: the page it led to is loaded by its address, a file is saved. After an error (or offline) the
  * page stays with the form as it was filled in, and a message says what happened (bladeNotice.ts).
- * Only an answer the browser refuses to read (a redirect to another site) leaves the form to it.
+ * It stays too when it led to a sign-in page, the session having ended. Only an answer the browser refuses
+ * to read (a redirect to another site), while the page of the form still opens, leaves the form to it.
  */
 
 /** The part of the layout that changes from one page to the next. */
@@ -65,6 +67,15 @@ const SUBMITTING = 'data-prisme-submitting'
 /** Forms always sent the browser's way, opted out with `data-prisme-reload` (see `requestOf` for the rest). */
 const EXCLUDED_FORMS = '[data-prisme-reload] form, form[data-prisme-reload]'
 
+/**
+ * On an element of the page someone lands on once signed out (« Connexion », « Vous êtes déconnecté »),
+ * opt-in. Nothing else tells it apart: Laravel redirects a form sent without a session like one it took.
+ */
+const SIGNED_OUT = '[data-prisme-signed-out]'
+
+/** On the message a form leads to, opt-in: brought on screen and focused. */
+const FOCUS_AFTER_SUBMIT = '[data-prisme-focus]'
+
 /** A hovered link is fetched after this delay, and the answer kept this long for the click. */
 const HOVER_DELAY = 80
 const PREFETCH_TTL = 15_000
@@ -84,7 +95,11 @@ interface FetchedPage {
   lang: string | null
 }
 
-type HistoryState = { prisme: true, scrollY?: number }
+/** `id` names the entry in the scroll positions (see `readPositions`). */
+type HistoryState = { prisme: true, id?: string }
+
+/** Where the page was scrolled to, by history entry. */
+type Positions = Record<string, number>
 
 interface FormRequest {
   method: 'GET' | 'POST'
@@ -201,6 +216,28 @@ export const documentLoader = {
   reload: (): void => location.reload(),
 }
 
+const POSITIONS_KEY = 'prisme:scroll'
+
+/** The positions outlive the document: a reload, or Back from a page loaded in full, starts a new one. */
+function readPositions(): Positions {
+  try {
+    return JSON.parse(sessionStorage.getItem(POSITIONS_KEY) ?? '{}') as Positions
+  } catch {
+    return {}
+  }
+}
+
+function writePositions(positions: Positions): void {
+  try {
+    // Merged: a page the back/forward cache brings back does not know those of the pages after it.
+    sessionStorage.setItem(POSITIONS_KEY, JSON.stringify({ ...readPositions(), ...positions }))
+  } catch {
+    // Storage blocked or full: the page opens at the top.
+  }
+}
+
+const newEntryId = (): string => Math.random().toString(36).slice(2)
+
 /** Shows a page that cannot be swapped and must not be asked for again (another layout answering a form). */
 function replaceDocument(html: string): void {
   document.open()
@@ -298,8 +335,42 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
   let pending: { controller: AbortController, kind: 'push' | 'pop' | 'submit' } | null = null
   const prefetched = new Map<string, { page: Promise<FetchedPage | null>, at: number }>()
 
+  const positions = readPositions()
+
+  /** The id of the current history entry, given to the ones the browser created (an anchor followed). Null for an entry of the app. */
+  const entryId = (): string | null => {
+    const state = history.state as HistoryState | null
+    if (state?.prisme && state.id) return state.id
+    if (state ? !state.prisme : withoutHash(location.href) !== currentUrl) return null
+
+    const id = newEntryId()
+    history.replaceState({ ...state, prisme: true, id } satisfies HistoryState, '')
+    return id
+  }
+
+  // A reopened page still too short to be back where it was read: what it shows meanwhile is not a position to keep.
+  let reopening = false
+
+  const savePosition = (): void => {
+    // While Back waits for its page, the entry is already the other page's.
+    if (reopening || pending?.kind === 'pop') return
+    const id = entryId()
+    if (id) positions[id] = window.scrollY
+  }
+
+  const pushEntry = (url: string): void => history.pushState({ prisme: true, id: newEntryId() } satisfies HistoryState, '', url)
+
   history.scrollRestoration = 'manual'
-  history.replaceState({ ...history.state, prisme: true } satisfies HistoryState, '')
+  history.replaceState({ ...history.state, prisme: true, id: history.state?.id ?? newEntryId() } satisfies HistoryState, '')
+  const reopenedAt = positions[(history.state as HistoryState).id ?? '']
+  if (reopenedAt) {
+    reopening = true
+    // Once the app is mounted, right after this.
+    void nextTick(() => restoreWhenTall(container, reopenedAt, () => { reopening = false }))
+  } else {
+    // Without waiting for a scroll: Back must find a page left from its top, through an anchor.
+    savePosition()
+  }
 
   const request = (url: string, init: RequestInit = {}): Promise<Response> => fetch(url, {
     ...init,
@@ -361,9 +432,12 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     document.dispatchEvent(new CustomEvent(PR_BEFORE_NAVIGATE, { cancelable: true, detail: { url, type } }))
 
   /** Back or Forward given up: the address is already the other page's, the shown one's comes back. */
-  const restoreAddress = (): void => history.pushState({ prisme: true } satisfies HistoryState, '', currentUrl)
+  const restoreAddress = (): void => {
+    pushEntry(currentUrl)
+    savePosition()
+  }
 
-  const navigate = async (url: string, mode: 'push' | 'pop', scrollY = 0): Promise<void> => {
+  const navigate = async (url: string, mode: 'push' | 'pop', scrollY?: number): Promise<void> => {
     const signal = begin(mode)
     const startedAt = performance.now()
     const stopProgress = progress.startAfter(150)
@@ -395,12 +469,12 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     }
 
     if (mode === 'push') {
-      history.replaceState({ ...history.state, prisme: true, scrollY: window.scrollY } satisfies HistoryState, '')
-      history.pushState({ prisme: true } satisfies HistoryState, '', page.url)
+      savePosition()
+      pushEntry(page.url)
     }
     currentUrl = withoutHash(page.url)
 
-    await showPage(page, () => restoreScroll(mode === 'pop' ? scrollY : 0, new URL(page.url).hash))
+    await showPage(page, () => restoreScroll(scrollY ?? 0, scrollY === undefined ? new URL(page.url).hash : ''))
 
     navigated(startedAt, page.url)
   }
@@ -416,6 +490,9 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
   const expiredTokens = new Set<string>()
   let renewedToken: string | null = null
 
+  /** The page of someone signed out, unless it is the one shown: its own form may well lead back to it. */
+  const isSignedOutPage = (doc: Document): boolean => !!doc.querySelector(SIGNED_OUT) && !container.querySelector(SIGNED_OUT)
+
   /** Asks for the current page again to give its forms a valid token, returned. Null when it now leads elsewhere (signed out). */
   const renewToken = async (): Promise<string | null> => {
     try {
@@ -423,6 +500,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       if (!response.ok || response.redirected || !isHtml(response)) return null
 
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+      if (isSignedOutPage(doc)) return null
       const token = csrfTokenOf(doc) ?? doc.querySelector('input[name="_token"]')?.getAttribute('value')
       if (!token) return null
 
@@ -451,11 +529,29 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       return
     }
 
+    offerSignIn(form)
+  }
+
+  /** The session has ended: the filled form stays, and works again once they signed in from another tab. */
+  const offerSignIn = (form: HTMLFormElement): void => {
     const closed = keepForm(form, 419, { text: texts.signedOut, link: { href: location.href, label: texts.signIn } })
     // Back from the tab where they signed in.
     window.addEventListener('focus', async () => {
       if (await renewToken() !== null && !closed.aborted) showNotice({ text: texts.sessionRenewed, form, messages })
     }, { signal: closed })
+  }
+
+  /**
+   * Why an answer could not be read, when it was a redirect to another site: the page of the form now
+   * redirects too, so the session has ended (SSO). Otherwise it is where the form leads (OAuth, payment).
+   */
+  const isPageClosed = async (signal: AbortSignal): Promise<boolean> => {
+    try {
+      const response = await request(location.href, { redirect: 'manual', signal })
+      return response.type === 'opaqueredirect' || response.status === 401
+    } catch {
+      return false
+    }
   }
 
   /** An error answered a form. Its page is not shown in place of the form, only what it says. */
@@ -527,6 +623,12 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
         keepForm(form, null, { text: texts.interrupted })
         return false
       }
+      const closed = await isPageClosed(signal)
+      if (signal.aborted) return false
+      if (closed) {
+        offerSignIn(form)
+        return false
+      }
       // The answer cannot be read (a redirect to another site): the browser sends the form again.
       submitNatively(form, submitter, formRequest)
       return true
@@ -552,6 +654,11 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     }
     if (signal.aborted) return false
 
+    if (html !== null && isSignedOutPage(new DOMParser().parseFromString(html, 'text/html'))) {
+      offerSignIn(form)
+      return false
+    }
+
     const page = html === null ? null : parsePage(html, finalUrl, formRequest.url)
     // 422: the form shown again with its errors, by an app that does not redirect.
     if (html === null || (!response.ok && !(response.status === 422 && page && canSwap(page)))) {
@@ -574,15 +681,15 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     const url = response.redirected ? page.url : location.href
     const samePage = withoutHash(url) === currentUrl
     if (!samePage) {
-      history.replaceState({ ...history.state, prisme: true, scrollY: window.scrollY } satisfies HistoryState, '')
-      history.pushState({ prisme: true } satisfies HistoryState, '', url)
+      savePosition()
+      pushEntry(url)
       currentUrl = withoutHash(url)
     }
 
     // Back on the same page (failed validation), the scroll stays and the first field in error gets the focus.
     const scrollY = window.scrollY
     await showPage({ ...page, url }, () => restoreScroll(samePage ? scrollY : 0, samePage ? '' : new URL(url).hash))
-    if (samePage) pageContent(container)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    if (!samePage || !focusFirstInvalid(pageContent(container))) focusMessage(pageContent(container))
 
     navigated(startedAt, url)
     return false
@@ -617,6 +724,8 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       await swap()
     }
 
+    // Even if it never scrolls, for Back after an anchor of this page. A page reopened by Back has its own already.
+    if (positions[entryId() ?? ''] === undefined) savePosition()
     announce(container, page.title)
   }
 
@@ -673,20 +782,17 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     form.setAttribute('aria-busy', 'true')
     // The button pressed shows it is working (styles.css, after a short delay) and cannot be pressed again.
     const button = submitter ?? form.querySelector<HTMLElement>('button:not([type]), [type="submit"]')
-    const wasDisabled = button?.getAttribute('aria-disabled')
     button?.setAttribute(SUBMITTING, '')
-    button?.setAttribute('aria-disabled', 'true')
+    // Already there, it belongs to the app (its own loading state), which takes it off itself: never put back.
+    const disables = button?.getAttribute('aria-disabled') !== 'true'
+    if (disables) button?.setAttribute('aria-disabled', 'true')
     const stopProgress = progress.startAfter(150)
     const release = (): void => {
       stopProgress()
       submitting.delete(form)
       form.removeAttribute('aria-busy')
       button?.removeAttribute(SUBMITTING)
-      if (wasDisabled == null) {
-        button?.removeAttribute('aria-disabled')
-      } else {
-        button?.setAttribute('aria-disabled', wasDisabled)
-      }
+      if (disables) button?.removeAttribute('aria-disabled')
     }
     // While the browser loads the next page, the form still looks busy and is not sent a second time.
     submit(form, submitter, formRequest, stopProgress).then(isLeaving => isLeaving ? whenBack(release) : release(), (error: unknown) => {
@@ -695,11 +801,27 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     })
   }, listen)
 
+  window.addEventListener('scroll', savePosition, { ...listen, passive: true })
+  // `visibilitychange` too: a phone may drop a tab in the background without a word.
+  const keepPositions = (): void => {
+    savePosition()
+    writePositions(positions)
+  }
+  window.addEventListener('pagehide', keepPositions, listen)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keepPositions() }, listen)
+
   window.addEventListener('popstate', (event) => {
     const state = event.state as HistoryState | null
+    const scrollY = state?.prisme && state.id ? positions[state.id] : undefined
     if (withoutHash(location.href) === currentUrl) {
       // Back then Forward before the page came: the one shown is the right one again. A form being sent goes on.
-      if (pending?.kind === 'pop') pending.controller.abort()
+      if (pending?.kind === 'pop') {
+        pending.controller.abort()
+        pending = null
+      }
+      // Between two anchors of the page. An anchor just followed has no state yet: the browser scrolls to it.
+      if (scrollY !== undefined) window.scrollTo(0, scrollY)
+      else if (!state) savePosition()
       return
     }
     if (!state?.prisme) return
@@ -707,7 +829,7 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
       restoreAddress()
       return
     }
-    void navigate(location.href, 'pop', state.scrollY ?? 0)
+    void navigate(location.href, 'pop', scrollY)
   }, listen)
 
   if (!options.prefetch) return
@@ -761,6 +883,56 @@ function submitNatively(form: HTMLFormElement, submitter: Submitter | null, form
   form.setAttribute('action', formRequest.url)
   form.setAttribute('method', formRequest.method)
   HTMLFormElement.prototype.submit.call(form)
+}
+
+/** How long a reopened page may take to grow back to where it was read. */
+const GROWTH_TIMEOUT = 3_000
+
+/** Scrolls a page just opened, again as it grows (components loaded on demand), until the person does something. */
+function restoreWhenTall(container: Element, scrollY: number, onEnd: () => void): void {
+  const isThere = (): boolean => {
+    window.scrollTo({ top: scrollY, behavior: 'instant' })
+    return Math.abs(window.scrollY - scrollY) < 2
+  }
+  if (isThere()) {
+    onEnd()
+    return
+  }
+
+  const observer = new ResizeObserver(() => { if (isThere()) stop() })
+  const waiting = new AbortController()
+  const stop = (): void => {
+    observer.disconnect()
+    clearTimeout(timer)
+    waiting.abort()
+    onEnd()
+  }
+  const timer = setTimeout(stop, GROWTH_TIMEOUT)
+  // `click` too: a screen reader may send nothing else.
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click', 'popstate']) {
+    window.addEventListener(type, stop, { signal: waiting.signal, passive: true })
+  }
+  observer.observe(container)
+}
+
+/** False when no field is in error. A group (checkboxes) hands the focus to its first control. */
+function focusFirstInvalid(content: Element | null): boolean {
+  for (const invalid of content?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []) {
+    const target = focusTarget(invalid)
+    target?.focus()
+    if (target) return true
+  }
+  return false
+}
+
+/** The message marked `data-prisme-focus`, often above a form sent from its bottom. */
+function focusMessage(content: Element | null): void {
+  const message = content?.querySelector<HTMLElement>(FOCUS_AFTER_SUBMIT)
+  if (!message) return
+
+  if (message.tabIndex < 0 && !message.hasAttribute('tabindex')) message.setAttribute('tabindex', '-1')
+  message.scrollIntoView?.({ block: 'center' })
+  message.focus({ preventScroll: true })
 }
 
 function restoreScroll(scrollY: number, hash: string): void {

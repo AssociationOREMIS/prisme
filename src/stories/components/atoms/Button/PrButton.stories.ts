@@ -54,9 +54,18 @@ export const Variants: Story = {
         <PrButton variant="secondary">Secondary</PrButton>
         <PrButton variant="ghost">Ghost</PrButton>
         <PrButton variant="danger">Danger</PrButton>
+        <PrButton variant="secondary" tone="danger">Secondary danger</PrButton>
+        <PrButton variant="ghost" tone="danger">Ghost danger</PrButton>
       </div>
     `,
   }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const border = (name: string) => getComputedStyle(canvas.getByRole('button', { name })).borderTopColor
+    // Only the secondary button has an outline, whatever its tone.
+    for (const name of ['Secondary', 'Secondary danger']) await expect(border(name)).not.toBe('rgba(0, 0, 0, 0)')
+    for (const name of ['Primary', 'Ghost', 'Danger', 'Ghost danger']) await expect(border(name)).toBe('rgba(0, 0, 0, 0)')
+  },
 }
 
 export const Sizes: Story = {
@@ -345,6 +354,8 @@ export const TwoLines: Story = {
       <div v-for="size in ['sm', 'md', 'lg']" :key="size" style="display: grid; justify-items: start; gap: 0.5rem; width: 14rem; margin-bottom: 1rem;">
         <PrButton :size="size" :data-testid="size">Voir</PrButton>
         <PrButton :size="size" :data-testid="size + '-long'">Enregistrer l'inscription du bénévole</PrButton>
+        <PrButton variant="cta" :size="size" :data-testid="size + '-cta'">Adhérer</PrButton>
+        <PrButton variant="cta" :size="size" :data-testid="size + '-cta-long'">Devenir bénévole à nos côtés</PrButton>
       </div>
     `,
   }),
@@ -356,6 +367,11 @@ export const TwoLines: Story = {
       const content = long.querySelector('.pr-button__content')!
       await expect(content.getBoundingClientRect().height).toBeGreaterThan(height - 2 * room)
       await expect(content.getBoundingClientRect().top - long.getBoundingClientRect().top).toBeGreaterThanOrEqual(room)
+    }
+    for (const [size, height, room] of [['sm', 32, 4], ['md', 48, 4], ['lg', 56, 6]] as const) {
+      await expect(canvas.getByTestId(`${size}-cta`).getBoundingClientRect().height).toBe(height)
+      const { paddingTop, paddingBottom } = getComputedStyle(canvas.getByTestId(`${size}-cta-long`))
+      await expect([paddingTop, paddingBottom]).toEqual([`${room}px`, `${room}px`])
     }
   },
 }

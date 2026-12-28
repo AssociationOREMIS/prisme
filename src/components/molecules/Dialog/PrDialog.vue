@@ -13,6 +13,7 @@ import {
 } from 'reka-ui'
 import { usePrMessages } from '../../../i18n/context'
 import { useEditedFields } from './editedFields'
+import { focusField } from './initialFocus'
 
 export interface PrDialogProps {
   open?: boolean
@@ -88,9 +89,11 @@ function onOpenChange(open: boolean) {
 watch(() => props.open, editedFields.reset)
 
 function contentAttrs() {
+  // Merged after the app's own `@open-auto-focus`, which decides when it prevents the event.
+  const withFocus = mergeProps(attrs, { onOpenAutoFocus: focusField })
   // An app that listens to `@interact-outside` decides by itself.
-  if (attrs.onInteractOutside) return mergeProps(attrs)
-  return mergeProps(attrs, editedFields.listeners, {
+  if (attrs.onInteractOutside) return withFocus
+  return mergeProps(withFocus, editedFields.listeners, {
     onInteractOutside: (event: Event) => {
       if (editedFields.isEdited()) event.preventDefault()
     },

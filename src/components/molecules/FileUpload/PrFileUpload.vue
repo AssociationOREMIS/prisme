@@ -191,6 +191,7 @@ const generatedId = useId()
 const fieldId = computed(() => props.id ?? `pr-file-upload-${generatedId}`)
 const labelId = computed(() => `${fieldId.value}-label`)
 const instructionsId = computed(() => `${fieldId.value}-instructions`)
+const requiredId = computed(() => `${fieldId.value}-required`)
 const hintId = computed(() => `${fieldId.value}-hint`)
 const constraintsId = computed(() => `${fieldId.value}-constraints`)
 const errorId = computed(() => `${fieldId.value}-error`)
@@ -212,6 +213,7 @@ const constraintsText = computed(() => [acceptText.value, props.maxSize ? messag
 const labelledBy = computed(() => [instructionsId.value, ...(props.accept || props.maxSize ? [constraintsId.value] : [])].join(' '))
 const describedBy = computed(() => [
   props.label ? labelId.value : undefined,
+  props.required ? requiredId.value : undefined,
   errorText.value ? errorId.value : undefined,
   props.hint ? hintId.value : undefined,
 ].filter(Boolean).join(' ') || undefined)
@@ -441,15 +443,18 @@ const sortableClass = [
 
 <template>
   <div ref="rootRef" class="pr-file-upload pr:grid pr:content-start pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]">
-    <PrLabel v-if="label" :id="labelId" :for="fieldId" :disabled="disabled">{{ label }}</PrLabel>
+    <PrLabel v-if="label" :id="labelId" :for="fieldId" :required="required" :disabled="disabled">{{ label }}</PrLabel>
+    <!-- `aria-required` is not allowed on a button: the word is in the description of the drop zone. -->
+    <span v-if="required" :id="requiredId" hidden>{{ messages.fileUpload.required }}</span>
     <!-- Outside the dropzone (a role="button" cannot hold another control) and out of the tab
          order: the dropzone is the keyboard target, this input only opens the picker and posts.
-         Hidden from screen readers too, which otherwise met a second button with the same name. -->
+         Hidden from screen readers too, which otherwise met a second button with the same name.
+         The scroll margin keeps the label in view when the browser refuses the empty field. -->
     <input
       :id="fieldId"
       ref="inputRef"
       type="file"
-      class="pr:sr-only"
+      class="pr:sr-only pr:scroll-mt-14"
       tabindex="-1"
       aria-hidden="true"
       :multiple="multiple"
@@ -461,12 +466,14 @@ const sortableClass = [
     >
     <div
       ref="dropzoneRef"
-      class="pr-file-upload__dropzone pr:flex pr:cursor-pointer pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:flex-col pr:items-center pr:justify-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-lg)] pr:border-2 pr:border-dashed pr:border-[var(--pr-color-border-strong)] pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-6)] pr:py-[var(--pr-space-8)] pr:text-center pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
+      class="pr-file-upload__dropzone pr:flex pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:flex-col pr:items-center pr:justify-center pr:gap-[var(--pr-space-3)] pr:rounded-[var(--pr-radius-lg)] pr:border-2 pr:border-dashed pr:px-[var(--pr-space-6)] pr:py-[var(--pr-space-8)] pr:text-center pr:transition-colors pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)]"
       :class="{
         'pr:border-[var(--pr-color-primary)] pr:bg-[var(--pr-color-surface-subtle)]': isDraggingOver,
+        'pr:bg-[var(--pr-color-surface)]': !isDraggingOver,
         'pr:cursor-not-allowed pr:opacity-60': disabled,
         'pr:border-[var(--pr-color-danger)]': Boolean(errorText) && !isDraggingOver,
-        'pr:hover:border-[var(--pr-color-primary)] pr:hover:bg-[var(--pr-color-surface-subtle)]': !disabled,
+        'pr:border-[var(--pr-color-border-strong)]': !errorText && !isDraggingOver,
+        'pr:cursor-pointer pr:hover:border-[var(--pr-color-primary)] pr:hover:bg-[var(--pr-color-surface-subtle)]': !disabled,
       }"
       :aria-disabled="disabled"
       :aria-invalid="errorText ? 'true' : undefined"
@@ -577,14 +584,14 @@ const sortableClass = [
       <li
         v-for="({ file, reason }, index) in rejectedFiles"
         :key="`${file.name}-${index}`"
-        class="pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]"
+        class="pr:flex pr:items-center pr:gap-[var(--pr-space-1)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]"
       >
         <CircleX class="pr:shrink-0" :size="14" aria-hidden="true" />
         {{ messages.fileUpload.rejected(file.name, reason) }}
       </li>
     </ul>
     <p class="pr:sr-only" role="status">{{ liveMessage }}</p>
-    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+    <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+    <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
   </div>
 </template>

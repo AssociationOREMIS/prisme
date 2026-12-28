@@ -302,7 +302,7 @@ defineExpose({ clear, made, pending, ready })
 
     <div v-if="signature && (mode !== 'draw' || !strokes.length)" class="pr-signature-pad__preview pr:grid pr:gap-[var(--pr-space-1)]">
       <p class="pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text-muted)]">{{ t.preview }}</p>
-      <div class="pr:flex pr:min-h-20 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-white pr:p-[var(--pr-space-3)]">
+      <div class="pr-signature-pad__paper pr:flex pr:min-h-20 pr:items-center pr:justify-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-[var(--pr-color-border)] pr:bg-white pr:p-[var(--pr-space-3)]">
         <img :src="signature" :alt="t.previewAlt" class="pr:max-h-24 pr:max-w-full">
       </div>
     </div>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, provide } from 'vue'
-import { ToastProvider, ToastViewport } from 'reka-ui'
+import { ToastProvider } from 'reka-ui'
 import { prToastProviderKey } from './context'
 import PrToastTimerVisibility from './PrToastTimerVisibility.vue'
 import PrToastContent from './PrToastContent.vue'
+import PrToastViewport from './PrToastViewport.vue'
 import { claimToastQueue, dismissToast, releaseToastQueue, toastQueue } from './queue'
 import { usePrMessages } from '../../../i18n/context'
 
@@ -13,6 +14,11 @@ export interface PrToastProviderProps {
   ariaLabel?: string
   swipeDirection?: 'right' | 'left' | 'up' | 'down'
   swipeThreshold?: number
+  /**
+   * Corner of a wide screen. `top-right` when the bottom right one is in use (the send button of a chat):
+   * under the navbar, on a phone too, or at the distance given by `--pr-toast-offset-top`.
+   */
+  position?: 'bottom-right' | 'top-right'
 }
 
 withDefaults(defineProps<PrToastProviderProps>(), {
@@ -20,6 +26,7 @@ withDefaults(defineProps<PrToastProviderProps>(), {
   ariaLabel: undefined,
   swipeDirection: 'right',
   swipeThreshold: 50,
+  position: 'bottom-right',
 })
 
 const messages = usePrMessages()
@@ -55,7 +62,6 @@ onBeforeUnmount(() => releaseToastQueue(owner))
         @action="toast.onAction?.()"
       />
     </template>
-    <!-- max-h-dvh where supported: 100vh is the tallest viewport of mobile browsers, a toolbar can hide the last toast. -->
-    <ToastViewport :label="messages.toast.region" class="pr-toast__viewport pr:fixed pr:left-0 pr:right-0 pr:top-0 pr:z-[var(--pr-z-toast)] pr:m-0 pr:flex pr:max-h-screen pr:supports-[height:100dvh]:max-h-dvh pr:w-full pr:list-none pr:flex-col-reverse pr:gap-[var(--pr-space-3)] pr:p-[var(--pr-space-4)] pr:sm:bottom-0 pr:sm:left-auto pr:sm:right-0 pr:sm:top-auto pr:sm:w-[min(26.25rem,calc(100vw-var(--pr-space-8)))] pr:sm:flex-col" />
+    <PrToastViewport :position="position" />
   </ToastProvider>
 </template>

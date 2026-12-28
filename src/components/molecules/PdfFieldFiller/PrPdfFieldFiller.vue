@@ -220,6 +220,14 @@ function onInteractOutside(event: Event): void {
   const changed = field.type === 'text' ? draftText.value !== String(values.value[field.id] ?? '') : signaturePad.value?.made
   if (changed) event.preventDefault()
 }
+/** A signature starts with the ways of signing, not the cross. A text field is left to PrDialog. */
+function onDialogOpenAutoFocus(event: Event): void {
+  if (editing.value?.type === 'text') return
+  const tab = (event.target as HTMLElement).querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+  if (!tab) return
+  event.preventDefault()
+  tab.focus({ preventScroll: true })
+}
 function onDialogCloseAutoFocus(event: Event): void {
   event.preventDefault()
   if (editing.value) fieldElement(editing.value.id)?.focus({ preventScroll: true })
@@ -244,7 +252,7 @@ const fieldStyle = (field: PrPdfField) => ({ left: `${field.x}%`, top: `${field.
               :aria-checked="field.type === 'checkbox' ? (isFilled(field) ? 'true' : 'false') : undefined"
               :aria-label="field.type === 'checkbox' ? t.checkbox(fieldText(field), field.required !== false) : fieldName(field)"
               :aria-haspopup="field.type === 'checkbox' ? undefined : 'dialog'"
-              class="pr-pdf-field-filler__field pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:flex pr:[container-type:size] pr:cursor-pointer pr:items-center pr:justify-center pr:gap-1 pr:overflow-visible pr:rounded-[2px] pr:border-2 pr:border-solid pr:p-0 pr:text-[#1b1c3a] pr:after:absolute pr:after:-inset-2 pr:after:content-[''] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
+              class="pr-pdf-field-filler__field pr:absolute pr:z-[2] pr:m-0 pr:box-border pr:flex pr:[container-type:size] pr:cursor-pointer pr:items-center pr:justify-center pr:gap-1 pr:overflow-visible pr:rounded-[2px] pr:border-2 pr:p-0 pr:text-[#1b1c3a] pr:after:absolute pr:after:-inset-2 pr:after:content-[''] pr:focus-visible:outline-3 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[#0b5cad]"
               :class="isFilled(field) ? 'pr-pdf-field-filler__field--filled pr:border-[#106b50] pr:bg-[#106b50]/5' : (field.required === false ? 'pr:border-dashed pr:border-[#0b5cad] pr:bg-[#e8f1fb]' : 'pr:border-[#b45309] pr:bg-[#fff4d6]')"
               :style="fieldStyle(field)"
               @focus="lastFocused = field.id"
@@ -286,7 +294,7 @@ const fieldStyle = (field: PrPdfField) => ({ left: `${field.x}%`, top: `${field.
     <input v-if="name" type="hidden" :name="name" :value="serialized">
     <p class="pr:sr-only" role="status">{{ announcement }}</p>
 
-    <PrDialog v-model:open="dialogOpen" :title="dialogTitle || t.yourSignature" @interact-outside="onInteractOutside" @close-auto-focus="onDialogCloseAutoFocus">
+    <PrDialog v-model:open="dialogOpen" :title="dialogTitle || t.yourSignature" @interact-outside="onInteractOutside" @open-auto-focus="onDialogOpenAutoFocus" @close-auto-focus="onDialogCloseAutoFocus">
       <form v-if="editing" class="pr:grid pr:gap-[var(--pr-space-4)]" @submit.prevent.stop="apply">
         <PrInput v-if="editing.type === 'text'" v-model="draftText" :label="fieldText(editing)" :required="editing.required !== false" />
         <template v-else>

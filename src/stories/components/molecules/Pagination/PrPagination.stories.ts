@@ -26,6 +26,13 @@ export const Default: Story = {
     },
     template: '<PrPagination v-model:page="page" v-bind="args" />',
   }),
+  // The current page is filled, not only outlined.
+  play: async ({ canvasElement }) => {
+    const styleOf = (name: string) => getComputedStyle(within(canvasElement).getByRole('button', { name }))
+    await expect(styleOf('Page 2').backgroundColor).toBe(styleOf('Page 2').borderColor)
+    await expect(styleOf('Page 2').backgroundColor).not.toBe(styleOf('Page 3').backgroundColor)
+    await expect(styleOf('Page 2').color).not.toBe(styleOf('Page 3').color)
+  },
 }
 
 export const FromTotalRows: Story = {

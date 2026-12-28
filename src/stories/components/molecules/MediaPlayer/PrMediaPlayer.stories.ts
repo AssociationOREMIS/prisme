@@ -9,6 +9,7 @@ import sceneEn from '../../../assets/media-player/mise-en-situation.en.vtt?url'
 import voiceAudio from '../../../assets/media-player/message-vocal.ogg'
 import voiceFr from '../../../assets/media-player/message-vocal.fr.vtt?url'
 import '../../../stories.css'
+import { withMediaRules } from '../../../withMediaRules'
 
 // The media of these stories are made locally (src/stories/assets/media-player, generated with
 // ffmpeg: a test pattern and tones), with fictitious WebVTT files. Nothing loads from outside, and
@@ -197,5 +198,16 @@ export const Interaction: Story = {
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Rechercher dans la transcription' }), 'eleves')
     await waitFor(() => expect(within(transcript).getAllByRole('listitem')).toHaveLength(1))
     await expect(transcript.querySelector('mark')).toHaveTextContent('élèves')
+  },
+}
+
+// iOS zooms into the page when a field under 16 px takes the focus.
+export const TouchFontSize: Story = {
+  play: async ({ canvasElement }) => {
+    const sizes = () => Array.from(canvasElement.querySelectorAll('select')).map(element => Number.parseFloat(getComputedStyle(element).fontSize))
+    await expect(sizes()).toHaveLength(2)
+    await withMediaRules('(pointer: coarse)', async () => {
+      await expect(Math.min(...sizes())).toBeGreaterThanOrEqual(16)
+    })
   },
 }

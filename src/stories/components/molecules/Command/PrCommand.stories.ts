@@ -44,6 +44,8 @@ export const Default: Story = {
     // Arrows move the highlight and wrap around, Home and End jump to the ends.
     await userEvent.keyboard('{ArrowDown}')
     await expectHighlighted('Importer')
+    // Its background too, not only its outline.
+    await expect(getComputedStyle(option('Importer')).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
     await userEvent.keyboard('{End}')
     await expectHighlighted('Exporter')
     await userEvent.keyboard('{ArrowDown}')

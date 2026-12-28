@@ -182,7 +182,12 @@ describe('a click outside', () => {
   it.each([
     ['a ticked PrCheckbox', () => h(PrCheckbox, { label: 'Prévenir' }), () => dialog()!.querySelector<HTMLElement>('[role="checkbox"]')!.click()],
     ['a PrCheckbox ticked by its label', () => h(PrCheckbox, { label: 'Prévenir' }), () => dialog()!.querySelector<HTMLElement>('label')!.click()],
-    ['a PrNumberInput button', () => h(PrNumberInput, { label: 'Places', modelValue: undefined }), () => dialog()!.querySelectorAll<HTMLElement>('.pr-number-input button')[1].click()],
+    ['a PrNumberInput button', () => h(PrNumberInput, { label: 'Places', modelValue: undefined }), () => {
+      const button = dialog()!.querySelectorAll<HTMLElement>('.pr-number-input button')[1]
+      // As a real click does: the field, which has the focus since the opening, loses it.
+      button.focus()
+      button.click()
+    }],
   ])('keeps it open after %s, outside a <form>', async (_name, content, change) => {
     const wrapper = await mountDialog(content)
     change()

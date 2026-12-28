@@ -40,7 +40,7 @@ import {
   Undo2,
   Plus,
 } from '@lucide/vue'
-import type { AnyExtension, Editor } from '@tiptap/core'
+import { Extension, type AnyExtension, type Editor } from '@tiptap/core'
 import { CharacterCount } from '@tiptap/extension-character-count'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
@@ -59,7 +59,8 @@ import { getEmbedUrlFromYoutubeUrl } from '@tiptap/extension-youtube'
 import { StarterKit } from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
-import { NodeSelection } from '@tiptap/pm/state'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { NodeSelection, type Transaction } from '@tiptap/pm/state'
 import type { SuggestionFloatingUiOptions, SuggestionProps } from '@tiptap/suggestion'
 import { common, createLowlight } from 'lowlight'
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, useId, watch, type ComponentPublicInstance, type Ref } from 'vue'
@@ -643,6 +644,7 @@ function onLabelClick() {
  * first, and the value is written into the input (and the form data) directly, as Vue would patch
  * the input too late. `submit` is listened to in the capture phase, before the app's own handlers.
  */
+const rootRef = ref<HTMLElement | null>(null)
 const hiddenInputRef = ref<HTMLInputElement | null>(null)
 let watchedForm: HTMLFormElement | null = null
 
@@ -656,30 +658,60 @@ function syncHiddenInput(): string | null {
   return latest
 }
 
+/**
+ * An image still described in its panel goes with the text: the form was sent without it, and
+ * without a word. Without its alternative text (a `novalidate` form), the form waits.
+ */
+function onFormSubmit(event: Event) {
+  if (imagePanel.value) {
+    // First: loading the code afterwards would replace the text, and the image with it.
+    if (currentView.value !== 'write') showView('write')
+    // The focus stays on the button that sent the form, unless it was in the panel, which closes.
+    if (!confirmImagePanel(Boolean(imagePanelRef.value?.contains(document.activeElement)), true)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+
+      return
+    }
+    syncHiddenInput()
+  }
+  else if (isBlocks) syncHiddenInput()
+}
+
 function onFormData(event: FormDataEvent) {
   const latest = syncHiddenInput()
   if (latest !== null && props.name) event.formData.set(props.name, latest)
 }
 
 function watchForm() {
-  const form = hiddenInputRef.value?.form ?? null
+  const form = rootRef.value?.closest('form') ?? null
   if (form === watchedForm) return
-  watchedForm?.removeEventListener('submit', syncHiddenInput, true)
+  watchedForm?.removeEventListener('submit', onFormSubmit, true)
   watchedForm?.removeEventListener('formdata', onFormData)
-  form?.addEventListener('submit', syncHiddenInput, true)
-  form?.addEventListener('formdata', onFormData)
+  form?.addEventListener('submit', onFormSubmit, true)
+  if (isBlocks) form?.addEventListener('formdata', onFormData)
   watchedForm = form
 }
 
-onMounted(() => {
-  if (isBlocks) watchForm()
-})
-onUpdated(() => {
-  if (isBlocks) watchForm()
-})
+onMounted(watchForm)
+onUpdated(watchForm)
 
 // Counted while the pasted (or dropped) HTML is read, just before `handlePaste` (or `handleDrop`) runs.
 let pastedImagesDropped = 0
+
+// An extension, not `editorProps.transformPastedHTML`: tiptap sets the editor props again after it has
+// chained them with the extensions, so ours silently replaced the paste cleaning of the apps' extensions.
+// The priority makes it run before theirs.
+const PastedImageFilter = Extension.create({
+  name: 'prPastedImageFilter',
+  priority: 1000,
+  transformPastedHTML(pasted) {
+    const { html: kept, dropped } = dropUnreachableImages(pasted)
+    pastedImagesDropped = dropped
+
+    return kept
+  },
+})
 
 /**
  * Says that images of a pasted text were left out, or clears the message of the previous paste.
@@ -756,6 +788,7 @@ const editor = useEditor({
           BlockKeys.configure({ onMove: announceMove }),
         ]
       : []),
+    PastedImageFilter,
     ...props.extensions,
   ],
   editorProps: {
@@ -765,12 +798,6 @@ const editor = useEditor({
       if (isBlocks && event.altKey && event.key === 'F10') return focusSelectionToolbar()
 
       return false
-    },
-    transformPastedHTML(pasted) {
-      const { html: kept, dropped } = dropUnreachableImages(pasted)
-      pastedImagesDropped = dropped
-
-      return kept
     },
     handlePaste(_view, event, slice) {
       const dropped = reportDroppedImages()
@@ -800,8 +827,12 @@ const editor = useEditor({
     },
   },
   onCreate: ({ editor: instance }) => checkContent(instance),
-  onTransaction: ({ editor: instance, transaction }) => {
-    if (transaction.docChanged) checkContent(instance)
+  onTransaction: ({ editor: instance, transaction, appendedTransactions }) => {
+    for (const change of [transaction, ...appendedTransactions]) followPanelImage(change)
+    if (!transaction.docChanged) return
+    checkContent(instance)
+    // The person went on working: a link or a video refused earlier is no longer the subject.
+    addressError.value = null
   },
   onUpdate: ({ editor: instance }) => {
     html.value = instance.getHTML()
@@ -829,7 +860,7 @@ watch(() => props.disabled, (disabled) => {
 onBeforeUnmount(() => {
   editor.value?.destroy()
   document.removeEventListener('click', closeEmojiPickerOnOutsideClick)
-  watchedForm?.removeEventListener('submit', syncHiddenInput, true)
+  watchedForm?.removeEventListener('submit', onFormSubmit, true)
   watchedForm?.removeEventListener('formdata', onFormData)
   clearTimeout(announceTimer)
 })
@@ -936,31 +967,71 @@ function closeImagePanel(returnFocus: boolean) {
   imagePanelReturnFocus = null
 }
 
-function insertImage(src: string, alt: string, width: PrImageWidth | null = null, caption = '') {
-  editor.value?.chain().focus().insertContent({
-    type: AccessibleImage.name,
-    attrs: { src, alt, caption: caption.trim(), ...(width ? imageWidthAttributes(width) : {}) },
-  }).run()
+function imagePositions(doc: ProseMirrorNode, src: unknown): number[] {
+  const positions: number[] = []
+  doc.descendants((node, position) => {
+    if (node.type.name === AccessibleImage.name && node.attrs.src === src) positions.push(position)
+  })
+
+  return positions
 }
 
-function confirmImagePanel() {
+/** The text can change while the panel is open: it stays on its image, and closes when that image is removed. */
+function followPanelImage(change: Transaction) {
   const panel = imagePanel.value
-  if (!panel || !editor.value) return
+  if (panel?.mode !== 'edit' || !change.docChanged) return
+
+  const mapped = change.mapping.mapResult(panel.position)
+  let position: number | undefined = mapped.pos
+  if (mapped.deleted) {
+    // Also the case of an image resized, moved, or loaded back with the HTML code: it is still there.
+    const src = change.before.nodeAt(panel.position)?.attrs.src
+    const before = imagePositions(change.before, src)
+    const after = imagePositions(change.doc, src)
+    position = before.length === after.length ? after[before.indexOf(panel.position)] : undefined
+  }
+
+  if (position === undefined) closeImagePanel(false)
+  else imagePanel.value = { mode: 'edit', position }
+}
+
+function insertImage(src: string, alt: string, width: PrImageWidth | null = null, caption = '', focusText = true, keepSelection = false) {
+  const instance = editor.value
+  if (!instance) return
+
+  const image = {
+    type: AccessibleImage.name,
+    attrs: { src, alt, caption: caption.trim(), ...(width ? imageWidthAttributes(width) : {}) },
+  }
+  const chain = instance.chain().focus(focusText ? null : false)
+  if (keepSelection) chain.insertContentAt(instance.state.selection.to, image).run()
+  else chain.insertContent(image).run()
+}
+
+/**
+ * Returns whether the image is in the text: without its alternative text, the panel asks for it.
+ * `keepSelection`: the image goes after the selected text instead of replacing it. When the form is
+ * sent, the page leaves before the person could see the loss and undo it.
+ */
+function confirmImagePanel(focusText = true, keepSelection = false): boolean {
+  const panel = imagePanel.value
+  if (!panel || !editor.value) return true
 
   const alt = imageIsDecorative.value ? '' : imageAlt.value.trim()
   if (!imageIsDecorative.value && !alt) {
     imageAltError.value = messages.richTextEditor.imageAltRequired
-    focusImageAltInput()
+    // Once displayed: the panel may be coming back from another tab.
+    void nextTick(focusImageAltInput)
 
-    return
+    return false
   }
 
   if (panel.mode === 'insert') {
-    insertImage(panel.src, alt, imageWidth.value, imageCaption.value)
+    insertImage(panel.src, alt, imageWidth.value, imageCaption.value, focusText, keepSelection)
   }
   else {
     const width = imageWidth.value
-    editor.value.chain().focus().command(({ tr }) => {
+    editor.value.chain().focus(focusText ? null : false).command(({ tr }) => {
       const node = tr.doc.nodeAt(panel.position)
       if (node?.type.name !== AccessibleImage.name) return false
       tr.setNodeMarkup(panel.position, undefined, { ...node.attrs, alt, caption: imageCaption.value.trim(), ...(width ? imageWidthAttributes(width) : {}) })
@@ -970,6 +1041,8 @@ function confirmImagePanel() {
   }
 
   closeImagePanel(false)
+
+  return true
 }
 
 function onImagePanelKeydown(event: KeyboardEvent) {
@@ -1392,7 +1465,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
 <template>
   <!-- minmax(0, 1fr): an implicit grid column grows with its widest content, so a large image or table would
        widen the editor past its container. -->
-  <div class="pr-rich-text-editor pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]" :class="{ 'pr-rich-text-editor--blocks': isBlocks }">
+  <div ref="rootRef" class="pr-rich-text-editor pr:grid pr:grid-cols-[minmax(0,1fr)] pr:gap-[var(--pr-space-2)] pr:text-[color:var(--pr-color-text)]" :class="{ 'pr-rich-text-editor--blocks': isBlocks }">
     <PrLabel
       v-if="label"
       :id="labelId"
@@ -1749,13 +1822,14 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           <p :id="imagePanelTitleId" class="pr:m-0 pr:font-semibold">
             {{ messages.richTextEditor.imagePanelTitle }}
           </p>
+          <!-- Not required while hidden by another tab: the browser would block the form without a word, before `onFormSubmit`. -->
           <PrInput
             v-model="imageAlt"
             :label="messages.richTextEditor.imageAlt"
             :hint="messages.richTextEditor.imageAltHint"
             :error="imageAltError"
             :disabled="imageIsDecorative"
-            :required="!imageIsDecorative"
+            :required="!imageIsDecorative && currentView === 'write'"
             type="text"
           />
           <PrCheckbox v-model="imageIsDecorative" :label="messages.richTextEditor.imageDecorative" />
@@ -1774,7 +1848,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
             </PrButton>
           </div>
           <div class="pr:flex pr:flex-wrap pr:gap-[var(--pr-space-2)]">
-            <PrButton size="sm" @click="confirmImagePanel">
+            <PrButton size="sm" @click="confirmImagePanel()">
               {{ imagePanel.mode === 'insert' ? messages.richTextEditor.imageInsert : messages.richTextEditor.imageSave }}
             </PrButton>
             <PrButton size="sm" variant="ghost" @click="closeImagePanel(true)">
@@ -1915,7 +1989,7 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
           <textarea
             :id="sourceFieldId"
             v-model="sourceCode"
-            class="pr-rich-text-editor__source-field pr:min-h-[20rem] pr:w-full pr:resize-y pr:rounded-[var(--pr-radius-md)] pr:border! pr:border-[var(--pr-color-border-strong)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-3)] pr:font-mono pr:text-[length:var(--pr-font-size-sm)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
+            class="pr-rich-text-editor__source-field pr:min-h-[20rem] pr:w-full pr:resize-y pr:rounded-[var(--pr-radius-md)] pr:border! pr:border-[var(--pr-color-border-strong)]! pr:bg-[var(--pr-color-surface)] pr:p-[var(--pr-space-3)] pr:font-mono pr:text-[length:var(--pr-font-size-sm)] pr:pointer-coarse:text-[length:var(--pr-font-size-field)] pr:text-[color:var(--pr-color-text)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)]"
             :aria-describedby="`${sourceFieldId}-hint`"
             :disabled="disabled"
             spellcheck="false"
@@ -1962,10 +2036,10 @@ const toolbarButtonActiveClass = 'pr:bg-[var(--pr-color-primary)]! pr:text-[colo
       </p>
     </div>
     <input v-if="name" ref="hiddenInputRef" type="hidden" :name="name" :value="html">
-    <p v-if="hint" :id="hintId" class="pr-rich-text-editor__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">
+    <p v-if="hint" :id="hintId" class="pr-rich-text-editor__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">
       {{ hint }}
     </p>
-    <p v-if="errorText" :id="errorId" class="pr-rich-text-editor__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">
+    <p v-if="errorText" :id="errorId" class="pr-rich-text-editor__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">
       {{ errorText }}
     </p>
   </div>

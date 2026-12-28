@@ -178,3 +178,21 @@ export const WithIdenticon: Story = {
     template: logoutOnly,
   }),
 }
+
+// On the light bar of a public site, the menu takes the colors of the page (it was white on white).
+export const OnFloatingBar: Story = {
+  args: {
+    name: 'Camille MARTIN',
+  },
+  render: (args) => ({
+    components: { LogOut, PrNavbar, PrNavbarUserMenu },
+    setup() {
+      return { args }
+    },
+    template: logoutOnly.replace('<PrNavbar ', '<PrNavbar variant="floating" '),
+  }),
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('.pr-navbar__inner')!
+    await expect(getComputedStyle(within(canvasElement).getByRole('button', { name: /Camille MARTIN/ })).color).toBe(getComputedStyle(bar).color)
+  },
+}

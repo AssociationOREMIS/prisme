@@ -44,6 +44,11 @@ export const Vertical: Story = {
     setup: () => ({ args }),
     template: '<div style="max-width: 20rem;"><PrNavigationMenu v-bind="args" /></div>',
   }),
+  play: async ({ canvasElement }) => {
+    for (const link of within(canvasElement).getAllByRole('link')) {
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    }
+  },
 }
 
 const groups = [

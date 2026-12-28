@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 import { PrToggleGroup } from '../../../../components/molecules/ToggleGroup'
 import '../../../stories.css'
@@ -33,6 +33,19 @@ export const Default: Story = {
     },
     template: '<PrToggleGroup v-model="value" v-bind="args" />',
   }),
+  // The colored block is exactly behind the selected item, the last one included.
+  play: async ({ canvasElement }) => {
+    const last = within(canvasElement).getByRole('button', { name: 'Mois' })
+    await userEvent.click(last)
+    const group = last.parentElement!
+    await waitFor(() => {
+      // `translate` is a percentage of the block's width.
+      const block = getComputedStyle(group, '::before')
+      const left = group.getBoundingClientRect().left + group.clientLeft + parseFloat(block.left) + parseFloat(block.width) * parseFloat(block.translate) / 100
+      expect(Math.abs(left - last.getBoundingClientRect().left)).toBeLessThan(1)
+      expect(Math.abs(parseFloat(block.width) - last.getBoundingClientRect().width)).toBeLessThan(1)
+    })
+  },
 }
 
 export const Multiple: Story = {

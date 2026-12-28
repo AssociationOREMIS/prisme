@@ -1,9 +1,9 @@
-/* Deliberately `[data-pr-theme="x"]` alone, not `:root[data-pr-theme="x"]` too — both
+/* Deliberately `[data-pr-theme="x"]` alone, not `:root[data-pr-theme="x"]` too: both
    match `<html data-pr-theme="x">` since :root IS <html>, but the compound form has
-   higher specificity (0,2,0 vs 0,1,0) and silently wins over a consumer's own
-   `:root { --pr-color-navbar: ... }` override (the pattern documented in the README),
-   even though it loads after this stylesheet. Keep these single-selector so a plain
-   :root override from consumer CSS wins on the normal "later source wins" tie-break.
+   higher specificity (0,2,0 vs 0,1,0) and would beat the `html[data-pr-theme]` (0,1,1)
+   the apps use to override a token (README, "Changer une couleur de Prisme"). Keep these
+   single-selector. A plain `:root` override only wins when the app's CSS loads after this
+   stylesheet, which is not the case in our apps (app.ts imports Prisme after app.css).
 
    The `:host` selectors are for mountPrismeIsolated(): inside a shadow root, `:root`
    and `<html data-pr-theme>` are invisible, so the tokens are declared on the shadow
@@ -87,6 +87,11 @@
   --pr-color-heading: var(--pr-color-text);
   /* Decoration only (PrHero's pattern), never text nor the only border of a control. */
   --pr-color-accent: var(--pr-blue-300);
+
+  /* Here and not in tokens.css, so that a light area inside a dark page gets them back. */
+  --pr-shadow-xs: 0 1px 2px rgb(15 23 42 / 6%);
+  --pr-shadow-sm: 0 1px 3px rgb(15 23 42 / 9%), 0 1px 2px rgb(15 23 42 / 5%);
+  --pr-shadow-md: 0 8px 20px rgb(15 23 42 / 10%);
 }
 
 [data-pr-theme="dark"],
@@ -148,6 +153,12 @@
 
   --pr-color-heading: var(--pr-color-text);
   --pr-color-accent: var(--pr-blue-400);
+
+  /* Black and stronger: the light theme's navy at 10 % cannot be seen on a dark page, and a menu
+     opened over a card of the same color looked like a part of it. */
+  --pr-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+  --pr-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 30%);
+  --pr-shadow-md: 0 8px 20px rgb(0 0 0 / 50%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -210,5 +221,9 @@
 
     --pr-color-heading: var(--pr-color-text);
     --pr-color-accent: var(--pr-blue-400);
+
+    --pr-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%), 0 1px 2px rgb(0 0 0 / 30%);
+    --pr-shadow-md: 0 8px 20px rgb(0 0 0 / 50%);
   }
 }

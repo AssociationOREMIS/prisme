@@ -6,9 +6,25 @@ import vue from '@vitejs/plugin-vue'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 import type { TestProjectInlineConfiguration } from 'vitest/config'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+
+/** `npm run test:firefox` and `test:webkit`; Chromium otherwise. */
+const testBrowser = (process.env.PRISME_TEST_BROWSER || 'chromium') as 'chromium' | 'firefox' | 'webkit'
+
+/**
+ * Stories with a `template` string use Vue's runtime compiler. Storybook points `vue` to
+ * its bundler build, whose compiler-core the browser tests' dependency optimizer took in its
+ * Node build: every story warned "decodeEntities option is passed but will be ignored".
+ * The browser build carries its own compiler. After Storybook's alias, which it replaces.
+ */
+const vueBrowserBuild: Plugin = {
+  name: 'prisme:vue-browser-build',
+  enforce: 'post',
+  config: () => ({ resolve: { alias: { vue: path.join(dirname, 'node_modules/vue/dist/vue.esm-browser.js') } } }),
+}
 
 /**
  * The browser tests of the stories (play functions and axe on each story). `theme` forces the Prisme
@@ -21,15 +37,7 @@ function storybookProject(name: string, theme?: 'light' | 'dark'): TestProjectIn
       storybookTest({
         configDir: path.join(dirname, '.storybook'),
       }),
-      {
-        // Stories with a `template` string use Vue's runtime compiler. Storybook points `vue` to
-        // its bundler build, whose compiler-core the browser tests' dependency optimizer took in its
-        // Node build: every story warned "decodeEntities option is passed but will be ignored".
-        // The browser build carries its own compiler. After Storybook's alias, which it replaces.
-        name: 'prisme:vue-browser-build',
-        enforce: 'post',
-        config: () => ({ resolve: { alias: { vue: path.join(dirname, 'node_modules/vue/dist/vue.esm-browser.js') } } }),
-      },
+      vueBrowserBuild,
       {
         // The PDF.js worker (over 1 MB, already built) went through every Vite plugin: up to 9 s on a busy
         // machine, and the PDF stories timed out. Served as it is on the disk, before them.
@@ -58,14 +66,34 @@ function storybookProject(name: string, theme?: 'light' | 'dark'): TestProjectIn
         enabled: true,
         headless: true,
         provider: playwright({}),
-        instances: [
-          {
-            browser: 'chromium',
-          },
-        ],
+        instances: [{ browser: testBrowser }],
       },
     },
   }
+}
+
+/**
+ * Every story shown on a phone, at both widths: the page never scrolls sideways
+ * (src/stories/phoneWidth.browser.ts).
+ */
+const phoneWidthProject: TestProjectInlineConfiguration = {
+  extends: true,
+  plugins: [vueBrowserBuild],
+  test: {
+    name: 'phone-width',
+    include: ['src/stories/phoneWidth.browser.ts'],
+    browser: {
+      enabled: true,
+      headless: true,
+      screenshotFailures: false,
+      provider: playwright({}),
+      instances: [320, 390].map(width => ({
+        browser: testBrowser,
+        name: `phone-width-${width}`,
+        viewport: { width, height: 844 },
+      })),
+    },
+  },
 }
 
 export default defineConfig({
@@ -138,6 +166,7 @@ export default defineConfig({
       storybookProject('storybook'),
       // The same stories in the dark theme: its contrast failures went unseen otherwise.
       storybookProject('storybook-dark', 'dark'),
+      phoneWidthProject,
     ],
   },
 })

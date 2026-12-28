@@ -95,17 +95,17 @@ const toggleGroupStyle = computed(() => ({
 // Single mode keeps one row (the sliding indicator assumes equal columns): on a narrow screen it
 // scrolls sideways instead of overflowing the page. The indicator scrolls with the items.
 const toggleGroupClass = computed(() => [
-  'pr-toggle-group pr:inline-flex pr:flex-wrap pr:items-center pr:gap-[var(--pr-space-2)] pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:p-[var(--pr-space-1)]',
+  'pr-toggle-group pr:items-center pr:rounded-[var(--pr-radius-lg)] pr:border pr:border-[var(--pr-color-border)] pr:p-[var(--pr-space-1)]',
   props.type === 'single'
-    ? "pr-toggle-group--single pr:relative pr:inline-grid pr:auto-cols-[minmax(max-content,1fr)] pr:grid-flow-col pr:gap-0 pr:max-w-full pr:overflow-x-auto pr:before:pointer-events-none pr:before:absolute pr:before:top-[var(--pr-space-1)] pr:before:bottom-[var(--pr-space-1)] pr:before:left-[var(--pr-space-1)] pr:before:w-[calc((100%-(var(--pr-space-1)*2))/var(--pr-toggle-group-count))] pr:before:rounded-[var(--pr-radius-md)] pr:before:bg-[var(--pr-color-primary)] pr:before:opacity-[var(--pr-toggle-group-indicator-opacity)] pr:before:translate-x-[calc(var(--pr-toggle-group-active-index)*100%)] pr:before:transition-[transform,opacity,background-color] pr:before:duration-[var(--pr-duration-fast)] pr:before:ease-[var(--pr-ease-standard)] pr:has-[.pr-toggle-group__item[data-state=on]:hover]:before:bg-[var(--pr-color-primary-hover)]"
-    : '',
+    ? "pr-toggle-group--single pr:relative pr:inline-grid pr:auto-cols-[minmax(max-content,1fr)] pr:grid-flow-col pr:max-w-full pr:overflow-x-auto pr:before:pointer-events-none pr:before:absolute pr:before:top-[var(--pr-space-1)] pr:before:bottom-[var(--pr-space-1)] pr:before:left-[var(--pr-space-1)] pr:before:w-[calc((100%-(var(--pr-space-1)*2))/var(--pr-toggle-group-count))] pr:before:rounded-[var(--pr-radius-md)] pr:before:bg-[var(--pr-color-primary)] pr:before:opacity-[var(--pr-toggle-group-indicator-opacity)] pr:before:translate-x-[calc(var(--pr-toggle-group-active-index)*100%)] pr:before:transition-[transform,opacity,background-color] pr:before:duration-[var(--pr-duration-fast)] pr:before:ease-[var(--pr-ease-standard)] pr:has-[.pr-toggle-group__item[data-state=on]:hover]:before:bg-[var(--pr-color-primary-hover)]"
+    : 'pr:inline-flex pr:flex-wrap pr:gap-[var(--pr-space-2)]',
 ])
 
 const toggleGroupItemClass = [
-  'pr-toggle-group__item pr:relative pr:z-[1] pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-transparent pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:font-[650] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58] pr:data-[state=on]:border-[var(--pr-color-primary)] pr:data-[state=on]:bg-[var(--pr-color-primary)] pr:data-[state=on]:text-[color:var(--pr-color-primary-contrast)] pr:data-[state=on]:hover:not-disabled:border-[var(--pr-color-primary-hover)] pr:data-[state=on]:hover:not-disabled:bg-[var(--pr-color-primary-hover)]',
+  'pr-toggle-group__item pr:relative pr:z-[1] pr:inline-grid pr:min-h-[2.375rem] pr:min-w-[2.375rem] pr:cursor-pointer pr:place-items-center pr:rounded-[var(--pr-radius-md)] pr:border pr:border-transparent pr:bg-[var(--pr-color-surface)] pr:px-[var(--pr-space-3)] pr:font-[650] pr:text-[color:var(--pr-color-text)] pr:transition-[background-color,border-color,color] pr:duration-[var(--pr-duration-fast)] pr:ease-[var(--pr-ease-standard)] pr:hover:not-disabled:bg-[var(--pr-color-surface-subtle)] pr:focus-visible:outline-2 pr:focus-visible:outline-offset-2 pr:focus-visible:outline-[var(--pr-color-focus)] pr:disabled:cursor-not-allowed pr:disabled:opacity-[0.58] pr:data-[state=on]:text-[color:var(--pr-color-primary-contrast)]',
   props.type === 'single'
     ? 'pr:data-[state=on]:border-transparent pr:data-[state=on]:bg-transparent pr:data-[state=on]:hover:not-disabled:border-transparent pr:data-[state=on]:hover:not-disabled:bg-transparent'
-    : '',
+    : 'pr:data-[state=on]:border-[var(--pr-color-primary)] pr:data-[state=on]:bg-[var(--pr-color-primary)] pr:data-[state=on]:hover:not-disabled:border-[var(--pr-color-primary-hover)] pr:data-[state=on]:hover:not-disabled:bg-[var(--pr-color-primary-hover)]',
 ]
 </script>
 
@@ -139,6 +139,6 @@ const toggleGroupItemClass = [
       {{ item.label }}
     </ToggleGroupItem>
   </ToggleGroupRoot>
-  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
-  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
+  <p v-if="hint" :id="hintId" class="pr-field-message pr:m-0 pr:mt-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-text-muted)]">{{ hint }}</p>
+  <p v-if="errorText" :id="errorId" class="pr-field-message pr-field-message--error pr:m-0 pr:mt-[var(--pr-space-2)] pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)] pr:text-[color:var(--pr-color-danger)]">{{ errorText }}</p>
 </template>

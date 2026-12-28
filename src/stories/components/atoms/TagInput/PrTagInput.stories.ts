@@ -213,3 +213,20 @@ export const AndroidKeyboard: Story = {
     await expect(input).toHaveValue('')
   },
 }
+
+/** In a narrow column the first tag does not make the field grow. */
+export const TagsInNarrowColumn: Story = {
+  render: () => ({
+    components: { PrTagInput },
+    template: `
+      <div style="display: grid; gap: 1rem; width: 281px;">
+        <PrTagInput label="Vide" />
+        <PrTagInput label="Un mot" :default-value="['Harcèlement scolaire']" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const [empty, one] = [...canvasElement.querySelectorAll('.pr-tag-input__field')].map(field => field.getBoundingClientRect().height)
+    await expect(Math.abs(one - empty)).toBeLessThanOrEqual(1)
+  },
+}

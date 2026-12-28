@@ -239,7 +239,7 @@ const headerCellClass = 'pr:border-b pr:border-[var(--pr-color-border)] pr:bg-[v
 const bodyCellClass = 'pr:p-0 pr:align-top pr:@2xl:border-b pr:@2xl:border-[var(--pr-color-border)] pr:@2xl:p-[var(--pr-space-2)]'
 const normalBorderClass = 'pr:border-[var(--pr-color-border-strong)]'
 const errorBorderClass = 'pr:border-[var(--pr-color-danger)]'
-const messageClass = 'pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const messageClass = 'pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const columnCount = computed(() => props.columns.length + (props.readonly ? 1 : 2))
 </script>
 

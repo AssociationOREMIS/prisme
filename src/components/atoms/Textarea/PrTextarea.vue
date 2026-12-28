@@ -84,7 +84,7 @@ const textareaControlClass = computed(() => [
   textareaResizeClass[props.resize],
 ])
 
-const fieldMessageClassBase = 'pr-textarea__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-tight)]'
+const fieldMessageClassBase = 'pr-textarea__message pr-field-message pr:m-0 pr:text-[length:var(--pr-font-size-sm)] pr:leading-[var(--pr-line-height-normal)]'
 const hintMessageClass = `${fieldMessageClassBase} pr:text-[color:var(--pr-color-text-muted)]`
 const errorMessageClass = `${fieldMessageClassBase} pr-textarea__message--error pr-field-message--error pr:text-[color:var(--pr-color-danger)]`
 

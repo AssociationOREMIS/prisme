@@ -2,6 +2,57 @@
 
 Ce document liste ce qui doit être vérifié manuellement (ou via une app Laravel de test) avant de considérer les correctifs récents comme validés. La suite automatisée (`npm test`) comporte des tests unitaires (logique pure, contrastes des tokens, thème, transformation de `styles-scoped.css`) et des tests Storybook joués dans un vrai Chromium : rendu, interactions au clavier et à la souris, soumission native de formulaires sans `v-model`, et analyse d'accessibilité axe bloquante sur chaque story. Elle ne couvre pas l'intégration dans une vraie app Laravel/Blade, ni les autres navigateurs (Firefox, Safari).
 
+## Audit du 28 décembre 2026 (lots 1 et 2) : à essayer sur de vrais appareils
+
+Vérifié automatiquement, dans Chromium seulement : tests unitaires et stories, dont celles aux tailles d'un téléphone. Une émulation n'a ni vrai clavier tactile, ni zoom de Safari, ni voix. Le plus simple est une vraie app (formation ou data) avec la version candidate, sinon le Storybook. À faire avant la 1.0.0, voir `BACKLOG.md`.
+
+### iPhone (Safari)
+
+- [ ] Toucher un champ, une liste, une zone de texte et un champ de date : la page ne zoome pas.
+- [ ] Envoyer un long formulaire en oubliant une liste, des boutons radio, une case et un interrupteur obligatoires : la page va au bon champ, avec un message visible.
+- [ ] `PrDialog` avec un formulaire, clavier ouvert : le contenu défile et les boutons restent accessibles. Taper un texte puis toucher à côté : la fenêtre reste ouverte.
+- [ ] Texte du navigateur réglé à 150 % puis 200 % (bouton « aA ») : barre du haut, menu latéral, fenêtre, titre avec un mot long, étiquettes. Rien ne se chevauche et la page ne défile pas de côté.
+- [ ] Téléphone couché : le menu latéral ouvert prend toute la hauteur, `PrImageViewer` et `PrDialog size="full"` utilisent tout l'écran.
+- [ ] `PrRichTextEditor`, clavier ouvert : la barre d'outils reste sur une ligne et défile de côté, les menus des couleurs et des émojis s'ouvrent en entier.
+- [ ] `PrWorkspace` : lire le milieu du dossier, le fermer, le rouvrir. La question n'a pas bougé et la lecture reprend au même endroit.
+- [ ] `PrSignaturePad` et `PrPdfFieldFiller` : signer au doigt, toucher à côté (rien n'est perdu), écrire son nom et valider aussitôt (nom entier).
+
+### Android (Chrome)
+
+- [ ] `PrTagInput` : « a, b » donne deux étiquettes, avec le clavier Gboard et sa saisie prédictive.
+- [ ] `PrCombobox` : le premier appui ouvre la liste, et la frappe remplace le choix déjà fait.
+- [ ] `PrSlider`, et les boutons de champs de `PrPdfFieldEditor` : faire défiler la page en partant d'eux ne change aucune valeur et ne pose aucun champ.
+- [ ] `PrPdfFieldEditor` et `PrImageAnnotator` : déplacer au doigt une petite case, puis l'agrandir par un coin.
+- [ ] `PrCarousel variant="testimonials"` : glisser les cartes au doigt, puis « Mettre en pause ».
+- [ ] `PrSidebar mobile="drawer"` dans une page Blade : le bouton « Menu » apparaît dans la barre, ouvre le menu avec les noms, et le bouton Retour du téléphone garde un comportement normal.
+- [ ] `PrTable stacked` : une carte par ligne, boutons visibles. Sans `stacked` : le bord s'estompe du côté des colonnes cachées.
+
+### Connexion et serveur (dans une app Laravel)
+
+- [ ] Mode avion, puis envoyer un formulaire et suivre un lien : la page reste en place avec un message, et la saisie aussi. Refaire l'essai avec un réseau très lent.
+- [ ] Session expirée (419) : le même formulaire repart sans rien ressaisir. Session finie : le lien de connexion s'ouvre dans un nouvel onglet, puis l'envoi marche.
+- [ ] `abort(403, '...')`, 413 (fichier trop gros) et 500 : le bon message, le bouton redevient utilisable, et le formulaire n'est pas parti deux fois.
+- [ ] Publier une nouvelle version de l'app pendant qu'un onglet est ouvert, puis afficher un composant pas encore chargé : « Réessayer » ou le rechargement suffit. À faire aussi dans Safari et Firefox, qui peuvent garder en mémoire un fichier manqué.
+- [ ] `usePrUnsavedGuard` : lien, Précédent, Suivant et fermeture de l'onglet demandent une seule fois. Safari sur iPhone ne prévient pas toujours à la fermeture d'un onglet.
+
+### Safari sur Mac et Firefox
+
+- [ ] Bulle « Veuillez remplir ce champ » sur `PrSelect`, `PrRadioGroup`, `PrCheckbox` et `PrSwitch` : au bon endroit, y compris dans une fenêtre et dans un tableau.
+- [ ] Molette sur un `PrNumberInput` actif : la valeur ne change pas et la page défile.
+- [ ] Coller une capture d'écran dans `PrRichTextEditor`, puis un texte de Word et un tableau d'Excel.
+- [ ] Précédent puis Suivant très vite : l'adresse et la page affichée vont ensemble.
+- [ ] Un titre de page avec un mot de 14 lettres ou plus : le trait d'union est bien placé, ou le mot passe à la ligne.
+
+### Lecteur d'écran (VoiceOver sur iPhone, NVDA avec Firefox)
+
+- [ ] Message d'erreur d'un formulaire refusé, hors ligne ou session expirée : lu une fois, sans perdre sa place.
+- [ ] `PrSidebar` sur téléphone : « Menu », « Fermer le menu », et l'ouverture d'une entrée qui a des sous-pages sont compris sans voir l'écran.
+- [ ] `PrTable stacked` : chaque valeur est lue avec le nom de sa colonne, et le tableau est encore annoncé comme un tableau (VoiceOver peut l'oublier quand l'affichage change).
+- [ ] `PrPagination` sur téléphone : « Page 10 sur 24 », puis la nouvelle page après « Page suivante ».
+- [ ] `PrCarousel variant="testimonials"` : la carte affichée est annoncée après une flèche, et rien n'est lu pendant le défilement automatique.
+- [ ] `PrFileUpload` à un seul fichier : le remplacement est annoncé.
+- [ ] `PrSortableList` imbriquées : « Descendre » sur un module qui contient des leçons, deux fois de suite, garde le focus sur ce module.
+
 ## DataTable — mode `serverSide`
 
 - [x] Brancher `PrDataTable` en `serverSide` sur un vrai endpoint Laravel `Model::paginate()` **forme wrappée en API Resource `{ data, meta }`** via `fromLaravelPaginator`. Validé le 2026-09-09 dans `forge` (`/users`, 51 lignes réelles, pagination sur 6 pages). — La **forme brute** (non wrappée) n'a volontairement pas été rebranchée séparément (voir `forge`'s `UserController::data()`, qui n'utilise que la forme wrappée, jugée plus idiomatique côté Laravel) : reste non testée en conditions réelles.
@@ -128,7 +179,7 @@ Vérifié dans Storybook (Playwright, story `Complete example`/`With notificatio
 - [ ] `badge-count`/`badge-dot` branchés sur un vrai compteur Laravel (ex: remplacer le badge codé en dur de `data` sur `pending-changes.index` par la prop `PrSidebarItem`) : vérifier le rendu en conditions réelles, y compris sidebar réduite sur mobile.
 - [ ] Comparaison côte à côte avec `data`/`formation` dans un navigateur réel (pas seulement Storybook) pour confirmer que le fond de sidebar/contenu, l'accent vert actif (`--pr-color-sidebar-active`), le bouton "Réduire la navigation" et le chevron de sous-menu rendent aussi bien une fois intégrés à une vraie page Blade.
 - [ ] Logo navbar par défaut (`https://static.oremis.fr/img/logos/oremis-logo-white.svg`) : vérifier le chargement réel dans une app consommatrice (pas de blocage CORS/CSP, affichage correct sur le fond bleu navbar).
-- [ ] Police `Roboto` : vérifier que l'app consommatrice charge bien la police (lien Google Fonts documenté dans `README.md`) — sans ce lien, tout Prisme retombe silencieusement sur la police système, y compris `forge` s'il n'a pas encore ce `<link>`.
+- [ ] Polices (Nunito Sans et Poppins depuis la version qui a remplacé Roboto) : vérifier que l'app importe `@oremis/prisme/fonts.css`. Sans lui, tout Prisme retombe sur la police système, sans aucun message.
 
 ## `mountPrismeIsolated()` et entrée `@oremis/prisme/editor` (0.13.0, 2026-09-30)
 
