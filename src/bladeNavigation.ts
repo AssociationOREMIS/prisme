@@ -1,5 +1,5 @@
 import { compile, nextTick, shallowRef, type App, type RenderFunction, type VNode } from 'vue'
-import { closeNotice, readServerMessage, showNotice, type NoticeOptions } from './bladeNotice'
+import { closeNotice, readCloudflareBlock, readServerMessage, showNotice, type NoticeOptions } from './bladeNotice'
 import { refreshCurrentAddress } from './components/atoms/Link/currentAddress'
 import { focusTarget } from './composables/usePrForm'
 import { prMessagesFr, type PrMessages } from './i18n/messages'
@@ -594,6 +594,11 @@ export function enableSwapNavigation(app: App, container: Element, options: { pr
     }
 
     const doc = html === null ? null : new DOMParser().parseFromString(html, 'text/html')
+    const blockCode = doc && readCloudflareBlock(response, doc)
+    if (blockCode !== null) {
+      keepForm(form, status, { text: texts.blocked(blockCode) })
+      return
+    }
     if (status < 500 && doc) {
       const appElement = doc.getElementById(container.id)
       const message = readServerMessage(appElement ? pageContent(appElement) : doc.body)

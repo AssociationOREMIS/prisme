@@ -112,7 +112,7 @@ const DEFAULT_TEXTS = new Set([
   'service indisponible', 'temps d\'attente de la passerelle dépassé', 'cette action n\'est pas autorisée', 'oups !',
 ])
 /** Around them: the code in words, the signature of the web server, and Symfony's page, the one Laravel shows for a 409 or a 413. */
-const DEFAULT_LINE = /^(erreur \d{3}\.?$|nginx|apache|the server returned a "\d{3}|something is broken\. please let us know)/
+const DEFAULT_LINE = /^(erreur \d{3}\.?$|nginx|apache|cloudflare$|the server returned a "\d{3}|something is broken\. please let us know)/
 
 function isDefaultText(line: string): boolean {
   const text = line.toLowerCase().replaceAll('’', '\'')
@@ -124,6 +124,20 @@ function isDefaultText(line: string): boolean {
 /** Around the message of an error page: menus, ways out, what is not read. */
 const AROUND = 'nav, header, footer, aside, script, style, template, noscript, svg, title, button, a, pr-button, pr-crawlable, pr-navbar, pr-sidebar, pr-footer, [hidden], [aria-hidden="true"]'
 const MAX_LENGTH = 400
+
+/**
+ * The Ray ID of a submission Cloudflare stopped before the app (firewall, challenge), to find it in its
+ * events: empty when unknown, null when the answer is not such a page. The `cf-ray` header proves nothing
+ * by itself, every answer of a site behind Cloudflare has it.
+ */
+export function readCloudflareBlock(response: Response, doc: Document): string | null {
+  if (response.status !== 403) return null
+  if (!doc.getElementById('cf-error-details') && !response.headers.has('cf-mitigated')) return null
+
+  // "a73119c7cc0fe1ba-MRS": the events have it without the data centre.
+  const code = response.headers.get('cf-ray')?.split('-')[0] ?? doc.querySelector('.cf-footer-item strong')?.textContent?.trim() ?? ''
+  return /^[0-9a-f]+$/i.test(code) ? code : ''
+}
 
 /** What an error page says to the person (`abort(403, 'Cet arrêté est signé.')`), or null when it says nothing of its own. */
 export function readServerMessage(root: Element | null): string | null {

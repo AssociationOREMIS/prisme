@@ -2,6 +2,11 @@
 
 Toutes les evolutions notables de `@oremis/prisme`. Avant la 1.0, un changement cassant incremente la version mineure.
 
+## Non publie
+
+- Navigation sans rechargement : quand Cloudflare bloque un formulaire avant qu'il arrive a l'app (pare-feu ou verification), le message le dit en francais et donne le code a transmettre a l'equipe technique (Ray ID), au lieu de recopier la page anglaise de Cloudflare. Un envoi trop lourd refuse par Cloudflare (413) a aussi son message en francais.
+- Nouveau texte `navigation.blocked` dans les messages, en francais et en anglais.
+
 ## 1.0.0-rc.30 (2026-12-28)
 
 Trentieme version candidate, sous le tag npm `next`, la derniere prevue avant la 1.0.0 : les corrections d'un audit complet, essayees dans les huit apps. Moins de saisies perdues, des ecrans qui tiennent sur telephone et avec un texte agrandi, un clavier et des lecteurs d'ecran mieux suivis. Aucun nom retire de l'API, mais quelques comportements changent (cherchez « Changement de comportement »). A verifier dans les apps : apres une erreur du serveur, la page et la saisie restent, donc un bouton bloque ou une protection ecrite par l'app doit se liberer sur `prisme:submit-failed` ; la page de connexion porte `data-prisme-signed-out` ; les vues generees du squelette sont a regenerer (`npm run generate:prisme`, a la main si `.npmrc` contient `ignore-scripts=true`) ; `transitions: true` pour garder le fondu entre deux pages.

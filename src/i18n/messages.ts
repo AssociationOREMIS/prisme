@@ -539,6 +539,8 @@ export interface PrMessages {
     refused: string
     tooLarge: string
     tooManyRequests: string
+    /** Stopped by Cloudflare before the server (a file it takes for an attack). `code`: its Ray ID, empty when unknown. */
+    blocked: (code: string) => string
     /** After the message of the server. */
     textKept: string
     /** Expired page (419): it works again. */
@@ -1324,6 +1326,7 @@ export const prMessagesFr: PrMessages = {
     refused: 'Le serveur a refusé cet envoi.',
     tooLarge: 'L\'envoi est trop lourd. Choisissez des fichiers plus légers, ou envoyez-les en plusieurs fois.',
     tooManyRequests: 'Trop d\'envois en peu de temps. Attendez un peu, puis recommencez.',
+    blocked: (code) => `La protection du site a bloqué cet envoi. Ce que vous avez saisi est toujours là. ${code ? `Transmettez ce code à l'équipe technique : ${code}` : 'Prévenez l\'équipe technique.'}`,
     textKept: 'Ce que vous avez saisi est toujours là.',
     sessionRenewed: 'Cette page était ouverte depuis trop longtemps. Elle est de nouveau prête et ce que vous avez saisi est toujours là : vous pouvez renvoyer.',
     signedOut: 'Votre session a pris fin. Ce que vous avez saisi est toujours là : reconnectez-vous dans un nouvel onglet, puis revenez ici pour renvoyer.',

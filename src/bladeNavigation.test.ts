@@ -621,6 +621,7 @@ describe("registerPrisme navigation: 'swap', a form the server refuses", () => {
 
   it.each([
     [413, '<html><body><center><h1>413 Request Entity Too Large</h1></center><hr><center>nginx/1.27.0</center></body></html>', 'trop lourd'],
+    [413, '<html><body><center><h1>413 Request Entity Too Large</h1></center><hr><center>cloudflare</center></body></html>', 'trop lourd'],
     [429, laravelError(429, 'Too Many Requests'), 'Attendez un peu'],
     [403, laravelError(403, 'Forbidden'), 'a refusé cet envoi'],
   ])('says it in French when a %i only has a default English text', async (status, html, expected) => {
@@ -633,7 +634,7 @@ describe("registerPrisme navigation: 'swap', a form the server refuses", () => {
 
     const text = notice()!.querySelector('p')!.textContent!
     expect(text).toContain(expected)
-    expect(text).not.toMatch(/nginx|Too|Forbidden/)
+    expect(text).not.toMatch(/nginx|cloudflare|Too|Forbidden/)
   })
 
   it.each([
@@ -652,6 +653,40 @@ describe("registerPrisme navigation: 'swap', a form the server refuses", () => {
     await settle()
 
     expect(notice()!.querySelector('p')!.textContent!.startsWith(expected)).toBe(true)
+  })
+
+  /** The page of Cloudflare's firewall, cut down. */
+  const cloudflareBlock = '<html><body><div id="cf-wrapper"><div id="cookie-alert">Please enable cookies.</div><div id="cf-error-details"><h1>Sorry, you have been blocked</h1><p>This website is using a security service to protect itself from online attacks.</p><p><span class="cf-footer-item">Cloudflare Ray ID: <strong>a73119c7cc0fe1ba</strong></span></p></div></div></body></html>'
+
+  it.each([
+    ['the header', cloudflareBlock.replace('a73119c7cc0fe1ba', 'other'), { 'cf-ray': 'a73119c7cc0fe1ba-MRS' }, 'technique : a73119c7cc0fe1ba'],
+    ['the page', cloudflareBlock, {}, 'technique : a73119c7cc0fe1ba'],
+    ['nowhere', cloudflareBlock.replace('a73119c7cc0fe1ba', ''), {}, 'Prévenez l\'équipe technique.'],
+    ['the header of a challenge', '<html><body>Just a moment...</body></html>', { 'cf-mitigated': 'challenge', 'cf-ray': 'a73119c7cc0fe1ba-MRS' }, 'technique : a73119c7cc0fe1ba'],
+  ])('says Cloudflare blocked the form, with its code from %s', async (_, html, headers, expected) => {
+    stubFormServer({ 'POST /regions': { status: 403, html, headers } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    const text = notice()!.querySelector('p')!.textContent!
+    expect(text).toContain('La protection du site a bloqué cet envoi.')
+    expect(text).toContain('toujours là')
+    expect(text.endsWith(expected)).toBe(true)
+    expect(text).not.toMatch(/Sorry|cookies|moment|MRS/)
+    expect(nameField().value).toBe('Bretagne')
+  })
+
+  it('still shows the reason of the app behind Cloudflare', async () => {
+    stubFormServer({ 'POST /regions': { status: 403, html: appError('Cet arrêté est signé.'), headers: { 'cf-ray': 'a73119c7cc0fe1ba-MRS' } } })
+    mountFirstPage(regionForm)
+
+    submit('#save')
+    await settle()
+
+    expect(notice()?.textContent).toContain('Cet arrêté est signé.')
+    expect(notice()?.textContent).not.toContain('La protection du site')
   })
 
   it('keeps a reason of the app that starts with a number', async () => {

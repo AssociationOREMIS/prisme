@@ -447,6 +447,7 @@ export const prMessagesEn: PrMessages = {
     refused: 'The server refused this submission.',
     tooLarge: 'This is too large to send. Choose lighter files, or send them in several goes.',
     tooManyRequests: 'Too many submissions in a short time. Wait a little, then try again.',
+    blocked: (code) => `The protection of the site blocked this submission. What you typed is still here. ${code ? `Give this code to the technical team: ${code}` : 'Tell the technical team.'}`,
     textKept: 'What you typed is still here.',
     sessionRenewed: 'This page had been open for too long. It is ready again and what you typed is still here: you can send it again.',
     signedOut: 'Your session has ended. What you typed is still here: sign in again in a new tab, then come back here to send it.',
